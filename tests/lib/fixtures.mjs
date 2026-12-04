@@ -61,6 +61,25 @@ export function fullPhone({ clash = true } = {}) {
   };
 }
 
+/* Filed orders for the order log tests (js/orderlog.js), in the shape Order placed writes (placeOrder
+   in js/stock.js): a counts.json document. Made up, on the sample inventory's lines. Each order:
+   { date: 'YYYY-MM-DD', lines: [[lineId, n, unit], …] }, and if wanted: at ('HH:MM' on the phone's
+   own clock; 10:00), status ('placed', 'received', or 'saved' for one marked not placed; placed), by
+   (AA), id. */
+export function orderHistory(orders) {
+  const inv = fixture('inventory.json'), nameOf = (id) => (inv.lines.find((l) => l.id === id) || {}).name || 'Gone item';
+  const history = orders.map((o, i) => {
+    const [y, m, d] = o.date.split('-').map(Number), [hh, mm] = (o.at || '10:00').split(':').map(Number);
+    const savedAt = new Date(y, m - 1, d, hh, mm).toISOString(), by = o.by || 'AA', status = o.status || 'placed';
+    const order = { status };
+    if (status !== 'saved') Object.assign(order, { placedAt: savedAt, placedBy: by });
+    if (status === 'received') Object.assign(order, { receivedAt: new Date(y, m - 1, d + 1, 9).toISOString(), receivedBy: 'BB' });
+    const lines = o.lines.map(([line, n, unit]) => ({ line, name: nameOf(line), n, unit }));
+    return { id: o.id || 'o' + (i + 1), kind: 'order', date: o.date, savedAt, by, lines, orderCount: lines.length, text: 'Sample order', order, updated: o.date };
+  });
+  return { schema: 1, updated: orders.length ? orders[orders.length - 1].date : '2026-01-01', history };
+}
+
 /* Count-only phone (someone who only counts and orders). */
 export function invPhone() {
   const f = fullPhone({ clash: false });

@@ -733,4 +733,33 @@ console.log('\n26. From the cold review: two phones file the same order before s
   check(twin(F).length === 0 && twin(E).length === 0, 'the same line ordered again days apart: no note');
 }
 
+console.log('\n27. Not placed after all on a filed order, across phones');
+{
+  const flag = (P, id) => P.stock.flagOf(lineIn(P.S.inv.local, id));
+  const inHist = (doc, id) => !!doc && (doc.history || []).some((h) => h.id === id);
+  const shared = (f) => readJSON(SHARED, f);
+  E.S.conflicts = []; F.S.conflicts = [];
+  await E.sy.syncAll(); await F.sy.syncAll();
+  for (const o of E.stock.orderList()) E.stock.setFlag(o.l.id, false); // start from an empty list
+  E.act('inv-flag', { line: 'ln-lids' }); E.act('ord-inc', { line: 'ln-lids' }); E.act('ord-inc', { line: 'ln-lids' });
+  E.act('inv-flag', { line: 'ln-tea' });
+  await E.sy.syncAll(); await F.sy.syncAll();
+  E.act('order-place', { armed: '1' });
+  const ord = newest(E), want = ord.lines.map((x) => [x.line, x.n, x.unit]);
+  await wait(1000); await E.sy.syncAll(); await F.sy.syncAll();
+  check(inHist(F.S.counts.local, ord.id) && !flag(F, 'ln-lids') && !flag(F, 'ln-tea') && want.length === 2, '(setup: E filed an order of lids and tea; F has it, and the list is clear on both)');
+  const oldCounts = JSON.parse(JSON.stringify(F.S.counts.local)), oldInv = JSON.parse(JSON.stringify(F.S.inv.local)); // an old backup, from before
+  F.act('ord-unplace', { id: ord.id, armed: '1' });
+  await wait(1000); await F.sy.syncAll(); r = await E.sy.syncAll(); await F.sy.syncAll();
+  const onE = want.map(([id]) => { const f = flag(E, id); return f && [id, f.n, f.unit]; });
+  check(same(onE, want), 'the other phone gets the order’s lines back on its list, with the order’s amounts: ' + JSON.stringify(onE));
+  check(!inHist(E.S.counts.local, ord.id) && !inHist(shared('counts.json'), ord.id) && !!(shared('counts.json').gone || {})[ord.id], '…and loses the order, as GitHub does (keeping a deletion marker)');
+  check(r.review === 0 && !E.S.conflicts.some((c) => c.review) && !F.S.conflicts.some((c) => c.review), '…with nothing for anyone to settle');
+  GH.tokens['tok-old'] = [SHARED];
+  const O = await boot('Old', Object.assign(invOnly('tok-old', 'OO'), { counts: { base: null, local: oldCounts, sha: null, src: null }, inv: { base: null, local: oldInv, sha: null, src: null } }));
+  r = await O.sy.syncAll();
+  check(!r.errors.length && !inHist(O.S.counts.local, ord.id) && !inHist(shared('counts.json'), ord.id), 'an old backup that still has the order doesn’t bring it back, on its own phone or on GitHub');
+  check(!!flag(O, 'ln-lids') && !!flag(O, 'ln-tea') && !!lineIn(shared('inventory.json'), 'ln-lids').flag, '…and the lines stay on the list');
+}
+
 T.done();

@@ -3,7 +3,7 @@
 
 import { app } from '../app.js';
 import { S, I, C, save, edit, hasInv, signName, whoAmI } from '../state.js';
-import { UNITS, unitWord, fmtQty, perCaseOf, smallUnit, r6, factor, partsOf, fromParts, splitParts, fromSplit, fmtSplit, fmtHave, prefProduct, byName, PLACES, placeName, placeOf, FREQS, freqOf, freqName, roomNow, setRoom, inProgress, allInProgress, freshCount, forgetProduct, isOrder, savedVal, totals, flagOf, setFlag, setFlagAmount, dropFlag, orderList, placeOrder, saveCount, stampLine, setFreq } from '../stock.js';
+import { UNITS, unitWord, fmtQty, perCaseOf, smallUnit, r6, factor, partsOf, fromParts, splitParts, fromSplit, fmtSplit, fmtHave, prefProduct, byName, PLACES, placeName, placeOf, FREQS, freqOf, freqName, roomNow, setRoom, inProgress, allInProgress, freshCount, forgetProduct, isOrder, savedVal, totals, flagOf, setFlag, setFlagAmount, dropFlag, orderList, placeOrder, unplaceOrder, saveCount, stampLine, setFreq } from '../stock.js';
 import { autoSync, canWrite, perm, connOf } from '../sync.js';
 import { setAtPath, markGone } from '../merge.js';
 import { esc, fmtNum, parseQty, round2, fmtShort, dateOf, uid, slug, copyText, shareText, todayKey, $, cssEsc, debounce, ago, daysSince, clone } from '../util.js';
@@ -939,7 +939,21 @@ export const acts = {
   'hist-del': (el) => { if (ro()) return; if (!armed(el, el.dataset.kind === 'order' ? 'Delete this order?' : 'Delete this count?')) return; edit('counts', (c) => { c.history = (c.history || []).filter((x) => x.id !== el.dataset.id); markGone(c, el.dataset.id); }); autoSync('save', 800); app.renderView(); toast('Deleted.'); },
   'ord-placed': (el) => { setOrder(el.dataset.id, (o) => { o.status = 'placed'; o.placedAt = new Date().toISOString(); o.placedBy = whoAmI(); }); app.renderView(); toast('Marked placed.'); },
   'ord-received': (el) => { setOrder(el.dataset.id, (o) => { o.status = 'received'; o.receivedAt = new Date().toISOString(); o.receivedBy = whoAmI(); }); app.renderView(); toast('Marked received.'); },
-  'ord-unplace': (el) => { if (!armed(el, 'Not placed?')) return; setOrder(el.dataset.id, (o) => { o.status = 'saved'; delete o.placedAt; delete o.placedBy; }); app.renderView(); },
+  // Not placed after all. A filed order goes: its lines back on the list, the order out of History
+  // (unplaceOrder in stock.js). An order riding on a count from before 1.8 goes back to not placed.
+  'ord-unplace': (el) => {
+    if (!armed(el, 'Not placed?')) return;
+    const e = hist().find((x) => x.id === el.dataset.id);
+    if (e && isOrder(e)) {
+      if (ro()) { toast('View only: marking orders needs write access.'); return; }
+      const r = unplaceOrder(e.id);
+      autoSync('save', 800); app.renderView();
+      const n = r ? r.back.length : 0;
+      toast('Order taken out of History.' + (n ? ' ' + n + (n === 1 ? ' line is' : ' lines are') + ' back on the list.' : ''));
+      return;
+    }
+    setOrder(el.dataset.id, (o) => { o.status = 'saved'; delete o.placedAt; delete o.placedBy; }); app.renderView();
+  },
   'ord-unreceive': (el) => { if (!armed(el, 'Not received?')) return; setOrder(el.dataset.id, (o) => { o.status = 'placed'; delete o.receivedAt; delete o.receivedBy; }); app.renderView(); },
   'clash-mine': (el) => { dropClash(el.dataset.id); app.renderView(); },
   'clash-theirs': (el) => {

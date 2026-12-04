@@ -700,4 +700,46 @@ console.log('\n14. From the cold review: a line read whole, a flag that leaves w
   delete globalThis.navigator.clipboard;
 }
 
+console.log('\n15. Not placed after all, on a filed order: its lines go back on the list, and it leaves History');
+{
+  const U = await bare('Unplace'), K = U.stock, ln = (id) => U.st.I().lines.find((l) => l.id === id), hist = () => U.st.C().history;
+  const setState = (id, v) => U.count.onInput({ dataset: { ie: 'state', line: id }, tagName: 'SELECT', value: v, classList: { add() {}, remove() {} }, setAttribute() {}, removeAttribute() {} }, { type: 'change' });
+  U.act('inv-flag', { line: 'ln-cups' }); U.act('ord-inc', { line: 'ln-cups' });                                   // cups: 2 cases
+  U.act('inv-flag', { line: 'ln-tea' }); U.act('ord-inc', { line: 'ln-tea' }); U.act('ord-inc', { line: 'ln-tea' }); // tea: 3 boxes
+  U.act('inv-flag', { line: 'ln-soap' }); U.act('inv-flag', { line: 'ln-lids' }); U.type({ oline: 'ln-lids' }, '30', 'input'); U.type({ oline: 'ln-lids' }, '30', 'change'); // soap: 1, lids: 30 sleeves
+  U.act('order-place', { armed: '1' });
+  const rec = hist().slice(-1)[0];
+  check(rec.kind === 'order' && rec.orderCount === 4 && K.orderList().length === 0 && JSON.stringify(rec.lines.find((x) => x.line === 'ln-lids')) === '{"line":"ln-lids","name":"Cup lids","n":30,"unit":"sleeve"}', '(setup: an order of cups, tea, soap and 30 sleeves of lids is filed, and the list is clear)');
+  U.act('inv-flag', { line: 'ln-tea' }); // since then: tea is flagged again, for 1 box…
+  setState('ln-soap', 'disc');           // …soap is crossed off the order sheet…
+  U.st.edit('inv', (inv) => { const l = inv.lines.find((x) => x.id === 'ln-lids'); l.products[0].perCase = 20; l.cleared = new Date(Date.now() + 3600e3).toISOString(); }); // …and lids come 20 a case now, cleared by a phone whose clock runs an hour ahead
+  check(K.unplaceOrder('nope') === null && (hist().push({ id: 'h-x', date: today, savedAt: nowIso, counts: {}, orderCount: 1, order: { status: 'placed' } }), K.unplaceOrder('h-x') === null), 'unplaceOrder only takes a filed order: an unknown id, or a count, gets null');
+  U.st.edit('counts', (c) => { c.history = c.history.filter((h) => h.id !== 'h-x'); });
+  U.count.acts['ord-unplace']({ dataset: { id: rec.id }, classList: { add() {}, remove() {} }, getAttribute: () => null, setAttribute() {}, removeAttribute() {}, innerHTML: '', textContent: '' });
+  check(hist().some((h) => h.id === rec.id) && K.orderList().length === 1, 'one tap on Not placed after all changes nothing (it takes two)');
+  U.act('ord-unplace', { id: rec.id, armed: '1' });
+  const list = K.orderList().map((o) => [o.l.id, o.n, o.unit]);
+  check(JSON.stringify(list) === JSON.stringify([['ln-lids', 2, 'case'], ['ln-cups', 2, 'case'], ['ln-tea', 1, 'box']]), 'the order’s lines are back on the list with its amounts, each in its own unit (30 sleeves of lids read as 2 cases now): ' + JSON.stringify(list));
+  check(!hist().some((h) => h.id === rec.id) && !!(U.st.C().gone || {})[rec.id], '…and the order is gone from History, with a deletion marker, so an old phone or backup can’t bring it back');
+  check(K.flagOf(ln('ln-tea')).n === 1, 'tea, flagged again since, keeps its own 1 box, not the order’s 3');
+  check(!ln('ln-soap').flag && !K.flagOf(ln('ln-soap')), 'soap, crossed off the order sheet since, isn’t put back');
+  check(!!K.flagOf(ln('ln-lids')) && ln('ln-lids').flag.at > ln('ln-lids').cleared, 'lids are back, timed after their clearing though it came from a clock running ahead');
+  check(ln('ln-cups').flag.by === 'BB' && !/Order · 4 items/.test(U.count.render({ sub: 'history' })), 'put back in the name of whoever tapped it; History no longer shows the order');
+
+  // An order riding on a count from before 1.8 has no list of lines: it goes back to not placed, as before.
+  const at = new Date(Date.now() - 864e5).toISOString(), before = JSON.stringify(K.orderList().map((o) => [o.l.id, o.n]));
+  U.st.edit('counts', (c) => { c.history.push({ id: 'h-old', date: at.slice(0, 10), savedAt: at, by: 'AA', counts: { 'p-cups': 1 }, orders: {}, orderCount: 2, text: 'x', order: { status: 'placed', placedAt: at, placedBy: 'AA' }, updated: at.slice(0, 10) }); });
+  U.act('ord-unplace', { id: 'h-old', armed: '1' });
+  const old = hist().find((h) => h.id === 'h-old');
+  check(old && old.order.status === 'saved' && !old.order.placedAt && JSON.stringify(K.orderList().map((o) => [o.l.id, o.n])) === before, 'an order riding on a count from before 1.8 goes back to not placed and stays in History; the list isn’t touched');
+
+  // View only: nothing changes.
+  const R = await bare('UnplaceRO');
+  R.act('inv-flag', { line: 'ln-tea' }); R.act('order-place', { armed: '1' });
+  const rrec = R.st.C().history.slice(-1)[0];
+  R.S.settings.perm = { inv: { push: false } };
+  R.act('ord-unplace', { id: rrec.id, armed: '1' });
+  check(R.st.C().history.some((h) => h.id === rrec.id) && R.stock.orderList().length === 0, 'view only: Not placed after all changes nothing');
+}
+
 T.done();

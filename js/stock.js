@@ -11,9 +11,12 @@
 // A flag that has been cleared must stay cleared, even when an old phone or an old backup that still
 // has it syncs. So a line keeps the time its flag was last cleared, and a flag only counts if it was
 // set after that. See flagLive and mergeFlags.
+// "Not placed after all" on a filed order puts its lines back on the list and takes the order out of
+// History for everyone (unplaceOrder). The numbers worked out from filed orders are in orderlog.js.
 
 import { S, I, C, edit, save, newCount, whoAmI } from './state.js';
 import { clone, same, round2, fmtNum, todayKey, uid } from './util.js';
+import { markGone } from './merge.js';
 
 /* ---------- places and how often ---------- */
 export const PLACES = [['servery', 'Servery'], ['kitchen', 'Kitchen']];
@@ -194,18 +197,23 @@ export function totals(opts) {
    line.cleared = when the line's flag was last cleared, by an order or by hand.
    A flag counts only if it was set after the line was last cleared. */
 export const flagLive = (flag, cleared) => isObj(flag) && stampOf(flag.at) > stampOf(cleared);
-/* A flag's amount in the unit the line is ordered in today, a whole number of at least 1. An amount
-   set in another unit (a case size was added since) is converted, or goes back to 1 when it can't be. */
-function flagAmount(line, flag) {
-  let n = Number(flag.n);
+/* An amount set in one unit, read in the unit the line is ordered in today: a whole number from 1 to
+   999, rounded up (25 sleeves at 20 a case is 2 cases). null when it can't be read in that unit (a case
+   size it needs isn't there). No unit: it's already in today's unit. A flag's amount and the amounts
+   on filed orders (orderlog.js) are both read this way. */
+export function amountNow(line, n, unit) {
+  n = Number(n);
   if (!Number.isFinite(n) || n < 1) n = 1;
-  const unit = orderUnit(line);
-  if (flag.unit && flag.unit !== unit) {
-    const f = factor(flag.unit, unit, smallUnit(line), perCaseOf(prefProduct(line)));
-    n = f == null ? 1 : n * f;
+  const to = orderUnit(line);
+  if (unit && unit !== to) {
+    const f = factor(unit, to, smallUnit(line), perCaseOf(prefProduct(line)));
+    if (f == null) return null;
+    n *= f;
   }
   return Math.min(999, Math.max(1, Math.ceil(n - 1e-9)));
 }
+/* A flag's amount in the unit the line is ordered in today. One that can't be read goes back to 1. */
+function flagAmount(line, flag) { const n = amountNow(line, flag.n, flag.unit); return n == null ? 1 : n; }
 /* What's flagged on a line right now: { n, unit, by }, or null. Only lines on the order sheet can be. */
 export function flagOf(line) {
   if (!isObj(line) || line.state !== 'active' || !flagLive(line.flag, line.cleared)) return null;
@@ -271,6 +279,29 @@ export function placeOrder(text) {
   const ids = new Set(list.map((o) => o.l.id));
   edit('inv', (inv) => { for (const l of inv.lines) if (ids.has(l.id) && isObj(l.flag)) clearFlag(l, now); });
   return rec;
+}
+/* "Not placed after all" on a filed order: its lines go back on the order list with the order's
+   amounts and units, and the order leaves History, with a deletion marker so an old phone or backup
+   can't bring it back. A line that's off the order sheet now, or was flagged again since (it keeps its
+   own amount), or is gone, is left as it is. Each flag put back is timed after its line's clearing, as
+   setFlag does. Returns { back, kept }, line ids, or null when there's no filed order with that id
+   (orders riding on counts from before 1.8 aren't filed orders: they have no list of lines). */
+export function unplaceOrder(id) {
+  const rec = (C().history || []).find((h) => isOrder(h) && h.id === id);
+  if (!rec) return null;
+  const want = new Map();
+  for (const x of Array.isArray(rec.lines) ? rec.lines : []) if (isObj(x) && typeof x.line === 'string' && !want.has(x.line)) want.set(x.line, x);
+  const back = [], kept = [];
+  for (const lineId of want.keys()) { const l = lineById(lineId); if (l && l.state === 'active' && !flagOf(l)) back.push(lineId); else kept.push(lineId); }
+  if (back.length) edit('inv', (inv) => {
+    for (const x of inv.lines) {
+      if (!back.includes(x.id)) continue;
+      const o = want.get(x.id), n = Math.round(Number(o.n));
+      x.flag = { n: Number.isFinite(n) && n >= 1 ? Math.min(999, n) : 1, unit: str(o.unit) || orderUnit(x), at: timeAfter(x.cleared), by: whoAmI() };
+    }
+  });
+  edit('counts', (c) => { c.history = (c.history || []).filter((h) => !(isObj(h) && h.id === id)); markGone(c, id); });
+  return { back, kept };
 }
 /* Save the count in progress for the place on screen. Returns the saved entry, or null when nothing
    is counted. `text` is what History shows and copies. Starting a fresh count is the caller's job. */

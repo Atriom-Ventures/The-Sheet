@@ -54,7 +54,7 @@ console.log('\n1. No orders yet');
   check(eq(L.lineStats('ln-cups', TODAY), { orders6w: 0, last: null, gaps: [], rhythm: null, usual: { n: 1, unit: 'case' }, topUps: [], trend: null }), 'its numbers: nothing ordered, no rhythm, and the usual amount is 1 in the unit it’s ordered in (cups come 20 a case, so 1 case): ' + show(L.lineStats('ln-cups', TODAY)));
   check(eq(L.lineStats('ln-lids', TODAY).usual, { n: 1, unit: 'sleeve' }), '…and 1 sleeve for lids, which have no case size');
   check(eq(L.buyAgain(10, TODAY), []) && eq(L.fastest(6, TODAY), []) && eq(L.worthALook(TODAY), []), 'Buy again (no how-often set either), Goes fastest and Worth a look are empty');
-  check(eq(L.monthSummary(TODAY), { orders: 0, lines: 0, weekdays: [] }), 'the month: no orders, no lines, no usual days');
+  check(eq(L.monthSummary(TODAY), { orders: 0, lines: 0, weekdays: [], total: 0 }), 'the month: no orders, no lines, no usual days, and no orders at all');
   const cal = L.calendar('ln-cups', 6, TODAY);
   check(cal.length === 6 && cal.every((w) => w.length === 7 && w.every((d) => d.n === null && d.orders === 0)), 'the calendar has 6 weeks of 7 days, none with an order');
 }
@@ -151,7 +151,7 @@ console.log('\n5. Which orders count: twins once, orders marked not placed and o
   check(eq(log.map((x) => [x.id, x.date, x.n]), [['o-week-before', '2026-11-16', 2], ['o-theirs', '2026-11-23', 2], ['o-later', '2026-11-23', 1]]), 'two phones filing one order (same day, same lines and amounts) count once; the same order a week before, and a different one the same day, count: ' + show(log.map((x) => x.id)));
   check(log[1].status === 'received', '…the one of the two that was marked received is the one shown');
   check(!log.some((x) => x.id === 'o-not-placed' || x.id === 'h-old'), 'an order marked not placed, and an order riding on a count from before 1.8 (no list of lines), are left out');
-  check(eq(P.log.monthSummary(TODAY), { orders: 3, lines: 5, weekdays: [1] }), 'the month counts 3 orders with 5 lines: ' + show(P.log.monthSummary(TODAY)));
+  check(eq(P.log.monthSummary(TODAY), { orders: 3, lines: 5, weekdays: [1], total: 3 }), 'the month counts 3 orders with 5 lines: ' + show(P.log.monthSummary(TODAY)));
   check(P.log.lineStats('ln-cups', TODAY).orders6w === 3 && eq(P.log.lineStats('ln-cups', TODAY).gaps, [7]), 'cups were on 3 orders, but on 2 order days a week apart: rhythm and gaps count days, not orders');
   const day = P.log.calendar('ln-cups', 1, TODAY)[0][0];
   check(day.date === '2026-11-23' && day.orders === 2 && day.n === 3, 'on the calendar, that Monday has 2 orders of cups, 3 cases in all: ' + show(day));
@@ -190,7 +190,7 @@ console.log('\n6. Junk in a hand-edited file is skipped, never thrown');
   check(eq(L.lineLog('ln-cups').map((x) => [x.id, x.nNow]), [['j8', null]]), 'cups: only the order with a readable amount and a real day counts; a unit that isn’t one can’t be read: ' + show(L.lineLog('ln-cups').map((x) => x.id)));
   check(eq(L.lineLog('ln-lids').map((x) => [x.id, x.n]), [['j3', 3], ['j10', 1]]) && eq(L.lineLog('ln-tea'), []), 'an order with one bad line still counts for its good ones; a line listed twice counts once; an amount that isn’t above 0 doesn’t count');
   check(eq(L.lineLog('ln-gone'), []) && L.lineStats('ln-gone', TODAY) === null, 'a line that’s gone from the inventory has no log and no numbers');
-  check(eq(L.monthSummary(TODAY), { orders: 4, lines: 4, weekdays: [0] }), 'the month counts the 4 orders with a line still in the inventory, not the one whose only line is gone: ' + show(L.monthSummary(TODAY)));
+  check(eq(L.monthSummary(TODAY), { orders: 4, lines: 4, weekdays: [0], total: 4 }), 'the month counts the 4 orders with a line still in the inventory, not the one whose only line is gone: ' + show(L.monthSummary(TODAY)));
   const d = new Date(), localToday = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   check(eq(ids(L.searchLines('odd 12')), ['ln-odd']) && eq(L.lineStats('ln-cups', 'soon'), L.lineStats('ln-cups', localToday)) && L.calendar('ln-cups', 'x', TODAY).length === 6, 'a product with numbers for text is still found by them; a day that isn’t one reads as today; a number of weeks that isn’t one reads as 6');
 }
@@ -260,8 +260,8 @@ console.log('\n8. Six weeks of orders: Buy again, Goes fastest, the month, Worth
   check(eq(L.fastest(6, TODAY).map((x) => [x.l.id, x.orders]), [['ln-coffee', 8], ['ln-cups', 8], ['ln-napkins', 4], ['ln-lids', 4], ['ln-old-cups', 4]]), 'Goes fastest: lines on 2 or more orders in 6 weeks, whatever their status, ties to the most recent: ' + show(L.fastest(6, TODAY).map((x) => x.l.id)));
   check(ids(L.fastest(2, TODAY)).join() === 'ln-coffee,ln-cups' && !ids(L.fastest(10, TODAY)).includes('ln-tea'), '…up to the number asked for, and a line on one order isn’t there');
 
-  check(eq(L.monthSummary(TODAY), { orders: 10, lines: 20, weekdays: [1] }), 'the month: 10 orders in November with 20 lines on them; Monday holds a third of the last 6 weeks’ orders, no other day does: ' + show(L.monthSummary(TODAY)));
-  check(eq(L.monthSummary('2026-10-31'), { orders: 7, lines: 11, weekdays: [1] }), 'on Oct 31: 7 October orders with 11 lines: ' + show(L.monthSummary('2026-10-31')));
+  check(eq(L.monthSummary(TODAY), { orders: 10, lines: 20, weekdays: [1], total: 17 }), 'the month: 10 orders in November with 20 lines on them; Monday holds a third of the last 6 weeks’ orders, no other day does; 17 orders in all: ' + show(L.monthSummary(TODAY)));
+  check(eq(L.monthSummary('2026-10-31'), { orders: 7, lines: 11, weekdays: [1], total: 7 }), 'on Oct 31: 7 October orders with 11 lines, and only those so far: ' + show(L.monthSummary('2026-10-31')));
 
   const notes = L.worthALook(TODAY);
   check(eq(notes.map((x) => [x.kind, x.l.id, x.date]), [['topup', 'ln-napkins', '2026-11-25'], ['trend', 'ln-cups', '2026-11-09'], ['trend', 'ln-coffee', '2026-10-26']]), 'Worth a look: the top-up first, then the trends, newest first: ' + show(notes.map((x) => [x.kind, x.l.id, x.date])));
@@ -293,7 +293,7 @@ console.log('\n8. Six weeks of orders: Buy again, Goes fastest, the month, Worth
   P = await phone('Days3', series('ln-cups', 'case', ['2026-11-19', '2026-11-23', TODAY]));
   check(eq(P.log.monthSummary(TODAY).weekdays, [1, 3, 4]), 'with 3 orders on 3 days, each holds a third: all three');
   P = await phone('Days2', series('ln-cups', 'case', ['2026-11-23', TODAY]));
-  check(eq(P.log.monthSummary(TODAY).weekdays, []), 'with 2 orders, no usual days yet');
+  check(eq(P.log.monthSummary(TODAY).weekdays, []) && P.log.monthSummary(TODAY).total === 2, 'with 2 orders, no usual days yet');
 }
 
 console.log('\n9. Search');

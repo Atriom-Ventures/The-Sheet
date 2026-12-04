@@ -199,22 +199,24 @@ export function searchLines(q) {
 }
 
 /* ---------- History ---------- */
-/* History's tiles: { orders, lines, weekdays }. orders: the orders filed this month, up to today;
-   lines: the lines on them. weekdays: the usual order days, each holding at least a third of the last 6
-   weeks' orders (none until there are 3), as Date's getDay() numbers them (0 Sunday), Monday first.
-   A line gone from the inventory isn't counted, nor an order left with no line. */
+/* History's tiles: { orders, lines, weekdays, total }. orders: the orders filed this month, up to
+   today; lines: the lines on them. weekdays: the usual order days, each holding at least a third of the
+   last 6 weeks' orders (none until there are 3), as Date's getDay() numbers them (0 Sunday), Monday
+   first. total: every order that counts, up to today, any month. A line gone from the inventory isn't
+   counted, nor an order left with no line. */
 export function monthSummary(today) {
   const T = dayOf(today), month = keyOf(T).slice(0, 7), known = new Set(lines().map((l) => l.id)), recent = [];
-  let orders = 0, n = 0;
+  let orders = 0, n = 0, total = 0;
   for (const o of log().list) {
     const k = o.day <= T ? o.lines.filter((e) => known.has(e.line)).length : 0;
     if (!k) continue;
+    total++;
     if (o.date.slice(0, 7) === month) { orders++; n += k; }
     if (o.day > T - SIX_WEEKS) recent.push(o);
   }
   const per = [0, 0, 0, 0, 0, 0, 0];
   for (const o of recent) per[weekday(o.day)]++;
-  return { orders, lines: n, weekdays: recent.length >= 3 ? [1, 2, 3, 4, 5, 6, 0].filter((d) => per[d] && per[d] * 3 >= recent.length) : [] };
+  return { orders, lines: n, weekdays: recent.length >= 3 ? [1, 2, 3, 4, 5, 6, 0].filter((d) => per[d] && per[d] * 3 >= recent.length) : [], total };
 }
 /* Worth a look: up to 3 notes, values only (the screen writes the words). First top-ups from the last
    14 days, a line's newest one, then lines going faster or slower that were ordered in the last 6

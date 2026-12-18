@@ -125,7 +125,9 @@ export function render() {
     if (S.settings.showJobs) h += '<section class="block" id="mine">' + mineHTML() + '</section>';
     const b = bl[idx];
     // Sidework for this block: once you've picked your position, your tasks stand in for the checklists.
-    const sw = nowBlock(b, nowIdx == null && !st.after, st.t);
+    // After the last block, Now looks ahead to tomorrow's first block: today's position, ticks, Floor board
+    // and weekly rotation aren't tomorrow's, so no sidework shows there (Book → Sidework → Plan a day has it).
+    const sw = nowIdx == null && st.after ? null : nowBlock(b, nowIdx == null, st.t);
     if (sw) h += sw.html;
     let lists = '';
     const roles = B().roles.filter((r) => B().lists.some((l) => l.role === r.id && !l.draft));

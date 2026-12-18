@@ -105,6 +105,11 @@ check(c.counts.gaps === 7 && c.gaps.every((e) => e.onThen.length === 0) && c.cou
 c = sw.coverage(MON, ['p-gone', 'p-open-a', 'p-open-a']);
 check(c.on.join(',') === 'p-open-a', 'a position that isn’t in the plan, or one named twice, counts once or not at all');
 check(sw.lineupOn('l-x', { positions: [{ id: 'p1', name: 'A' }], lineups: [{ id: 'l-x', name: 'X', on: ['p1', 'p-gone', 'p1'] }] }).join(',') === 'p1' && sw.lineupOn('l-none').length === 0, '…the same for a saved lineup, and a lineup that isn’t there has nobody on');
+// A weekly or some-days task with no day picked (a hand edit can leave one; the editors won't) applies on
+// no day at all. It's listed apart every day, like a task with no time, instead of dropping out of sight.
+const noDay = fixture('sidework.json');
+noDay.tasks.push({ id: 't-noday', name: 'Deep clean, no day picked', proc: 'pr-close', freq: 'weekly', prio: 'always', pos: 'p-server-pm' }, { id: 't-noday2', name: 'Some days, none usable', proc: 'pr-close', freq: 'days', days: [9], prio: 'must', pos: 'p-server-pm' });
+check([0, 1, 2, 3, 4, 5, 6].every((d) => { const u = idl(sw.coverage(d, USUAL, { doc: noDay }).untimed); return u.includes('t-noday') && u.includes('t-noday2'); }), 'a weekly or some-days task with no day picked is listed with the tasks that have no time, every day (since 1.14.1)');
 
 console.log('\n7. What’s running, and Late, Now, Soon');
 check(ids(sw.procedureAt(6 * 60 + 15)) === 'pr-open' && sw.procedureAt(12 * 60).length === 0 && ids(sw.procedureAt(13 * 60 + 30)) === 'pr-handoff' && sw.procedureAt(7 * 60).length === 0, 'opening at 6:15, nothing at noon or at 7:00 sharp, the handoff at 1:30');
@@ -174,6 +179,14 @@ sw.removeItem('tasks', 't-extra');
 sw.replacePlan(sw.readPlan(planner).doc);
 const marks = st.S.side.local.gone || {};
 check(st.W().positions.some((p) => p.id === 'p-open-b') && !marks['p-open-b'] && !marks['pr-switch'] && !!marks['t-extra'], 'loading a plan again lifts the markers for what it brings back, and keeps the rest');
+// What a loaded file leaves out is deleted on purpose, so it gets a marker too: an old copy of the plan
+// (a backup from before the Training repo was connected, say) can't bring it back.
+const lessDoc = sw.readPlan(planner).doc; lessDoc.tasks = lessDoc.tasks.filter((t) => t.id !== 't-menus');
+sw.replacePlan(lessDoc);
+const marks2 = st.S.side.local.gone || {};
+check(!st.W().tasks.some((t) => t.id === 't-menus') && !!marks2['t-menus'] && !!marks2['t-extra'] && !marks2['t-brew'], 'a task the loaded file leaves out is deleted with a marker, as a delete does; nothing else is marked (since 1.14.1)');
+sw.replacePlan(sw.readPlan(planner).doc);
+check(st.W().tasks.some((t) => t.id === 't-menus') && !(st.S.side.local.gone || {})['t-menus'], '…and a file that has it again brings it back');
 
 console.log('\n11. Import a file');
 st.S.side.local = null; st.S.side.base = null;

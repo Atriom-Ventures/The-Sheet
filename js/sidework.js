@@ -131,7 +131,13 @@ export function coverage(day, on, opts = {}) {
   const out = { day: dd, on: [], off: [], by: Object.create(null), gaps: [], late: [], moved: [], wait: [], untimed: [], needed: [] };
   for (const t of ix.T) {
     if (t.freq === 'needed') { out.needed.push(t); continue; }
-    if (timed(t) && !daysOf(t).includes(dd)) continue;
+    if (timed(t)) {
+      const ds = daysOf(t);
+      // No day picked (a hand edit can leave one): it applies on no day, so it's listed apart with the
+      // tasks that have no time, every day, instead of dropping out of sight.
+      if (!ds.length) { out.untimed.push(t); continue; }
+      if (!ds.includes(dd)) continue;
+    }
     const pr = ix.proc.get(t.proc) || null;
     const s = pr ? hm(pr.start) : null, due = hm(t.due) != null ? hm(t.due) : (pr ? hm(pr.end) : null);
     if (s == null || due == null) { out.untimed.push(t); continue; }
@@ -261,12 +267,17 @@ export function readPlan(json, opts = {}) {
   return { ok: true, doc, counts };
 }
 
-/* Puts a plan from readPlan on this phone in place of the sidework there. Deletion markers for anything
-   the file brings back are lifted; the rest stay, so a sync can't bring back something deleted earlier. */
+/* Puts a plan from readPlan on this phone in place of the sidework there. Whatever the file leaves out is
+   deleted on purpose, so it gets a deletion marker as removeItem gives: an old copy of the plan (a backup
+   from before the Training repo was connected, say) can't bring it back. Markers for anything the file
+   brings back are lifted; the rest stay. */
 export function replacePlan(doc) {
   edit('side', (d) => {
     const gone = isObj(d.gone) ? Object.assign({}, d.gone) : {};
-    for (const k of KINDS) items(doc, k).forEach((x) => { delete gone[x.id]; });
+    const keep = new Set(KINDS.flatMap((k) => items(doc, k).map((x) => x.id)));
+    const when = new Date().toISOString();
+    for (const k of KINDS) items(d, k).forEach((x) => { if (!keep.has(x.id) && !own(gone, x.id)) gone[x.id] = when; });
+    keep.forEach((id) => { delete gone[id]; });
     for (const k of Object.keys(d)) delete d[k];
     Object.assign(d, clone(doc));
     if (Object.keys(gone).length) d.gone = gone;

@@ -129,7 +129,7 @@ function coverageHTML(cov, o) {
   h += '<div class="row-h"><h3 class="sec-h">' + esc(o.byTitle || 'By position') + '</h3></div>';
   h += cov.on.length ? '<div class="sw-pcs">' + cov.on.map((id) => posCard(id, cov.by[id] || [], who, times)).join('') + '</div>' : empty('Nobody is on.', true);
   if (cov.off.length) h += '<p class="hint">Not on: ' + cov.off.map((id) => esc(nm(pm.get(id)))).join(', ') + '.</p>';
-  if (cov.untimed.length) h += '<p class="hint">' + (cov.untimed.length === 1 ? '1 task has' : cov.untimed.length + ' tasks have') + ' no time yet: ' + cov.untimed.map((t) => esc(nm(t))).join(', ') + '.</p>';
+  if (cov.untimed.length) h += '<p class="hint">' + (cov.untimed.length === 1 ? '1 task has' : cov.untimed.length + ' tasks have') + ' no time or day yet: ' + cov.untimed.map((t) => esc(nm(t))).join(', ') + '.</p>';
   return h;
 }
 function posCard(id, list, who, times) {
@@ -172,14 +172,19 @@ function todayCov(mine) {
   return { cov: coverage(todayKey(), on, { times: board.times }), fromB, times: board.times };
 }
 /* The block's sidework for Now: null when no procedure with tasks today touches it. `replaces`: you have
-   tasks here, and they stand in for the block's checklists (which stay one tap away). */
+   tasks in the block's own procedures, and they stand in for its checklists (which stay one tap away).
+   Live, a job of yours coming due within half an hour (or past due) also brings its procedure in until the
+   procedure ends, though it belongs to the next block: a station reset done on the way out, due as shift
+   change starts, would otherwise never show before it's due. That heads-up doesn't fold the checklists. */
 export function nowBlock(b, live, t) {
   if (!b || !positions().length) return null;
-  const procs = blockProcs(b, live, t), ids = new Set(procs.map((p) => p.id));
+  const me = myPos(), here = new Set(blockProcs(b, live, t).map((p) => p.id)), tc = me ? todayCov(me) : null;
+  const soon = new Set(live && tc ? (tc.cov.by[me] || []).filter((x) => x.proc && !here.has(x.proc.id) && !isTicked('sw:' + x.task.id) && x.due - t <= 30 && hm(x.proc.end) != null && t < hm(x.proc.end)).map((x) => x.proc.id) : []);
+  const procs = procedures().filter((p) => here.has(p.id) || soon.has(p.id)), ids = new Set(procs.map((p) => p.id));
   if (!procs.length) return null;
   const todays = tasksForDay(todayKey()).tasks.filter((x) => ids.has(x.proc));
   if (!todays.length) return null;
-  const pm = posMap(), me = myPos(), multi = procs.length > 1;
+  const pm = posMap(), multi = procs.length > 1;
   const names = procs.map((p) => nm(p)).join(' · ');
   let h = '<section class="block sw-now" id="sw-now"><div class="row-h"><h3 class="sec-h">Sidework <span class="sw-pn">' + esc(names) + '</span>' + (procs.some(isDraft) ? ' <span class="badge">Draft</span>' : '') + '</h3>';
   const rot = todays.filter((x) => timed(x.freq));
@@ -189,7 +194,7 @@ export function nowBlock(b, live, t) {
       positions().map((p) => chip('sw-pos', p.id, nm(p), false)).join('') + '</div>' + rotHTML;
     return { html: h + '</section>', replaces: false };
   }
-  const { cov, fromB, times } = todayCov(me);
+  const { cov, fromB, times } = tc;
   const mine = (cov.by[me] || []).filter((x) => x.proc && ids.has(x.proc.id));
   mine.sort((a, c) => (prioOf(a.task) === 'always' ? 0 : 1) - (prioOf(c.task) === 'always' ? 0 : 1)); // Always first; otherwise as the plan runs
   const done = mine.filter((x) => isTicked('sw:' + x.task.id)).length;
@@ -201,7 +206,7 @@ export function nowBlock(b, live, t) {
   const gaps = cov.gaps.filter((x) => x.proc && ids.has(x.proc.id)).length;
   if (gaps) h += '<button class="link warn-t" data-act="go" data-id="#lead/floor">' + (gaps === 1 ? '1 must-do has' : gaps + ' must-dos have') + ' nobody on. See Lead → Floor.</button>';
   h += rotHTML;
-  return { html: h + '</section>', replaces: mine.length > 0 }; // nothing of yours here: the checklist stays as it is
+  return { html: h + '</section>', replaces: mine.some((x) => here.has(x.proc.id)) }; // nothing of yours in the block's own procedures: the checklist stays as it is
 }
 function nowRow(x, live, t, multi, pm) {
   const id = 'sw:' + x.task.id, done = isTicked(id);
@@ -242,7 +247,14 @@ function openHow(id) {
 export const posOptions = (cur) => '<option value="">None</option>' + opts(positions().map((p) => [p.id, nm(p) + ' · ' + span(p.start, p.end)]), cur);
 export const posLabel = (id) => { const p = posMap().get(id); return p ? nm(p) : ''; };
 export const hasPositions = () => positions().length > 0;
-function boardDay() { const board = fromBoard(S.floor && S.floor.people); return { board, id: weekday() + '|' + board.on.join(',') }; }
+/* Today's board, and its print id: the weekday, the positions on and, when anyone's in or out times differ
+   from their position's, each position's times today (start-end, blank for its own), so the printed day
+   sheet says what the screen says and a reprint from Lead → Printed matches the first print. */
+function boardDay() {
+  const board = fromBoard(S.floor && S.floor.people);
+  const tt = board.on.map((p) => { const t = board.times[p] || {}; return (t.start || '') + '-' + (t.end || ''); });
+  return { board, id: weekday() + '|' + board.on.join(',') + (tt.some((x) => x !== '-') ? '|' + tt.join(',') : '') };
+}
 export function floorPanel() {
   if (!positions().length) return '';
   const { board, id } = boardDay();
@@ -499,7 +511,8 @@ function saveEditor() {
   toast(ok ? 'Saved.' : 'That was deleted on another phone, so nothing was saved.');
 }
 /* Deleting goes through removeItem (it leaves a deletion marker and clears every reference). Undo puts
-   the item back and puts back the references removeItem took off. */
+   the item back, and its id back wherever removeItem took it off, but only where nothing has changed
+   that spot since: a sync may have landed in between, and Undo must not undo the other phone's change. */
 function deleteItem(kind, id) {
   if (ro()) return;
   const before = clone(W()), item = findIn(before, kind, id);
@@ -512,14 +525,24 @@ function deleteItem(kind, id) {
   ES = null; closeSheet(); app.renderView(); announce(undo.text + ' Undo is at the top of the list.');
 }
 function restore(kind, item, refs) {
+  const id = item.id;
   edit('side', (d) => {
     if (!Array.isArray(d[kind])) d[kind] = [];
-    if (!findIn(d, kind, item.id)) { const it = clone(item); touch(it); d[kind].push(it); }
-    if (isObj(d.gone)) delete d.gone[item.id];
+    if (!findIn(d, kind, id)) { const it = clone(item); touch(it); d[kind].push(it); }
+    if (isObj(d.gone)) delete d.gone[id];
     for (const [k, b] of refs) {
       const x = findIn(d, k, b.id); if (!x) continue;
-      for (const f of ['pos', 'backups', 'owner', 'checker', 'on', 'proc']) { if (f in b) x[f] = clone(b[f]); }
-      touch(x);
+      let ch = false;
+      // An owner, runs-it, checked-by or procedure removeItem emptied: back, unless it's been set since.
+      for (const f of ['pos', 'owner', 'checker', 'proc']) if (b[f] === id && !str(x[f])) { x[f] = id; ch = true; }
+      // A list removeItem took it out of: back in its old place, around whatever the list holds now.
+      for (const f of ['backups', 'on']) {
+        const was = Array.isArray(b[f]) ? b[f].indexOf(id) : -1;
+        const now = Array.isArray(x[f]) ? x[f].slice() : [];
+        if (was < 0 || now.includes(id)) continue;
+        now.splice(Math.min(was, now.length), 0, id); x[f] = now; ch = true;
+      }
+      if (ch) touch(x);
     }
   });
 }
@@ -545,9 +568,19 @@ function cardItems(p) {
   return [p].concat(ts, Array.from(ids).filter((id) => pm.has(id)).map((id) => pm.get(id)));
 }
 function dayOfId(id) {
-  const [d, on] = str(id).split('|'), n = +d;
-  const ids = new Set(positions().map((p) => p.id));
-  return { day: Number.isInteger(n) && n >= 0 && n < 7 ? n : weekday(), on: str(on).split(',').filter((x) => ids.has(x)) };
+  const [d, on, tt] = str(id).split('|'), n = +d;
+  const ids = new Set(positions().map((p) => p.id)), raw = str(on).split(','), tl = str(tt).split(','), times = Object.create(null);
+  // Times only when they line up one to one with the positions (a hand-edited id with a comma can't shift them).
+  if (tt && tl.length === raw.length) {
+    raw.forEach((p, i) => {
+      if (!ids.has(p)) return;
+      const [a, b] = tl[i].split('-'), t = {};
+      if (hm(a) != null) t.start = a;
+      if (hm(b) != null) t.end = b;
+      if (t.start || t.end) times[p] = t;
+    });
+  }
+  return { day: Number.isInteger(n) && n >= 0 && n < 7 ? n : weekday(), on: raw.filter((x) => ids.has(x)), times };
 }
 function lineupName(on) { const l = lineups().find((x) => same(lineupOn(x.id).slice().sort(), on.slice().sort())); return l ? nm(l) : ''; }
 export function printTarget(t) {
@@ -581,7 +614,7 @@ function cardHTML(p, stamp) {
     '<div class="pv-sw-f"><span>Initials ________ Time ________</span><span>Checked by ________</span></div>' + stamp() + '</section>';
 }
 function dayHTML(id, drafts, stamp) {
-  const { day, on } = dayOfId(id), cov = coverage(day, on), pm = posMap(), ln = lineupName(on);
+  const { day, on, times } = dayOfId(id), cov = coverage(day, on, { times }), pm = posMap(), ln = lineupName(on);
   const keep = (x) => drafts || !isDraft(x.proc);
   const gaps = cov.gaps.filter(keep);
   const entries = cov.on.map((pid) => [pid, (cov.by[pid] || []).filter(keep)]);
@@ -590,8 +623,8 @@ function dayHTML(id, drafts, stamp) {
   let h = '<section class="pv-sec pv-swday"><h2 class="pv-h">Sidework · ' + esc(DAYS[day]) + '</h2>' + stamp() + '<p class="pv-when">' + (ln ? 'Lineup: ' + esc(ln) + ' · ' : '') + 'Date ______________ &nbsp; PIC ______________</p>';
   if (gaps.length) h += '<h3 class="pv-h3">Needs someone</h3><ul class="pv-checks">' + gaps.map((x) => item(x, '')).join('') + '</ul>';
   entries.forEach(([pid, list]) => {
-    const p = pm.get(pid) || {};
-    h += '<h3 class="pv-h3">' + esc(nm(p)) + '<span class="mono">' + esc(span(p.start, p.end)) + '</span></h3>' + (list.length ? '<ul class="pv-checks">' + list.map((x) => item(x, (x.how === 'backup' || x.how === 'runs' || x.how === 'checks' ? ', for ' + esc(pm.has(x.task.pos) ? nm(pm.get(x.task.pos)) : 'no owner') : '') + (x.how === 'late' ? ', late' : ''))).join('') + '</ul>' : '<p class="pv-when">Nothing assigned.</p>');
+    const p = pm.get(pid) || {}, t = times[pid] || {};
+    h += '<h3 class="pv-h3">' + esc(nm(p)) + '<span class="mono">' + esc(span(t.start || p.start, t.end || p.end)) + '</span></h3>' + (list.length ? '<ul class="pv-checks">' + list.map((x) => item(x, (x.how === 'backup' || x.how === 'runs' || x.how === 'checks' ? ', for ' + esc(pm.has(x.task.pos) ? nm(pm.get(x.task.pos)) : 'no owner') : '') + (x.how === 'late' ? ', late' : ''))).join('') + '</ul>' : '<p class="pv-when">Nothing assigned.</p>');
   });
   return h + '</section>';
 }

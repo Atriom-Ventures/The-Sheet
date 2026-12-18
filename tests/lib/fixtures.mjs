@@ -43,10 +43,10 @@ export function fullPhone({ clash = true } = {}) {
   state.wins = [{ id: 'w1', text: 'Patio set up early', date: day(iso(2)), updated: day(iso(2)) }];
   const today = day(new Date().toISOString());
   return {
-    day: { date: today, ticks: ['t1'], mine: ['a1', 'a4'] },
+    day: { date: today, ticks: ['t1', 'sw:t-reset'], mine: ['a1', 'a4'], pos: 'p-server-am' },
     floor: { date: today, people: [
-      { id: 'fp1', name: 'Sam', station: 'Dining room', in: '07:00', out: '15:00', breaks: [{ type: 'rest', start: '09:30', end: '09:40' }] },
-      { id: 'fp2', name: 'Riley', station: 'Patio', in: '11:00', out: '19:00', breaks: [] }] },
+      { id: 'fp1', name: 'Sam', station: 'Dining room', in: '07:00', out: '15:00', pos: 'p-server-am', breaks: [{ type: 'rest', start: '09:30', end: '09:40' }] },
+      { id: 'fp2', name: 'Riley', station: 'Patio', in: '11:00', out: '19:00', pos: 'p-server-pm', breaks: [] }] },
     trainees: [{ id: 'tr1', name: 'Jordan', start: day(iso(3)), signoffs: { 'k-calls': day(iso(2)) } }],
     shift: { key: today + '|AM', notes: [{ id: 'n1', t: '10:15', tag: '86', text: 'Out of oat milk' }], f: {}, sentAt: null },
     book: slot(fixture('book.json'), 'owner/book'),

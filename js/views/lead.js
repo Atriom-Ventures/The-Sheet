@@ -8,6 +8,7 @@ import { ICON, seg, empty, openSheet, closeSheet, toast, armed, field, input, te
 import { tmplList } from '../msgs.js';
 import { isStale } from '../print.js';
 import { blanks as sideBlanks } from '../sidework.js';
+import { floorPanel, posOptions, posLabel, hasPositions } from './side.js';
 
 const SUBS = [['asks', 'Follow-ups'], ['floor', 'Floor'], ['msgs', 'Messages'], ['train', 'Training'], ['wins', 'Wins'], ['printed', 'Printed']];
 const people = () => (B().people || []);
@@ -21,7 +22,7 @@ export function bookBlanks() {
   });
   B().tasks.forEach((t) => { const bs = blanksIn(t.text); if (bs.length) { const l = B().lists.find((x) => x.id === t.list); out.push({ kind: 'task', id: t.id, list: t.list, title: (l ? l.short || l.name : 'Checklist') + ': ' + t.text.replace(/\[[^\]]*\]/g, '___'), blanks: bs }); } });
   B().assignments.forEach((a) => { const bs = blanksIn(a.text); if (bs.length) out.push({ kind: 'asg', id: a.id, title: 'Sheet: ' + a.text, blanks: bs }); });
-  // Sidework (the Training repo's sidework.json): there's no screen to edit it on yet, so these rows only list the blanks.
+  // Sidework (the Training repo's sidework.json): each row opens the editor for what the blank is in.
   return out.concat(sideBlanks());
 }
 const openAsks = () => (L().follow || []).filter((f) => f.status !== 'done');
@@ -52,10 +53,10 @@ function asksView() {
   const blanks = bookBlanks();
   if (blanks.length) {
     h += '<div class="row-h"><h2 class="sec-h">Blanks in the book <span class="mono small">' + blanks.reduce((n, b) => n + b.blanks.length, 0) + '</span></h2><div class="row-acts"><button class="btn small ghost" data-act="blanks-copy" aria-label="Copy the list of blanks">' + ICON.copy + '</button></div></div>' +
-      '<p class="hint">Anything in [brackets] in a card, a checklist or the sidework plan. Fill them in by editing the card.</p><ul class="card-list">' +
+      '<p class="hint">Anything in [brackets] in a card, a checklist or the sidework plan. Tap one to fill it in.</p><ul class="card-list">' +
       blanks.map((b) => {
         const inner = '<span class="cat">' + (b.kind === 'card' ? 'Card' : b.kind === 'task' ? 'Checklist' : b.kind === 'side' ? 'Sidework' : 'Assignment sheet') + (b.draft ? ' · Draft' : '') + '</span><span class="c-title">' + esc(b.title) + '</span><span class="c-why">' + b.blanks.map((x) => '<mark class="blank">' + esc(x) + '</mark>').join(' ') + '</span>';
-        if (b.kind === 'side') return '<li><div class="card-row">' + inner + '</div></li>';
+        if (b.kind === 'side') return '<li><button class="card-row" data-act="sw-blank" data-what="' + esc(b.what) + '" data-id="' + esc(b.id) + '">' + inner + '</button></li>';
         return '<li><button class="card-row" data-act="' + (b.kind === 'card' ? 'open-card' : b.kind === 'task' ? 'task-edit' : 'asg-edit') + '" data-id="' + esc(b.id) + '">' + inner + '</button></li>';
       }).join('') + '</ul>';
   }
@@ -113,13 +114,15 @@ function floorView() {
   let h = '<p class="muted">Who’s on today, where, and when their breaks are due. Phone only, and it clears overnight.</p>';
   h += ppl.length ? '<ul class="floor">' + ppl.map((p) => {
     const st = personStatus(p);
-    return '<li class="fp ' + st.cls + '"><div class="fp-main"><div class="fp-n">' + esc(p.name || 'Someone') + ' <span class="fp-s">' + esc(p.station || '') + '</span></div><div class="fp-t mono">' + (p.in ? fmt12(toMin(p.in)) : '?') + '–' + (p.out ? fmt12(toMin(p.out)) : '?') + ' · ' + esc(st.text) + '</div></div>' +
+    return '<li class="fp ' + st.cls + '"><div class="fp-main"><div class="fp-n">' + esc(p.name || 'Someone') + ' <span class="fp-s">' + esc([p.station || '', posLabel(p.pos)].filter(Boolean).join(' · ')) + '</span></div><div class="fp-t mono">' + (p.in ? fmt12(toMin(p.in)) : '?') + '–' + (p.out ? fmt12(toMin(p.out)) : '?') + ' · ' + esc(st.text) + '</div></div>' +
       '<div class="fp-acts">' + (st.onBreak ? '<button class="btn small primary" data-act="brk-end" data-id="' + esc(p.id) + '">Back</button>' : '<button class="btn small" data-act="brk-start" data-id="' + esc(p.id) + '" data-type="rest">Rest</button><button class="btn small" data-act="brk-start" data-id="' + esc(p.id) + '" data-type="meal">Meal</button>') +
       '<button class="icon-b" data-act="fp-edit" data-id="' + esc(p.id) + '" aria-label="Edit">' + ICON.pencil + '</button></div></li>';
   }).join('') + '</ul>' : empty('Add who’s on to keep track of stations and breaks.', true);
   h += '<div class="row-actions"><button class="btn" data-act="fp-new">' + ICON.plus + ' Add person</button>' + (ppl.length ? '<button class="btn ghost" data-act="floor-copy">' + ICON.copy + ' Copy status</button>' : '') + '</div>';
   const bc = card('breaks');
   h += '<p class="hint">Rest by the 3-hour mark, meal between the 2nd and 5th hour on shifts over 5 hours: the summary on the ' + (bc ? '<button class="link inline" data-act="open-card" data-id="breaks">Covering breaks</button>' : 'Covering breaks') + ' card. HR has the final word.</p>';
+  // Who covers which sidework today, from each person's position. Names stay on this phone.
+  h += floorPanel();
   return h;
 }
 export function floorSummary() {
@@ -140,12 +143,13 @@ function floorText() {
   sign(out); return out.join('\n');
 }
 function editPerson(id) {
-  const p = id ? S.floor.people.find((x) => x.id === id) : { id: '', name: '', station: '', in: '', out: '' };
+  const p = id ? S.floor.people.find((x) => x.id === id) : { id: '', name: '', station: '', in: '', out: '', pos: '' };
   if (!p) return;
   const names = Array.from(new Set((S.settings.floorNames || []).concat(S.floor.people.map((x) => x.name)).filter(Boolean)));
   openSheet({ eyebrow: 'Floor', title: id ? p.name : 'Add person',
     body: '<div class="form">' + field('fp-name', 'Name', input('fp-name', p.name, 'list="fp-names" autocomplete="off"')) + '<datalist id="fp-names">' + names.map((n) => '<option value="' + esc(n) + '">').join('') + '</datalist>' +
       field('fp-station', 'Station', '<select id="fp-station"><option value="">—</option>' + opts(stations().map((s) => [s, s]), p.station) + '</select>') +
+      (hasPositions() ? field('fp-pos', 'Sidework position', '<select id="fp-pos">' + posOptions(p.pos || '') + '</select>', 'For today’s sidework. On this phone only.') : '') +
       field('fp-in', 'In', '<input id="fp-in" type="time" value="' + esc(p.in) + '">', '', 'half') + field('fp-out', 'Out', '<input id="fp-out" type="time" value="' + esc(p.out) + '">', '', 'half') +
       ((p.breaks || []).length ? '<div class="full"><span class="lbl">Breaks today</span><ul class="plain-list">' + p.breaks.map((b) => '<li>' + (b.type === 'meal' ? 'Meal' : 'Rest') + ' ' + fmt12(toMin(b.start)) + '–' + (b.end ? fmt12(toMin(b.end)) : 'now') + '</li>').join('') + '</ul></div>' : '') +
     '</div>',
@@ -238,6 +242,7 @@ export const acts = {
   'fp-save': (el) => {
     const name = $('#fp-name').value.trim(); if (!name) { toast('Add a name.'); return; }
     const data = { name, station: $('#fp-station').value, in: $('#fp-in').value, out: $('#fp-out').value };
+    if (hasPositions() && $('#fp-pos')) data.pos = $('#fp-pos').value;
     if (el.dataset.id) Object.assign(S.floor.people.find((x) => x.id === el.dataset.id) || {}, data);
     else S.floor.people.push(Object.assign({ id: uid('p'), breaks: [] }, data));
     S.settings.floorNames = Array.from(new Set([name].concat(S.settings.floorNames || []))).slice(0, 40); save('settings');

@@ -8,6 +8,7 @@ import { openSheet, closeSheet, toast, field, input, ICON } from './ui.js';
 import { PLACES, FREQS, freqOf, byName, perCaseOf, smallUnit, unitWord } from './stock.js';
 import * as maps from './views/maps.js';
 import * as c3 from './views/card.js';
+import * as side from './views/side.js';
 
 let stampText = '';
 /* The printed footer goes into a style rule as a quoted string. Names come from shared files, so quotes,
@@ -34,6 +35,7 @@ export function target(t) {
     case 'count': return { label: 'Count sheet (blank)', rev: I().updated || todayKey() };
     case 'maps': return maps.printTarget(t.id);
     case 'card3': return c3.printTarget();
+    case 'swcard': case 'swcards': case 'swday': return side.printTarget(t);
     default: return null;
   }
 }
@@ -46,6 +48,7 @@ export function isStale(rec) {
 }
 
 /* ---------- print dialog ---------- */
+const SW = ['swcard', 'swcards', 'swday'];
 export function printWhat(t) {
   const info = target(t);
   if (!info) { toast('Nothing to print.'); return; }
@@ -55,7 +58,8 @@ export function printWhat(t) {
     eyebrow: 'Print', title: info.label,
     body: '<p class="muted" style="margin-top:0">Rev ' + esc(fmtRev(info.rev)) + '. Every page is stamped with it, so you can tell an old copy from a new one.</p>' +
       (t.kind === 'card3' ? c3.printNote() : '') +
-      (t.kind === 'book' ? '<label class="checkline"><input type="checkbox" id="pr-drafts"' + (t.drafts ? ' checked' : '') + '><span>Include drafts, marked DRAFT (for a review copy, not the floor)</span></label>' : '') +
+      (SW.includes(t.kind) ? side.printNote(t) : '') +
+      (t.kind === 'book' || SW.includes(t.kind) ? '<label class="checkline"><input type="checkbox" id="pr-drafts"' + (t.drafts ? ' checked' : '') + '><span>Include drafts, marked DRAFT (for a review copy, not the floor)</span></label>' : '') +
       '<div class="form" style="margin-top:12px">' + field('pr-where', 'Where will it go?', input('pr-where', '', 'list="pr-places" placeholder="Wall, binder, manager…" autocomplete="off"'), 'Optional. Logged in Lead → Printed so you know when it’s out of date.') + '</div>' +
       '<datalist id="pr-places">' + places.map((p) => '<option value="' + esc(p) + '">').join('') + '</datalist>' +
       '<p class="hint">On Android, choose <b>Save as PDF</b> in the print screen to make a PDF you can share.</p>',
@@ -79,6 +83,9 @@ function go(t) {
   const where = ($('#pr-where') && $('#pr-where').value.trim()) || '';
   if ($('#pr-drafts')) t.drafts = $('#pr-drafts').checked;
   const info = target(t);
+  if (info) stampText = (B().title || 'Floor Book') + ' · ' + info.label + ' · Rev ' + fmtRev(info.rev) + ' · Printed ' + fmtRev(todayKey());
+  const html = info ? build(t, info) : '';
+  if (!html) { closeSheet(); toast(SW.includes(t.kind) ? side.nothingNote(t) : 'Nothing to print.', 5000); return; } // drafts left out, say: nothing logged, nothing printed
   const back = closeSheet(); // settles once the browser has gone back from the sheet
   if (where) {
     edit('state', (s) => {
@@ -87,12 +94,11 @@ function go(t) {
     });
   }
   const root = $('#print-root');
-  stampText = (B().title || 'Floor Book') + ' · ' + info.label + ' · Rev ' + fmtRev(info.rev) + ' · Printed ' + fmtRev(todayKey());
   // The revision stamp goes in the page margin (Chrome supports page margin boxes) and under each section heading.
   let st = document.getElementById('print-stamp');
   if (!st) { st = document.createElement('style'); st.id = 'print-stamp'; document.head.appendChild(st); }
   st.textContent = stampCSS(stampText);
-  root.innerHTML = build(t, info);
+  root.innerHTML = html;
   document.body.classList.add('printing');
   printing = true;
   // Print only once the browser has gone back from the closed sheet: Firefox on Android printed an empty
@@ -118,6 +124,7 @@ function build(t, info) {
     case 'count': return countHTML();
     case 'maps': return maps.printHTML(t.id, stamp);
     case 'card3': return c3.printHTML();
+    case 'swcard': case 'swcards': case 'swday': return side.printHTML(t, stamp);
     default: return '';
   }
 }
@@ -214,7 +221,7 @@ function bookHTML(drafts, info) {
 
 export const acts = {
   'print': (el) => printWhat({ kind: el.dataset.kind, id: el.dataset.id || '', drafts: el.dataset.drafts === '1' }),
-  'print-go': (el) => go({ kind: el.dataset.kind, id: el.dataset.id || '' }),
+  'print-go': (el) => go({ kind: el.dataset.kind, id: el.dataset.id || '', drafts: el.dataset.drafts === '1' }),
   'printed-del': (el) => { edit('state', (s) => { s.printed = s.printed.filter((p) => p.id !== el.dataset.id); }); app.render(); toast('Removed from the log.'); },
   'printed-reprint': (el) => { const p = L().printed.find((x) => x.id === el.dataset.id); if (p) printWhat({ kind: p.what, id: p.ref, drafts: p.drafts }); }
 };

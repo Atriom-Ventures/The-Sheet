@@ -117,7 +117,7 @@ const bl = sw.blanks(), tb = bl.find((b) => b.id === 't-temps');
 check(bl.length === 1 && !!tb && tb.kind === 'side' && tb.what === 'task' && tb.blanks.join('|') === 'where?' && tb.title === 'Opening: Fridge temps logged ___' && tb.draft === true, 'a blank in a task is listed under its procedure, marked draft while the procedure is');
 const asks = lead.render({ sub: 'asks' });
 check(asks.includes('Opening: Fridge temps logged ___') && asks.includes('<mark class="blank">where?</mark>') && asks.includes('>Sidework · Draft<'), 'Lead → Follow-ups lists it under Blanks');
-check(/<div class="card-row"><span class="cat">Sidework/.test(asks) && !/data-act="[^"]*" data-id="t-temps"/.test(asks), '…as a row without a button, since there’s nowhere to edit it yet');
+check(/<button class="card-row" data-act="sw-blank" data-what="task" data-id="t-temps"><span class="cat">Sidework/.test(asks), '…as a button that opens the task’s editor (since 1.14)');
 
 console.log('\n9. Reading a plan from a file');
 const PLAN = fixture('sidework.json');

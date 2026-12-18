@@ -36,7 +36,7 @@ const { S, B } = await import(path.join(dir, 'js/state.js'));
 const shell = () => mk('top-in').innerHTML + '\n' + mk('nav-in').innerHTML;
 const save = (name, html) => fs.writeFileSync(path.join(out, name + '.html'), '<!doctype html><html lang="en"><body>' + html + '</body></html>');
 save('_shell', shell());
-const routes = ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#more', '#quick', '#book/maps', '#book/map/v-now/r-main', '#book/map/v-next/r-patio', '#book/allergens', '#book/allergens/preview'];
+const routes = ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#more', '#quick', '#book/maps', '#book/map/v-now/r-main', '#book/map/v-next/r-patio', '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan'];
 for (const h of routes) { location.hash = h; await new Promise((r) => setTimeout(r, 10)); save(h.slice(1).replace(/\//g, '-'), mk('view').innerHTML); }
 // Edit mode in the book
 location.hash = '#book'; app.ui.editing = true; app.renderView(); save('book-edit', mk('view').innerHTML); app.ui.editing = false;
@@ -108,6 +108,26 @@ save('sheet-notes-sent', act('notes', {}));
 location.hash = '#count/order'; S.msgs['order-sent'] = { __daily: true, __day: 'x', lines: { 'ln-tea': [1, 'box', 'Tea, assorted'], 'ln-soap': [1, 'each', 'Dish soap'] } }; app.renderView(); save('count-order-changed', mk('view').innerHTML); delete S.msgs['order-sent'];
 // The Order tab with nothing on it (the sample has one line flagged; Remove takes it off).
 location.hash = '#count/order'; app.acts['ord-remove']({ dataset: { line: 'ln-tea' } }); app.renderView(); save('count-order-empty', mk('view').innerHTML);
+// Sidework: Book → Sidework while editing (and reordering), Plan a day, its editors and sheets, and Now's
+// block with and without a position picked.
+for (const id of ['', '/setup', '/plan']) { location.hash = '#book/sidework' + id; app.ui.editing = true; app.renderView(); save('sidework' + id.replace('/', '-') + '-edit', mk('view').innerHTML); }
+location.hash = '#book/sidework'; app.ui.editing = true; app.acts['sw-reorder']({ dataset: { id: 'pr-open' } }); app.renderView(); save('sidework-reorder', mk('view').innerHTML); app.acts['sw-reorder']({ dataset: { id: 'pr-open' } });
+save('sheet-sw-task', act('sw-task', { id: 't-brew' }));
+save('sheet-sw-task-weekly', act('sw-task', { id: 't-chairs' }));
+save('sheet-sw-task-new', act('sw-task', { proc: 'pr-open' }));
+save('sheet-sw-proc', act('sw-proc', { id: 'pr-open' }));
+save('sheet-sw-pos', act('sw-pos-edit', { id: 'p-open-a' }));
+save('sheet-sw-lineup', act('sw-lu', { id: 'l-usual' }));
+save('sheet-sw-how', act('sw-how', { id: 't-brew' }));
+save('sheet-sw-pos-pick', act('sw-pos-pick', {}));
+save('sheet-sw-print', act('print', { kind: 'swcards' }));
+app.ui.editing = false;
+{
+  const side = await import(path.join(dir, 'js/views/side.js'));
+  S.day.pos = 'p-open-a'; save('now-sidework', '<h1>Now</h1><h2>Block</h2>' + side.nowBlock({ s: 0, e: 1440, name: 'Day' }, true, 400).html);
+  S.day.pos = ''; save('now-sidework-pick', '<h1>Now</h1><h2>Block</h2>' + side.nowBlock({ s: 0, e: 1440, name: 'Day' }, true, 400).html);
+  S.day.pos = 'p-server-am';
+}
 // My jobs, for anyone who turns it back on.
 S.settings.showJobs = true; location.hash = '#lead'; location.hash = '#now'; save('now-with-jobs', mk('view').innerHTML); S.settings.showJobs = false;
 console.log(out);

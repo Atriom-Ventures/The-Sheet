@@ -7,6 +7,7 @@ import { ICON, chip, empty, openSheet, closeSheet, seg, toast } from '../ui.js';
 import { notesCard } from '../shift.js';
 import { floorSummary } from './lead.js';
 import { countSummary } from './count.js';
+import { nowBlock } from './side.js';
 
 let nowIdx = null; // set when browsing other blocks; null = live
 
@@ -123,18 +124,23 @@ export function render() {
     // My jobs is off unless turned on in More → This phone.
     if (S.settings.showJobs) h += '<section class="block" id="mine">' + mineHTML() + '</section>';
     const b = bl[idx];
+    // Sidework for this block: once you've picked your position, your tasks stand in for the checklists.
+    const sw = nowBlock(b, nowIdx == null && !st.after, st.t);
+    if (sw) h += sw.html;
+    let lists = '';
     const roles = B().roles.filter((r) => B().lists.some((l) => l.role === r.id && !l.draft));
     if (roles.length && !roles.some((r) => r.id === S.settings.role)) S.settings.role = roles[0].id;
-    if (roles.length > 1) h += '<div class="chips" role="group" aria-label="Working as">' + roles.map((r) => chip('role', r.id, r.name, S.settings.role === r.id)).join('') + '</div>';
+    if (roles.length > 1) lists += '<div class="chips" role="group" aria-label="Working as">' + roles.map((r) => chip('role', r.id, r.name, S.settings.role === r.id)).join('') + '</div>';
     let any = false;
     B().lists.filter((l) => l.role === S.settings.role && !l.draft).forEach((l) => {
       const its = listItemsFor(l, b.id);
       if (its == null || (!its.length && !app.ui.editing)) return;
       any = true;
-      h += '<div class="row-h"><h3 class="sec-h"><button class="sec-link" data-act="go" data-id="#book/list/' + esc(l.id) + '">' + esc(l.name) + '</button></h3><span class="mono cnt" data-cnt="' + esc(l.id) + '">' + (l.standards ? 'Every meal' : countText(its)) + '</span></div>';
-      if (its.length) h += '<ul class="tasks">' + its.map(l.standards ? stdRow : taskRow).join('') + '</ul>';
+      lists += '<div class="row-h"><h3 class="sec-h"><button class="sec-link" data-act="go" data-id="#book/list/' + esc(l.id) + '">' + esc(l.name) + '</button></h3><span class="mono cnt" data-cnt="' + esc(l.id) + '">' + (l.standards ? 'Every meal' : countText(its)) + '</span></div>';
+      if (its.length) lists += '<ul class="tasks">' + its.map(l.standards ? stdRow : taskRow).join('') + '</ul>';
     });
-    if (!any) h += empty('Nothing on the ' + esc(roleName(S.settings.role)) + ' list during ' + esc(String(b.name).toLowerCase()) + '.');
+    if (sw && sw.replaces) { if (any) h += '<details class="sw-old"><summary>This block’s checklists</summary>' + lists + '</details>'; }
+    else h += lists + (any ? '' : empty('Nothing on the ' + esc(roleName(S.settings.role)) + ' list during ' + esc(String(b.name).toLowerCase()) + '.'));
     h += '<button class="link" data-act="go" data-id="#book/lists">All checklists</button>';
   } else {
     h += empty('The book has no time blocks yet. Add them in Book → Day.');
@@ -149,6 +155,12 @@ export function tickInPlace(id) {
   document.querySelectorAll('[data-cnt]').forEach((el) => {
     const l = B().lists.find((x) => x.id === el.dataset.cnt); if (!l || l.standards) return;
     const ul = el.closest('.row-h') && el.closest('.row-h').nextElementSibling; if (!ul) return;
+    const ids = Array.from(ul.querySelectorAll('[data-act="tick"]')).map((b) => b.dataset.id);
+    el.textContent = ids.filter(isTicked).length + '/' + ids.length;
+  });
+  // Your sidework on Now (its ticks are 'sw:' plus the task's id).
+  document.querySelectorAll('[data-swcnt]').forEach((el) => {
+    const ul = el.closest('.row-h') && el.closest('.row-h').parentElement && el.closest('.row-h').parentElement.querySelector('ul.tasks'); if (!ul) return;
     const ids = Array.from(ul.querySelectorAll('[data-act="tick"]')).map((b) => b.dataset.id);
     el.textContent = ids.filter(isTicked).length + '/' + ids.length;
   });

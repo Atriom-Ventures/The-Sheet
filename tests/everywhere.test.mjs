@@ -158,8 +158,9 @@ if (!MODE) {
   await go('#lead'); await go('#now'); view('now, with earlier notes waiting');
   // Printouts: what goes into the print area for each kind.
   const swDay = '1|' + (S.side.local.positions || []).map((p) => p.id).join(',');
+  const swDayT = swDay + '|' + (S.side.local.positions || []).map(() => '07:00-14:00' + MARK).join(','); // the Floor's sheet, with today's times
   for (const kind of ['book', 'count', 'maps', 'card3', 'cards', 'sheet', 'swcards', 'swcard', 'swday']) {
-    for (const id of [v0.id, (B().cards[0] || {}).id, (S.side.local.procedures[3] || {}).id, swDay]) {
+    for (const id of [v0.id, (B().cards[0] || {}).id, (S.side.local.procedures[3] || {}).id, swDay, swDayT]) {
       mk('print-root').innerHTML = '';
       try { app.acts['print'](fake({ kind, id, drafts: '1' })); scan('print sheet ' + kind, mk('sheet-root').innerHTML); app.acts['print-go'](fake({ kind, id, drafts: '1' })); } catch (e) { /* nothing of that kind to print */ }
       scan('printout ' + kind, mk('print-root').innerHTML);

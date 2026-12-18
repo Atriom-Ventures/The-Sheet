@@ -156,6 +156,16 @@ mk('pr-where').value = '';
 act('print-go', { kind: 'swday', id: '1|p-open-a,p-server-am' });
 pr = mk('print-root').innerHTML;
 check(/Sidework · Monday/.test(pr) && /Lights down/.test(pr) && !/Brew station on/.test(pr), 'a day sheet leaves out tasks in draft procedures');
+// The Floor's day sheet: today's in and out times go to paper too, so it says what the screen says.
+S.floor.people[0].in = '07:00';
+v = await go('#lead/floor');
+const fl7 = v.slice(v.indexOf('id="sw-floor-h"')), fid = (/data-kind="swday" data-id="([^"]+)"/.exec(fl7) || [])[1] || '';
+check(/<b>Brew station on<\/b><span class="sub">[^<]*Sam · Opener isn’t in until 7:00a/.test(fl7), '(on screen: Sam is in at 7:00 today, so the brew station, due 6:30, is late)');
+mk('pr-drafts').checked = true; mk('pr-where').value = '';
+act('print-go', { kind: 'swday', id: fid });
+pr = mk('print-root').innerHTML;
+check(/Opener<span class="mono">7:00a–2:00p<\/span>/.test(pr) && /Brew station on <span class="pv-small">Opening, by 6:30a, late<\/span>/.test(pr), 'the day sheet printed from Lead → Floor matches: Opener 7:00a–2:00p, the brew station late (since 1.14.1)');
+S.floor.people[0].in = '06:00'; mk('pr-drafts').checked = false;
 
 console.log('\n8. Editing, field by field');
 app.ui.editing = true;
@@ -239,6 +249,56 @@ const before = L().printed.length;
 mk('print-root').innerHTML = ''; mk('pr-drafts').checked = false; mk('pr-where').value = 'Wall';
 act('print-go', { kind: 'swcards' });
 check(mk('print-root').innerHTML === '' && L().printed.length === before && /still a draft/.test(toastText()), 'every procedure a draft: nothing prints, nothing is logged, and it says why');
+
+console.log('\n13. Undo after a sync has landed (since 1.14.1)');
+app.ui.editing = true;
+await go('#book/sidework');
+act('sw-pos-edit', { id: 'p-open-b' });
+twice('sw-del');
+check(!task('t-brew').backups.includes('p-open-b') && !task('t-tables').pos && !lu().includes('p-open-b'), '(the second opener is deleted)');
+// Before Undo, a sync brings in the other phone's changes to the same tasks.
+task('t-brew').backups = ['p-server-am', 'p-lead-am']; task('t-tables').pos = 'p-lead-am';
+act('sw-undo', {});
+check(JSON.stringify(task('t-brew').backups) === '["p-open-b","p-server-am","p-lead-am"]', 'Undo puts the position back in its place among the backups, keeping the one the other phone added');
+check(task('t-tables').pos === 'p-lead-am' && task('t-menus').pos === 'p-open-b' && lu().indexOf('p-open-b') === 1, '…keeps the owner the other phone gave the tables, and puts it back wherever nothing changed');
+act('sw-proc', { id: 'pr-handoff' });
+twice('sw-del');
+check(!task('t-handoff').proc && !task('t-chairs').proc, '(the handoff procedure is deleted, leaving its tasks with none)');
+task('t-chairs').proc = 'pr-close'; // a sync moves one of them meanwhile
+act('sw-undo', {});
+check(task('t-handoff').proc === 'pr-handoff' && task('t-chairs').proc === 'pr-close', 'undoing a procedure’s delete gives its tasks back, except one moved since');
+
+console.log('\n14. After the last block (10 pm)');
+app.ui.editing = false;
+S.day.pos = 'p-server-pm';
+at(22, 0);
+v = await go('#now');
+check(/Done for today/.test(v) && !/id="sw-now"/.test(v), 'Now looks ahead to tomorrow’s first block and shows no sidework there: today’s position, ticks and rotation aren’t tomorrow’s (since 1.14.1)');
+act('blk', { id: '4' }); v = view();
+check(/Lights down/.test(swNow(v)), '…going back to today’s Close block still shows today’s closing sidework, to tick what got done');
+act('blk-now', {});
+
+console.log('\n15. A job due just as the next block starts (since 1.14.1)');
+S.side.local.procedures.push({ id: 'pr-pm', name: 'Afternoon reset', start: '14:00', end: '15:00', owner: 'p-lead-am', checker: 'p-lead-am', order: 5 });
+S.side.local.tasks.push({ id: 't-out', name: 'Station wiped on the way out', proc: 'pr-pm', due: '14:00', freq: 'shift', prio: 'always', pos: 'p-open-a', order: 1 });
+S.day.pos = 'p-open-a';
+at(13, 40); // the Lunch block runs to 2:00, when Afternoon and this procedure start
+v = await go('#now'); s = swNow(v);
+const wipe = s.slice(s.lastIndexOf('<li', s.indexOf('data-id="sw:t-out"')));
+check(s.includes('data-id="sw:t-out"') && /pill soon">Soon/.test(wipe.slice(0, wipe.indexOf('</li>'))), 'at 1:40, a job due at 2:00, as its procedure and the next block start, already shows on Now as Soon');
+check(!/class="sw-old"/.test(v), '…as a heads-up: the Lunch block’s checklists stay as they are');
+act('tick', { id: 'sw:t-out' });
+s = swNow(view());
+check(!s.includes('data-id="sw:t-out"'), '…and once it’s ticked, it waits for its own block');
+S.side.local.procedures = S.side.local.procedures.filter((p) => p.id !== 'pr-pm');
+S.side.local.tasks = S.side.local.tasks.filter((t) => t.id !== 't-out');
+
+console.log('\n16. A weekly task with no day picked (since 1.14.1)');
+S.side.local.tasks.push({ id: 't-noday', name: 'Deep clean, no day picked', proc: 'pr-close', freq: 'weekly', prio: 'always', pos: 'p-server-pm', order: 9 });
+v = await go('#book/sidework/plan');
+check(/tasks have no time or day yet: [^<]*Deep clean, no day picked/.test(v), 'Plan a day lists it with the tasks that have no time, instead of dropping it');
+S.side.local.tasks = S.side.local.tasks.filter((t) => t.id !== 't-noday');
+at(6, 35);
 
 check(!errors.length, 'no console errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
 T.done();

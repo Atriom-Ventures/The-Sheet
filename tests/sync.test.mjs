@@ -805,4 +805,34 @@ console.log('\n28. Sidework in the Training repo');
   check(puts() === putsS && sideOnGH().tasks.length === 11, 'a change on a view-only phone isn’t sent');
 }
 
+console.log('\n29. Tasks a loaded plan file leaves out stay deleted');
+{
+  const sideOnGH = () => readJSON('team/training', 'sidework.json');
+  const has = (doc, id) => !!(doc && (doc.tasks || []).some((t) => t.id === id));
+  E.S.conflicts = []; F.S.conflicts = [];
+  await E.sy.syncAll(); await F.sy.syncAll(); await E.sy.syncAll();
+  // A copy of the plan that was never synced: a backup made before the Training repo was connected.
+  const oldCopy = JSON.parse(JSON.stringify(F.S.side.local)); delete oldCopy.gone;
+  check(has(oldCopy, 't-lights') && has(oldCopy, 't-handoff'), '(the old copy has the closing lights and the handoff)');
+  // F changes the handoff and hasn't synced. E loads a plan file without the lights or the handoff.
+  F.st.edit('side', (d) => { d.tasks.find((t) => t.id === 't-handoff').note = 'Changed on F'; });
+  const file = JSON.parse(JSON.stringify(E.S.side.local)); delete file.gone;
+  file.tasks = file.tasks.filter((t) => t.id !== 't-lights' && t.id !== 't-handoff');
+  const rp = E.side.readPlan(file);
+  check(rp.ok, '(the plan file reads)' + (rp.ok ? '' : ': ' + rp.error));
+  E.side.replacePlan(rp.doc);
+  r = await E.sy.syncAll();
+  check(!r.errors.length && !has(sideOnGH(), 't-lights') && !!(sideOnGH().gone || {})['t-lights'], 'a task the loaded file leaves out leaves GitHub with a deletion marker, as a delete does');
+  r = await F.sy.syncAll();
+  const fh = (F.S.side.local.tasks || []).find((t) => t.id === 't-handoff');
+  check(!has(F.S.side.local, 't-lights') && !!fh && fh.note === 'Changed on F' && F.S.conflicts.some((cf) => cf.key === 'side' && /t-handoff/.test(cf.path)), 'the other phone loses it too, but keeps a task it changed meanwhile, with a merge note');
+  await E.sy.syncAll();
+  check(has(E.S.side.local, 't-handoff') && !has(E.S.side.local, 't-lights'), '…and that task comes back to the phone that loaded the file');
+  GH.tokens['tok-oi-train'] = ['team/training'];
+  const Oi = await boot('OldImport', { side: { base: null, local: oldCopy, sha: null, src: null }, settings: { trainOwner: 'team', trainRepo: 'training', trainToken: 'tok-oi-train', trainBranch: 'main', initials: 'OI', setupDone: true } });
+  r = await Oi.sy.syncAll();
+  check(!r.errors.length && !has(Oi.S.side.local, 't-lights') && !has(sideOnGH(), 't-lights'), 'the old copy doesn’t bring the lights back, on its own phone or on GitHub');
+  check(has(Oi.S.side.local, 't-handoff') && has(sideOnGH(), 't-handoff'), '…and the handoff, kept by the other phone, stays');
+}
+
 T.done();

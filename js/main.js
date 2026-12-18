@@ -19,7 +19,7 @@ import * as maps from './views/maps.js';
 import * as card from './views/card.js';
 import * as side from './views/side.js';
 
-app.version = '1.14.1';
+app.version = '1.15.0';
 const VIEWS = { now, book, count, lead, more, quick };
 const TABS = [['now', 'Now', ICON.now], ['book', 'Book', ICON.book], ['count', 'Count', ICON.count], ['lead', 'Lead', ICON.lead], ['more', 'More', ICON.more]];
 const INV_TABS = ['count', 'more'];

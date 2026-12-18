@@ -2,8 +2,8 @@
 // Each "part" of the app lives in its own repo, and access is managed on GitHub, not in the app:
 //   book: book.json and state.json (one person's book, follow-ups and logs)
 //   inv:  inventory.json and counts.json (shared between the people who count and order)
-//   train: floorplans.json, card3.json and sidework.json (training material for the team: floor plans,
-//          the allergen card, sidework)
+//   train: floorplans.json, card3.json, sidework.json and packet.json (training material for the team:
+//          floor plans, the allergen card, sidework, the training packet)
 // Every sync asks GitHub what this key can do with each repo. Write access: normal. Read-only:
 // the part still loads but nothing is pushed, and the screens go view-only. No access: that part
 // stops syncing and says so. So adding or removing someone is a change on GitHub only.
@@ -17,9 +17,9 @@ import { MERGE as MENU_MERGE } from './card3.js';
 import { mergeFlags } from './stock.js';
 
 const API = 'https://api.github.com';
-export const FILES = { book: 'book.json', state: 'state.json', inv: 'inventory.json', counts: 'counts.json', plans: 'floorplans.json', menu: 'card3.json', side: 'sidework.json' };
+export const FILES = { book: 'book.json', state: 'state.json', inv: 'inventory.json', counts: 'counts.json', plans: 'floorplans.json', menu: 'card3.json', side: 'sidework.json', packet: 'packet.json' };
 const INV_KEYS = ['inv', 'counts'];
-const TRAIN_KEYS = ['plans', 'menu', 'side'];
+const TRAIN_KEYS = ['plans', 'menu', 'side', 'packet'];
 export const CONNS = ['book', 'inv', 'train'];
 
 /* ---------- connections ---------- */

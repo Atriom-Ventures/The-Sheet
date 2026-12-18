@@ -83,10 +83,11 @@ async function boot(name, preload) {
   const more = await import(path.join(dir, 'js/views/more.js'));
   const stock = await import(path.join(dir, 'js/stock.js'));
   const side = await import(path.join(dir, 'js/sidework.js'));
+  const packet = await import(path.join(dir, 'js/packet.js'));
   app.register(count); app.register(more);
   app.route = { tab: 'count', sub: '', id: '' };
   await st.load();
-  return { name, st, sy, app, count, more, stock, side, S: st.S, act: (a, data = {}) => app.acts[a]({ dataset: data, disabled: false, innerHTML: '', classList: { add() {}, remove() {} }, setAttribute() {}, removeAttribute() {}, getAttribute: () => null }) };
+  return { name, st, sy, app, count, more, stock, side, packet, S: st.S, act: (a, data = {}) => app.acts[a]({ dataset: data, disabled: false, innerHTML: '', classList: { add() {}, remove() {} }, setAttribute() {}, removeAttribute() {}, getAttribute: () => null }) };
 }
 const settle = () => new Promise((r) => setTimeout(r, 400));
 
@@ -833,6 +834,73 @@ console.log('\n29. Tasks a loaded plan file leaves out stay deleted');
   r = await Oi.sy.syncAll();
   check(!r.errors.length && !has(Oi.S.side.local, 't-lights') && !has(sideOnGH(), 't-lights'), 'the old copy doesn’t bring the lights back, on its own phone or on GitHub');
   check(has(Oi.S.side.local, 't-handoff') && has(sideOnGH(), 't-handoff'), '…and the handoff, kept by the other phone, stays');
+}
+
+console.log('\n30. The training packet in the Training repo');
+{
+  const pkOnGH = () => readJSON('team/training', 'packet.json');
+  const blockOn = (doc, id) => { for (const c of (doc && doc.cards) || []) for (const sd of ['front', 'back']) { const b = ((c.sides || {})[sd] || []).find((x) => x.id === id); if (b) return b; } return null; };
+  const P0 = JSON.parse(fixtureText('packet.json'));
+  E.S.conflicts = []; F.S.conflicts = [];
+  E.st.edit('packet', (d) => Object.assign(d, JSON.parse(JSON.stringify(P0))));
+  r = await E.sy.syncAll();
+  check(!r.errors.length && pkOnGH() && pkOnGH().cards.length === 2 && r.pushed.includes('packet'), 'the training packet goes to the Training repo');
+  check(!GH.repos[SHARED].files['packet.json'] && !GH.repos['owner/book'].files['packet.json'], '…and to no other repo');
+  r = await F.sy.syncAll();
+  check(F.S.packet.local && F.S.packet.local.cards.length === 2 && r.pulled.includes('packet'), 'another phone with access gets it');
+  // Two phones change different points on one card: both land.
+  E.st.edit('packet', (d) => { E.packet.setField(d, 'b-p-yes', 'because', 'Changed on E.'); });
+  F.st.edit('packet', (d) => { F.packet.setField(d, 'b-p-new', 'action', 'tell your tables first, on F.'); });
+  await E.sy.syncAll(); r = await F.sy.syncAll(); await E.sy.syncAll();
+  check(blockOn(pkOnGH(), 'b-p-yes').because === 'Changed on E.' && blockOn(pkOnGH(), 'b-p-new').action === 'tell your tables first, on F.' && r.conflicts === 0, 'two phones changing different points on one card: both changes kept, no clash');
+  check(blockOn(E.S.packet.local, 'b-p-new').action === 'tell your tables first, on F.' && blockOn(F.S.packet.local, 'b-p-yes').because === 'Changed on E.', '…and both phones have both');
+  // One phone records an approval while the other changes a word.
+  check(E.packet.approve('k-when', 'Pat', '2026-01-12') && E.packet.isApproved('k-when'), '(the card is approved on one phone)');
+  F.st.edit('packet', (d) => { F.packet.setField(d, 'b-p-look', 'action', 'check the ticket, then fix it.'); });
+  await E.sy.syncAll(); r = await F.sy.syncAll(); await E.sy.syncAll();
+  check(blockOn(pkOnGH(), 'b-p-look').action === 'check the ticket, then fix it.' && !!pkOnGH().cards[1].approval && r.conflicts === 0, 'an approval on one phone and a word changed on the other both arrive, no clash');
+  check(!E.packet.isApproved('k-when') && !F.packet.isApproved('k-when') && !E.packet.isApproved('k-when', pkOnGH()), '…and the card isn’t approved on GitHub or on either phone: the approval was for the words before the change');
+  E.packet.approve('k-when', 'Pat', '2026-01-13');
+  await E.sy.syncAll(); await F.sy.syncAll();
+  check(E.packet.isApproved('k-when', pkOnGH()) && F.packet.isApproved('k-when') && F.packet.approvalOf('k-when').date === '2026-01-13', 'approved again with nothing else changing: approved everywhere');
+  // The same point changed on both phones: the default merge, with a note.
+  E.st.edit('packet', (d) => { E.packet.setField(d, 'b-p-away', 'action', 'step back, E.'); });
+  F.st.edit('packet', (d) => { F.packet.setField(d, 'b-p-away', 'action', 'step back, F.'); });
+  await E.sy.syncAll(); r = await F.sy.syncAll(); await E.sy.syncAll();
+  check(blockOn(pkOnGH(), 'b-p-away').action === 'step back, F.' && blockOn(E.S.packet.local, 'b-p-away').action === 'step back, F.', 'the same point changed on both phones: the phone that syncs second keeps its own…');
+  check(r.conflicts === 1 && r.review === 0 && F.S.conflicts.some((cf) => cf.key === 'packet' && cf.kept === 'phone' && /b-p-away\]\.action$/.test(cf.path) && cf.theirs === 'step back, E.'), '…with a merge note holding the other phone’s words, nothing to settle');
+  check(!E.packet.isApproved('k-when') && !F.packet.isApproved('k-when'), '…and the card isn’t approved anymore');
+  // A deleted block stays deleted, even when an old copy syncs.
+  const oldPk = JSON.parse(JSON.stringify(F.S.packet.local));
+  check(!!E.packet.removeItem('b-p-new'), '(a point is deleted on one phone)');
+  await E.sy.syncAll(); await F.sy.syncAll();
+  check(!blockOn(pkOnGH(), 'b-p-new') && !blockOn(F.S.packet.local, 'b-p-new') && !!(pkOnGH().gone || {})['b-p-new'], 'a deleted block leaves GitHub and the other phone, with a deletion marker');
+  GH.tokens['tok-oldpk-train'] = ['team/training'];
+  const Op = await boot('OldPacket', { packet: { base: null, local: oldPk, sha: null, src: null }, settings: { trainOwner: 'team', trainRepo: 'training', trainToken: 'tok-oldpk-train', trainBranch: 'main', initials: 'OP', setupDone: true } });
+  r = await Op.sy.syncAll();
+  check(!r.errors.length && !blockOn(Op.S.packet.local, 'b-p-new') && !blockOn(pkOnGH(), 'b-p-new'), 'an old copy that still has it doesn’t bring it back, on its own phone or on GitHub');
+  // A loaded file leaves a block out while the other phone has changed another one it leaves out.
+  await F.sy.syncAll(); await E.sy.syncAll();
+  F.st.edit('packet', (d) => { F.packet.setField(d, 'b-p-look', 'because', 'Changed on F, not synced yet.'); });
+  const file = JSON.parse(JSON.stringify(E.S.packet.local)); delete file.gone;
+  file.cards[1].sides.front = file.cards[1].sides.front.filter((b) => b.id !== 'b-p-wash' && b.id !== 'b-p-look');
+  const rp = E.packet.readPacket(file);
+  check(rp.ok, '(the packet file reads)' + (rp.ok ? '' : ': ' + rp.error));
+  E.packet.replacePacket(rp.doc);
+  r = await E.sy.syncAll();
+  check(!r.errors.length && !blockOn(pkOnGH(), 'b-p-wash') && !!(pkOnGH().gone || {})['b-p-wash'], 'a block a loaded file leaves out leaves GitHub with a deletion marker, as a delete does');
+  r = await F.sy.syncAll();
+  const fl = blockOn(F.S.packet.local, 'b-p-look');
+  check(!blockOn(F.S.packet.local, 'b-p-wash') && !!fl && fl.because === 'Changed on F, not synced yet.' && F.S.conflicts.some((cf) => cf.key === 'packet' && /b-p-look/.test(cf.path)), 'the other phone loses it too, but keeps a block it changed meanwhile, with a merge note');
+  await E.sy.syncAll();
+  check(!!blockOn(E.S.packet.local, 'b-p-look') && !blockOn(E.S.packet.local, 'b-p-wash'), '…and that block comes back to the phone that loaded the file');
+  // View only: reads it, sends nothing.
+  r = await Vw.sy.syncAll();
+  check(Vw.S.packet.local && Vw.S.packet.local.cards.length === 2 && !Vw.sy.canWrite('packet'), 'a view-only key loads the training packet but can’t change it');
+  const putsP = puts();
+  Vw.st.edit('packet', (d) => { d.cards = []; });
+  await Vw.sy.syncAll();
+  check(puts() === putsP && pkOnGH().cards.length === 2, 'a change on a view-only phone isn’t sent');
 }
 
 T.done();

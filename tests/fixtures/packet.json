@@ -1,0 +1,60 @@
+{
+ "type": "the-sheet-packet",
+ "schema": 1,
+ "updated": "2026-01-11",
+ "cards": [
+  {
+   "id": "k-start",
+   "name": "Starter card",
+   "eyebrow": "Sample · Pocket card",
+   "accent": "#2B7448",
+   "sides": {
+    "front": [
+     { "id": "a-head", "kind": "head", "panel": 1, "title": ["Starter"], "writeins": [{ "label": "Your name" }, { "label": "Mentor", "half": true }, { "label": "Shift lead", "half": true }] },
+     { "id": "a-two", "kind": "box", "panel": 1, "accent": true, "title": "Two to remember", "lines": [{ "lead": "Read the ticket twice.", "text": "Plates go out right the first time." }, { "lead": "Walk, never run.", "text": "Floors can be wet." }] },
+     { "id": "a-greet", "kind": "bullets", "panel": 3, "title": "Greeting", "items": [{ "lead": "Smile first.", "text": "Then say your name." }, { "text": "Offer a menu." }] },
+     { "id": "a-pour", "kind": "bullets", "panel": 3, "accent": true, "always": true, "title": "Pouring", "items": [{ "text": "Fill to the line [how full?]." }] },
+     { "id": "a-calls", "kind": "tags", "panel": 3, "title": "Call it out", "chips": [{ "t": "LEFT" }, { "t": "RIGHT" }, { "t": "OPEN DOOR", "solid": true }], "line": "Reply “Got it.”" },
+     { "id": "a-steps", "kind": "steps", "panel": 2, "title": "Each visit", "items": [{ "text": "Say hello" }, { "text": "Pour water" }, { "text": "Take the order" }, { "text": "Clear and reset" }] },
+     { "id": "a-order", "kind": "order", "panel": 2, "title": "Right of way", "items": [{ "lead": "Guests.", "text": "Stop and wait." }, { "text": "Plates going out" }, { "text": "Trays coming back" }] },
+     { "id": "a-times", "kind": "times", "panel": 2, "title": "The day", "items": [{ "time": "6:30a", "text": "Setup" }, { "time": "11:30a", "text": "Midday" }, { "time": "1–2p", "text": "Handover" }] },
+     { "id": "a-words", "kind": "terms", "panel": 4, "title": "Floor words", "items": [{ "term": "Runner", "text": "Takes plates out." }, { "term": "Main room, patio", "text": "Our two rooms." }] },
+     { "id": "a-stuck", "kind": "box", "panel": 4, "accent": true, "title": "If in doubt", "lines": [{ "text": "Find the lead. Asking is how you learn." }], "quiet": "Keep guest details out of group chats." }
+    ],
+    "back": []
+   },
+   "updated": "2026-01-10",
+   "by": "AA"
+  },
+  {
+   "id": "k-when",
+   "name": "Second card",
+   "eyebrow": "Sample · Card two",
+   "accent": "#1F5FCC",
+   "sides": {
+    "front": [
+     { "id": "b-head", "kind": "head", "panel": 1, "title": ["If it", "comes up"], "writeins": [{ "label": "Your name" }] },
+     { "id": "b-g-guests", "kind": "group", "panel": 1, "accent": true, "bottom": true, "title": "With guests" },
+     { "id": "b-p-yes", "kind": "point", "panel": 1, "title": "Lead with yes", "trigger": "If a choice is off the list,", "action": "offer what is on it.", "because": "People like options." },
+     { "id": "b-p-look", "kind": "point", "panel": 1, "title": "Look, then decide", "trigger": "If an order is questioned,", "action": "check the ticket and fix what’s wrong." },
+     { "id": "b-own", "kind": "writein", "panel": 4, "bottom": true, "title": "Your own", "note": "Add one.", "labels": ["When", "Do"], "pairs": 2 },
+     { "id": "b-p-away", "kind": "point", "panel": 2, "title": "Step back. Every time", "banner": true, "trigger": "If someone is rude to you,", "action": "step back and get the lead." },
+     { "id": "b-p-new", "kind": "point", "panel": 2, "tag": "NEW", "title": "Out of it", "trigger": "If something runs out,", "action": "tell your tables first.", "because": "Nobody likes a surprise." },
+     { "id": "b-g-clean", "kind": "group", "panel": 3, "accent": true, "title": "Clean hands" },
+     { "id": "b-p-wash", "kind": "point", "panel": 3, "chips": [{ "t": "USE" }, { "t": "RINSE", "solid": true }, { "t": "STORE" }], "trigger": "If you touched trays,", "action": "rinse your hands." },
+     { "id": "b-new", "kind": "box", "panel": 3, "accent": true, "bottom": true, "title": "Nobody knows it all", "lines": [{ "text": "Ask the lead." }] }
+    ],
+    "back": [
+     { "id": "b-back-head", "kind": "head", "panel": 1, "title": ["Where", "it is"] },
+     { "id": "b-map-main", "kind": "map", "panel": 1, "accent": true, "title": "Main room", "room": "r-main" },
+     { "id": "b-map-patio", "kind": "map", "panel": 2, "accent": true, "title": "Patio", "room": "r-patio", "caption": "T = table · B = bench" },
+     { "id": "b-map-gone", "kind": "map", "panel": 3, "title": "Old room", "room": "r-gone" },
+     { "id": "b-codes", "kind": "codes", "panel": 4, "accent": true, "title": "Calls", "items": [{ "code": "BLUE", "text": "Spill" }, { "code": "GREEN", "text": "All clear", "solid": true }] },
+     { "id": "b-desk", "kind": "info", "panel": 4, "bottom": true, "items": [{ "label": "Desk", "value": "100#", "big": true }, { "label": "Guest network", "value": "Sample-Guest" }, { "label": "Password", "value": "example", "sub": true }] }
+    ]
+   },
+   "updated": "2026-01-11",
+   "by": "BB"
+  }
+ ]
+}

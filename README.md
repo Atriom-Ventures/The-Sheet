@@ -8,7 +8,7 @@
 
 - **Book** (one person): `book.json` and `state.json`: checklists, cards, the day, follow-ups, wins, the printed-copies log.
 - **Inventory** (shared by everyone who counts and orders): `inventory.json` (lines, products, and what's flagged to order) and `counts.json` (saved counts, orders and their status). If no inventory connection is set, these two files sync to the book repo instead.
-- **Training** (a team repo): `floorplans.json`, the floor plans, and `card3.json`, the allergen card. It has no fallback: until it's connected, both stay on the phone.
+- **Training** (a team repo): `floorplans.json`, the floor plans; `card3.json`, the allergen card; and `sidework.json`, sidework (positions, procedures, tasks and lineups; see `js/sidework.js`). It has no fallback: until it's connected, all three stay on the phone.
 
 A phone with only an inventory connection runs in **count-only mode**: just the Count and More tabs.
 

@@ -7,6 +7,7 @@ import { esc, fmt12, toMin, nowMin, hhmmNow, todayKey, fmtShort, fmtRev, daysSin
 import { ICON, seg, empty, openSheet, closeSheet, toast, armed, field, input, textarea, opts } from '../ui.js';
 import { tmplList } from '../msgs.js';
 import { isStale } from '../print.js';
+import { blanks as sideBlanks } from '../sidework.js';
 
 const SUBS = [['asks', 'Follow-ups'], ['floor', 'Floor'], ['msgs', 'Messages'], ['train', 'Training'], ['wins', 'Wins'], ['printed', 'Printed']];
 const people = () => (B().people || []);
@@ -20,7 +21,8 @@ export function bookBlanks() {
   });
   B().tasks.forEach((t) => { const bs = blanksIn(t.text); if (bs.length) { const l = B().lists.find((x) => x.id === t.list); out.push({ kind: 'task', id: t.id, list: t.list, title: (l ? l.short || l.name : 'Checklist') + ': ' + t.text.replace(/\[[^\]]*\]/g, '___'), blanks: bs }); } });
   B().assignments.forEach((a) => { const bs = blanksIn(a.text); if (bs.length) out.push({ kind: 'asg', id: a.id, title: 'Sheet: ' + a.text, blanks: bs }); });
-  return out;
+  // Sidework (the Training repo's sidework.json): there's no screen to edit it on yet, so these rows only list the blanks.
+  return out.concat(sideBlanks());
 }
 const openAsks = () => (L().follow || []).filter((f) => f.status !== 'done');
 function askRow(f) {
@@ -50,8 +52,12 @@ function asksView() {
   const blanks = bookBlanks();
   if (blanks.length) {
     h += '<div class="row-h"><h2 class="sec-h">Blanks in the book <span class="mono small">' + blanks.reduce((n, b) => n + b.blanks.length, 0) + '</span></h2><div class="row-acts"><button class="btn small ghost" data-act="blanks-copy" aria-label="Copy the list of blanks">' + ICON.copy + '</button></div></div>' +
-      '<p class="hint">Anything in [brackets] in a card or checklist. Fill them in by editing the card.</p><ul class="card-list">' +
-      blanks.map((b) => '<li><button class="card-row" data-act="' + (b.kind === 'card' ? 'open-card' : b.kind === 'task' ? 'task-edit' : 'asg-edit') + '" data-id="' + esc(b.id) + '"><span class="cat">' + (b.kind === 'card' ? 'Card' : b.kind === 'task' ? 'Checklist' : 'Assignment sheet') + (b.draft ? ' · Draft' : '') + '</span><span class="c-title">' + esc(b.title) + '</span><span class="c-why">' + b.blanks.map((x) => '<mark class="blank">' + esc(x) + '</mark>').join(' ') + '</span></button></li>').join('') + '</ul>';
+      '<p class="hint">Anything in [brackets] in a card, a checklist or the sidework plan. Fill them in by editing the card.</p><ul class="card-list">' +
+      blanks.map((b) => {
+        const inner = '<span class="cat">' + (b.kind === 'card' ? 'Card' : b.kind === 'task' ? 'Checklist' : b.kind === 'side' ? 'Sidework' : 'Assignment sheet') + (b.draft ? ' · Draft' : '') + '</span><span class="c-title">' + esc(b.title) + '</span><span class="c-why">' + b.blanks.map((x) => '<mark class="blank">' + esc(x) + '</mark>').join(' ') + '</span>';
+        if (b.kind === 'side') return '<li><div class="card-row">' + inner + '</div></li>';
+        return '<li><button class="card-row" data-act="' + (b.kind === 'card' ? 'open-card' : b.kind === 'task' ? 'task-edit' : 'asg-edit') + '" data-id="' + esc(b.id) + '">' + inner + '</button></li>';
+      }).join('') + '</ul>';
   }
   if (done.length) h += '<details class="hist"><summary><span class="hdate">Answered</span><span class="hsum">' + done.length + ' done</span></summary><div class="hbody"><ul class="asks">' + done.slice().reverse().map(askRow).join('') + '</ul></div></details>';
   return h;

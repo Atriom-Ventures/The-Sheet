@@ -1,0 +1,36 @@
+{
+ "schema": 1,
+ "updated": "2026-01-14",
+ "positions": [
+  { "id": "p-open-a", "name": "Opener", "start": "06:00", "end": "14:00", "sure": true, "order": 1, "updated": "2026-01-10", "by": "AA" },
+  { "id": "p-open-b", "name": "Second opener", "start": "06:00", "end": "13:00", "sure": true, "order": 2, "updated": "2026-01-10", "by": "AA" },
+  { "id": "p-server-am", "name": "Morning server", "start": "07:00", "end": "15:00", "sure": false, "note": "Times to confirm", "order": 3, "updated": "2026-01-10", "by": "AA" },
+  { "id": "p-lead-am", "name": "Morning lead", "start": "08:00", "end": "16:30", "sure": true, "order": 4, "updated": "2026-01-10", "by": "AA" },
+  { "id": "p-lead-pm", "name": "Evening lead", "start": "14:00", "end": "21:00", "sure": true, "order": 5, "updated": "2026-01-10", "by": "AA" },
+  { "id": "p-server-pm", "name": "Evening server", "start": "14:00", "end": "21:00", "sure": true, "order": 6, "updated": "2026-01-10", "by": "AA" }
+ ],
+ "procedures": [
+  { "id": "pr-open", "name": "Opening", "start": "06:00", "end": "07:00", "owner": "p-open-a", "checker": "p-lead-am", "note": "Doors open at 7", "order": 1, "draft": true, "updated": "2026-01-10", "by": "AA" },
+  { "id": "pr-switch", "name": "Midday switch", "start": "10:30", "end": "11:00", "owner": "p-open-a", "checker": "p-lead-am", "order": 2, "draft": true, "updated": "2026-01-10", "by": "AA" },
+  { "id": "pr-handoff", "name": "Handoff", "start": "13:00", "end": "15:00", "owner": "p-lead-am", "checker": "p-lead-pm", "order": 3, "draft": true, "updated": "2026-01-10", "by": "AA" },
+  { "id": "pr-close", "name": "Closing", "start": "19:00", "end": "21:00", "owner": "p-lead-pm", "checker": "p-lead-pm", "order": 4, "updated": "2026-01-12", "by": "BB" }
+ ],
+ "tasks": [
+  { "id": "t-brew", "name": "Brew station on", "how": "Two rounds", "proc": "pr-open", "due": "06:30", "freq": "shift", "prio": "must", "pos": "p-open-a", "backups": ["p-open-b", "p-server-am"], "mins": 10, "ok": true, "order": 1, "updated": "2026-01-10", "by": "AA" },
+  { "id": "t-ice", "name": "Ice well full", "proc": "pr-open", "due": "06:45", "freq": "shift", "prio": "must", "pos": "p-open-b", "backups": ["p-open-a"], "mins": 5, "order": 2, "updated": "2026-01-10", "by": "AA" },
+  { "id": "t-temps", "name": "Fridge temps logged [where?]", "proc": "pr-open", "due": "06:50", "freq": "shift", "prio": "always", "pos": "p-open-a", "mins": 5, "order": 3, "updated": "2026-01-10", "by": "AA" },
+  { "id": "t-tables", "name": "Tables set", "proc": "pr-open", "due": "06:55", "freq": "daily", "prio": "should", "pos": "p-open-b", "order": 4, "updated": "2026-01-10", "by": "AA" },
+  { "id": "t-menus", "name": "Menus wiped", "proc": "pr-open", "freq": "daily", "prio": "time", "pos": "p-open-b", "order": 5, "updated": "2026-01-10", "by": "AA" },
+  { "id": "t-reset", "name": "Station reset", "proc": "pr-switch", "freq": "shift", "prio": "must", "pos": "p-server-am", "order": 1, "updated": "2026-01-10", "by": "AA" },
+  { "id": "t-chairs", "name": "Chairs wiped down", "how": "Arms and legs", "proc": "pr-handoff", "freq": "weekly", "days": [1], "prio": "must", "pos": "p-server-pm", "order": 1, "updated": "2026-01-10", "by": "AA" },
+  { "id": "t-shelves", "name": "Shelves dusted", "proc": "pr-handoff", "freq": "days", "days": [2, 4], "prio": "must", "pos": "p-server-pm", "order": 2, "updated": "2026-01-10", "by": "AA" },
+  { "id": "t-handoff", "name": "Lead-to-lead handoff", "proc": "pr-handoff", "due": "14:15", "freq": "shift", "prio": "must", "pos": "p-lead-am", "backups": ["p-lead-pm"], "order": 3, "updated": "2026-01-10", "by": "AA" },
+  { "id": "t-lights", "name": "Lights down", "proc": "pr-close", "freq": "shift", "prio": "must", "pos": "p-server-pm", "backups": ["p-lead-pm"], "order": 1, "updated": "2026-01-12", "by": "BB" },
+  { "id": "t-float", "name": "Floating job", "freq": "daily", "prio": "must", "pos": "p-lead-am", "note": "Needs a time and a home", "order": 1, "updated": "2026-01-10", "by": "AA" },
+  { "id": "t-spill", "name": "Spill kit restocked", "freq": "needed", "prio": "should", "order": 2, "updated": "2026-01-10", "by": "AA" }
+ ],
+ "lineups": [
+  { "id": "l-usual", "name": "Usual weekday", "on": ["p-open-a", "p-open-b", "p-server-am", "p-lead-am", "p-lead-pm", "p-server-pm"], "order": 1, "updated": "2026-01-10", "by": "AA" },
+  { "id": "l-short", "name": "Short morning", "on": ["p-open-a", "p-server-am", "p-lead-am", "p-lead-pm", "p-server-pm"], "order": 2, "updated": "2026-01-10", "by": "AA" }
+ ]
+}

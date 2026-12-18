@@ -1,5 +1,5 @@
 // Every screen and sheet, with markup in every value that comes from a shared file.
-// The other tests check one screen each against a file someone edited by hand. This one soaks all six
+// The other tests check one screen each against a file someone edited by hand. This one soaks all seven
 // synced files at once and draws everything the app can show, so a new screen that forgets esc() is
 // caught without anyone remembering to write a test for it. Two passes, each in its own process:
 //   text: every word in the files carries markup (ids, units and dates left alone, so screens draw fully)
@@ -35,7 +35,7 @@ if (!MODE) {
 } else {
   const all = MODE === 'all';
   // Left alone in the "text" pass: values the app looks up or switches on, so the screens draw in full.
-  const SKIP = new Set(['id', 'cat', 'list', 'block', 'role', 'kind', 'state', 'unit', 'inner', 'shape', 's', 'a', 'tag', 'status', 'ref', 'live', 'type', 'shift', 'veg', 'gf', 'df', 'cross', 'carries', 'meals', 'blocks', 'roles', 'key', 'file', 'path', 'kept', 'src', 'sha', 'theme', 'outlet', 'skill', 'card', 'cards', 'area', 'for', 'when', 'group', 'url']);
+  const SKIP = new Set(['id', 'cat', 'list', 'block', 'role', 'kind', 'state', 'unit', 'inner', 'shape', 's', 'a', 'tag', 'status', 'ref', 'live', 'type', 'shift', 'veg', 'gf', 'df', 'cross', 'carries', 'meals', 'blocks', 'roles', 'key', 'file', 'path', 'kept', 'src', 'sha', 'theme', 'outlet', 'skill', 'card', 'cards', 'area', 'for', 'when', 'group', 'url', 'pos', 'proc', 'backups', 'on', 'owner', 'checker', 'prio', 'freq']);
   const dateish = (v) => /^\d{4}-\d\d-\d\d/.test(v) || /^\d\d?:\d\d$/.test(v);
   const soak = (v, key) => {
     if (Array.isArray(v)) return (!all && SKIP.has(key)) ? v : v.map((x) => soak(x, key));
@@ -45,7 +45,7 @@ if (!MODE) {
     return v;
   };
   const mem = fullPhone();
-  for (const k of ['book', 'state', 'inv', 'counts', 'plans', 'menu']) { mem[k].local = soak(mem[k].local, ''); mem[k].base = JSON.parse(JSON.stringify(mem[k].local)); }
+  for (const k of ['book', 'state', 'inv', 'counts', 'plans', 'menu', 'side']) { mem[k].local = soak(mem[k].local, ''); mem[k].base = JSON.parse(JSON.stringify(mem[k].local)); }
   if (!all) mem.book.local.links = [{ label: 'Supplier site' + MARK, url: 'https://example.com/order' }, { label: 'Not a link' + MARK, url: 'javascript:alert(1)' }, { label: 'Nor this' + MARK, url: ' data:text/html,<b>x</b>' }];
   const at = new Date().toISOString();
   mem.conflicts = [

@@ -7,9 +7,10 @@
 //   Inventory connection (a shared repo; falls back to the book repo if none is set):
 //     inv    -> inventory.json  inventory lines and products
 //     counts -> counts.json     saved counts and their order status
-//   Training connection (a team repo; no fallback, maps stay on the phone until it's connected):
+//   Training connection (a team repo; no fallback, its files stay on the phone until it's connected):
 //     plans  -> floorplans.json floor plans, as whole-floor versions
 //     menu   -> card3.json      the allergen card: menu rows and the kitchen's check
+//     side   -> sidework.json   sidework: positions, procedures, tasks and lineups (see sidework.js)
 // Phone only, never synced:
 //   count (counts in progress, one per place), day (today's ticks), shift (shift notes), floor (who's on, breaks),
 //   trainees, priv (staffing plan and private cards), msgs (message drafts), settings (incl. GitHub key)
@@ -17,8 +18,8 @@
 import * as db from './db.js';
 import { clone, same, todayKey, toMin, nowMin, uid } from './util.js';
 
-export const SYNCED = ['book', 'state', 'inv', 'counts', 'plans', 'menu'];
-const KEYS = ['book', 'inv', 'state', 'counts', 'plans', 'menu', 'count', 'day', 'shift', 'floor', 'trainees', 'priv', 'msgs', 'settings', 'conflicts'];
+export const SYNCED = ['book', 'state', 'inv', 'counts', 'plans', 'menu', 'side'];
+const KEYS = ['book', 'inv', 'state', 'counts', 'plans', 'menu', 'side', 'count', 'day', 'shift', 'floor', 'trainees', 'priv', 'msgs', 'settings', 'conflicts'];
 
 const EMPTY_BOOK = { schema: 3, title: 'Floor Book', subtitle: '', updated: null, outlets: [], people: [], messaging: '', posName: '', day: { end: '21:00', pmStart: '13:00', blocks: [] }, roles: [], lists: [], cats: [], cards: [], tasks: [], assignments: [], training: [], links: [] };
 const EMPTY_INV = { schema: 1, title: 'Inventory', updated: null, messaging: '', cats: [], lines: [], seen: null };
@@ -26,6 +27,7 @@ const EMPTY_STATE = { schema: 1, updated: null, follow: [], wins: [], printed: [
 const EMPTY_COUNTS = { schema: 1, updated: null, history: [] };
 const EMPTY_PLANS = { schema: 1, updated: null, live: null, versions: [] };
 const EMPTY_MENU = { schema: 1, updated: null, card: {}, guide: {}, kitchen: [], notes: {}, rows: [] };
+const EMPTY_SIDE = { schema: 1, updated: null, positions: [], procedures: [], tasks: [], lineups: [] };
 
 const defaults = () => ({
   book: { base: null, local: null, sha: null, syncedAt: null },
@@ -34,6 +36,7 @@ const defaults = () => ({
   counts: { base: null, local: null, sha: null, syncedAt: null },
   plans: { base: null, local: null, sha: null, syncedAt: null },
   menu: { base: null, local: null, sha: null, syncedAt: null },
+  side: { base: null, local: null, sha: null, syncedAt: null },
   count: newCount(),
   day: { date: todayKey(), ticks: [], mine: [] },
   shift: { key: null, notes: [], f: {}, sentAt: null, held: [] },
@@ -125,9 +128,10 @@ export const L = () => S.state.local || EMPTY_STATE;
 export const C = () => S.counts.local || EMPTY_COUNTS;
 export const P = () => S.plans.local || EMPTY_PLANS;
 export const M = () => S.menu.local || EMPTY_MENU;
+export const W = () => S.side.local || EMPTY_SIDE;
 export const hasBook = () => !!S.book.local;
 export const hasInv = () => !!S.inv.local;
-const EMPTY = { book: EMPTY_BOOK, inv: EMPTY_INV, state: EMPTY_STATE, counts: EMPTY_COUNTS, plans: EMPTY_PLANS, menu: EMPTY_MENU };
+const EMPTY = { book: EMPTY_BOOK, inv: EMPTY_INV, state: EMPTY_STATE, counts: EMPTY_COUNTS, plans: EMPTY_PLANS, menu: EMPTY_MENU, side: EMPTY_SIDE };
 
 export function edit(key, fn) {
   if (!S[key].local) S[key].local = clone(EMPTY[key]);

@@ -82,10 +82,11 @@ async function boot(name, preload) {
   const count = await import(path.join(dir, 'js/views/count.js'));
   const more = await import(path.join(dir, 'js/views/more.js'));
   const stock = await import(path.join(dir, 'js/stock.js'));
+  const side = await import(path.join(dir, 'js/sidework.js'));
   app.register(count); app.register(more);
   app.route = { tab: 'count', sub: '', id: '' };
   await st.load();
-  return { name, st, sy, app, count, more, stock, S: st.S, act: (a, data = {}) => app.acts[a]({ dataset: data, disabled: false, innerHTML: '', classList: { add() {}, remove() {} }, setAttribute() {}, removeAttribute() {}, getAttribute: () => null }) };
+  return { name, st, sy, app, count, more, stock, side, S: st.S, act: (a, data = {}) => app.acts[a]({ dataset: data, disabled: false, innerHTML: '', classList: { add() {}, remove() {} }, setAttribute() {}, removeAttribute() {}, getAttribute: () => null }) };
 }
 const settle = () => new Promise((r) => setTimeout(r, 400));
 
@@ -760,6 +761,48 @@ console.log('\n27. Not placed after all on a filed order, across phones');
   r = await O.sy.syncAll();
   check(!r.errors.length && !inHist(O.S.counts.local, ord.id) && !inHist(shared('counts.json'), ord.id), 'an old backup that still has the order doesn’t bring it back, on its own phone or on GitHub');
   check(!!flag(O, 'ln-lids') && !!flag(O, 'ln-tea') && !!lineIn(shared('inventory.json'), 'ln-lids').flag, '…and the lines stay on the list');
+}
+
+console.log('\n28. Sidework in the Training repo');
+{
+  const sideOnGH = () => readJSON('team/training', 'sidework.json');
+  const taskOn = (doc, id) => (doc && doc.tasks || []).find((t) => t.id === id);
+  const plan = JSON.parse(fixtureText('sidework.json'));
+  E.S.conflicts = []; F.S.conflicts = [];
+  E.st.edit('side', (d) => Object.assign(d, JSON.parse(JSON.stringify(plan))));
+  r = await E.sy.syncAll();
+  check(!r.errors.length && sideOnGH() && sideOnGH().tasks.length === 12 && r.pushed.includes('side'), 'the sidework plan goes to the Training repo');
+  check(!GH.repos[SHARED].files['sidework.json'] && !GH.repos['owner/book'].files['sidework.json'], '…and to no other repo');
+  r = await F.sy.syncAll();
+  check(F.S.side.local && F.S.side.local.tasks.length === 12 && r.pulled.includes('side'), 'another phone with access gets it');
+  // Different tasks changed on two phones: both changes land.
+  E.st.edit('side', (d) => { taskOn(d, 't-brew').name = 'Brew station on, both rounds'; });
+  F.st.edit('side', (d) => { taskOn(d, 't-ice').due = '06:40'; });
+  await E.sy.syncAll(); r = await F.sy.syncAll(); await E.sy.syncAll();
+  check(taskOn(sideOnGH(), 't-brew').name === 'Brew station on, both rounds' && taskOn(sideOnGH(), 't-ice').due === '06:40' && r.conflicts === 0, 'two phones changing different tasks: both changes kept, no clash');
+  check(taskOn(E.S.side.local, 't-ice').due === '06:40' && taskOn(F.S.side.local, 't-brew').name === 'Brew station on, both rounds', '…and both phones have both');
+  // The same task's backups changed two ways: the list is one value, so the phone that syncs second keeps its own, with a note.
+  E.st.edit('side', (d) => { taskOn(d, 't-ice').backups = ['p-server-am']; });
+  F.st.edit('side', (d) => { taskOn(d, 't-ice').backups = ['p-lead-am']; });
+  await E.sy.syncAll(); r = await F.sy.syncAll(); await E.sy.syncAll();
+  check(JSON.stringify(taskOn(sideOnGH(), 't-ice').backups) === '["p-lead-am"]' && JSON.stringify(taskOn(E.S.side.local, 't-ice').backups) === '["p-lead-am"]', 'the same task’s backups changed on two phones: one list wins whole, never a mix');
+  check(r.conflicts === 1 && r.review === 0 && F.S.conflicts.some((cf) => cf.key === 'side' && cf.kept === 'phone' && /t-ice\]\.backups/.test(cf.path) && JSON.stringify(cf.theirs) === '["p-server-am"]'), '…and the phone that kept its own has a merge note with the other list, nothing to settle');
+  // A deleted task stays deleted, even when an old copy of the plan syncs.
+  const oldPlan = JSON.parse(JSON.stringify(F.S.side.local));
+  check(E.side.removeItem('tasks', 't-spill') === true, '(a task is deleted on one phone)');
+  await E.sy.syncAll(); await F.sy.syncAll();
+  check(!taskOn(sideOnGH(), 't-spill') && !taskOn(F.S.side.local, 't-spill') && !!(sideOnGH().gone || {})['t-spill'], 'a deleted task leaves GitHub and the other phone, with a deletion marker');
+  GH.tokens['tok-old-train'] = ['team/training'];
+  const Os = await boot('OldSide', { side: { base: null, local: oldPlan, sha: null, src: null }, settings: { trainOwner: 'team', trainRepo: 'training', trainToken: 'tok-old-train', trainBranch: 'main', initials: 'OS', setupDone: true } });
+  r = await Os.sy.syncAll();
+  check(!r.errors.length && !taskOn(Os.S.side.local, 't-spill') && !taskOn(sideOnGH(), 't-spill'), 'an old copy that still has it doesn’t bring it back, on its own phone or on GitHub');
+  // View only: reads it, sends nothing.
+  r = await Vw.sy.syncAll();
+  check(Vw.S.side.local && Vw.S.side.local.tasks.length === 11 && !Vw.sy.canWrite('side'), 'a view-only key loads the sidework plan but can’t change it');
+  const putsS = puts();
+  Vw.st.edit('side', (d) => { d.tasks = []; });
+  await Vw.sy.syncAll();
+  check(puts() === putsS && sideOnGH().tasks.length === 11, 'a change on a view-only phone isn’t sent');
 }
 
 T.done();

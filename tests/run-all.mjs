@@ -22,7 +22,7 @@ function step(label, cmd, args, opts = {}) {
 }
 
 const node = process.execPath;
-// Sync, the order log, sidework and the training packet run in three time zones, including the two furthest from UTC, to catch date bugs.
+// Sync, the order log, sidework, the training packet and its screens run in three time zones, including the two furthest from UTC, to catch date bugs.
 const ZONES = ['UTC', 'Pacific/Kiritimati', 'Pacific/Pago_Pago'];
 for (const tz of ZONES) step('Sync, ' + tz, node, [path.join(HERE, 'sync.test.mjs')], { env: { TZ: tz } });
 step('Count: order amounts, units, A to Z', node, [path.join(HERE, 'count.test.mjs')]);
@@ -30,6 +30,7 @@ for (const tz of ZONES) step('Order log, ' + tz, node, [path.join(HERE, 'orderlo
 for (const tz of ZONES) step('Sidework, ' + tz, node, [path.join(HERE, 'sidework.test.mjs')], { env: { TZ: tz } });
 for (const tz of ZONES) step('Sidework screens, ' + tz, node, [path.join(HERE, 'sidework-screens.test.mjs')], { env: { TZ: tz } });
 for (const tz of ZONES) step('Training packet, ' + tz, node, [path.join(HERE, 'packet.test.mjs')], { env: { TZ: tz } });
+for (const tz of ZONES) step('Packet screens, ' + tz, node, [path.join(HERE, 'packet-screens.test.mjs')], { env: { TZ: tz } });
 step('Shift notes: held, never blocked', node, [path.join(HERE, 'notes.test.mjs')]);
 step('Saves when the app goes to the background', node, [path.join(HERE, 'background.test.mjs')]);
 step('Backups leave out daily and personal data', node, [path.join(HERE, 'backup.test.mjs')]);
@@ -38,6 +39,7 @@ step('A new version whenever app files change', node, [path.join(HERE, 'version.
 step('Floor plans', node, [path.join(HERE, 'maps.test.mjs')]);
 step('Allergen card: pages from rows, kitchen check', node, [path.join(HERE, 'card.test.mjs')]);
 step('Allergen card fits Letter (real browser)', 'python3', [path.join(HERE, 'card-fit.py')]);
+step('Packet fits Letter (real browser)', 'python3', [path.join(HERE, 'packet-fit.py')]);
 step('Printing the way a phone does (real browser)', 'python3', [path.join(HERE, 'print-phone.py')]);
 step('Every screen draws', node, [path.join(HERE, 'shell.test.mjs')]);
 step('Markup in every shared value, on every screen', node, [path.join(HERE, 'everywhere.test.mjs')]);

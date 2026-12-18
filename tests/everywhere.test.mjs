@@ -84,7 +84,7 @@ if (!MODE) {
   await import(path.join(dir, 'js/main.js'));
   await new Promise((r) => setTimeout(r, 200));
   const { app } = await import(path.join(dir, 'js/app.js'));
-  const { S, B } = await import(path.join(dir, 'js/state.js'));
+  const { S, B, K } = await import(path.join(dir, 'js/state.js'));
 
   const raw = [], broke = []; let seen = 0, screens = 0;
   const scan = (where, html) => {
@@ -101,6 +101,8 @@ if (!MODE) {
   const P = S.plans.local, v0 = P.versions[0], M = S.menu.local, inv = S.inv.local;
 
   const routes = ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#more', '#quick', '#book/maps', '#book/map/' + v0.id + '/' + v0.rooms[0].id, '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan'];
+  (K().cards || []).forEach((c) => { if (c && typeof c.id === 'string') routes.push('#book/packet/' + c.id, '#book/packet/' + c.id + '/pages'); });
+  routes.push('#book/packet');
   (B().lists || []).forEach((l) => routes.push('#book/list/' + l.id));
   for (const h of routes) { await go(h); view(h); }
   for (const h of routes.filter((x) => x.startsWith('#book'))) { await go(h); app.ui.editing = true; app.renderView(); view(h + ' (editing)'); }
@@ -150,6 +152,30 @@ if (!MODE) {
     try { sheet('sw-task', { id: Wd.tasks[0].id }); app.acts['sw-del'](fake({})); app.acts['sw-del'](Object.assign(fake({}), { dataset: { armed: '1' } })); app.renderView(); view('sidework, undo after a delete'); } catch (e) { /* soaked id */ }
     await go('#lead'); view('follow-ups with sidework blanks');
   }
+  // The training packet: the list, every card's screen and pages (both sides), every block's editor, the card's own
+  // editor, Add, the approval sheet, a card approved by a name that's markup, and a card with a room that's closed or gone.
+  {
+    const pkm = await import(path.join(dir, 'js/packet.js')), pack = await import(path.join(dir, 'js/views/pack.js'));
+    await go('#book/packet'); app.ui.editing = true; app.renderView(); view('packet list (editing)');
+    for (const c of K().cards || []) {
+      if (!c || typeof c.id !== 'string') continue;
+      await go('#book/packet/' + c.id); app.ui.editing = true; app.renderView(); view('packet card (editing)');
+      sheet('pk-card', { id: c.id }); sheet('pk-approve', { id: c.id });
+      for (const side of ['front', 'back']) {
+        app.acts['pk-side'](fake({ id: side })); app.renderView(); view('packet card, ' + side + ' (editing)');
+        sheet('pk-add', { side, panel: '1' });
+        for (const b of (c.sides && Array.isArray(c.sides[side]) ? c.sides[side] : [])) if (b && typeof b.id === 'string') { sheet('pk-block', { id: b.id }); sheet('pk-blank', { card: c.id, id: b.id }); }
+      }
+      app.ui.editing = false;
+      await go('#book/packet/' + c.id + '/pages'); view('packet pages');
+      pkm.approve(c.id, 'Sam' + MARK, '2026-01-10'); view('packet pages, approved');
+      await go('#book/packet/' + c.id); view('packet card, approved'); await go('#book/packet'); view('packet list, approved');
+      pack.setFit(c.id, [{ side: 'front', panel: 2, px: 50 }, { side: 'back', panel: 1, px: 10 }]); view('packet list, over');
+      await go('#book/packet/' + c.id + '/pages'); view('packet pages, over'); sheet('print', { kind: 'pcard', id: c.id });
+    }
+    sheet('print', { kind: 'packet' });
+    await go('#lead'); view('follow-ups with packet blanks');
+  }
   (S.floor.people || []).forEach((p) => sheet('fp-edit', { id: p.id }));
   (S.trainees || []).forEach((t) => sheet('tr-open', { id: t.id }));
   (B().assignments || []).forEach((a) => sheet('asg-edit', { id: a.id }));
@@ -164,13 +190,18 @@ if (!MODE) {
   // Printouts: what goes into the print area for each kind.
   const swDay = '1|' + (S.side.local.positions || []).map((p) => p.id).join(',');
   const swDayT = swDay + '|' + (S.side.local.positions || []).map(() => '07:00-14:00' + MARK).join(','); // the Floor's sheet, with today's times
-  for (const kind of ['book', 'count', 'maps', 'card3', 'cards', 'sheet', 'swcards', 'swcard', 'swday']) {
-    for (const id of [v0.id, (B().cards[0] || {}).id, (S.side.local.procedures[3] || {}).id, swDay, swDayT]) {
+  for (const kind of ['book', 'count', 'maps', 'card3', 'cards', 'sheet', 'swcards', 'swcard', 'swday', 'packet', 'pcard']) {
+    for (const id of [v0.id, (B().cards[0] || {}).id, (S.side.local.procedures[3] || {}).id, swDay, swDayT, (K().cards[0] || {}).id, (K().cards[1] || {}).id]) {
       mk('print-root').innerHTML = '';
       try { app.acts['print'](fake({ kind, id, drafts: '1' })); scan('print sheet ' + kind, mk('sheet-root').innerHTML); app.acts['print-go'](fake({ kind, id, drafts: '1' })); } catch (e) { /* nothing of that kind to print */ }
       scan('printout ' + kind, mk('print-root').innerHTML);
     }
   }
+  for (const sch of [1, 2]) for (const blank of [false, true]) {
+    M.schema = sch; mk('pr-blank').checked = blank; mk('print-root').innerHTML = '';
+    for (const kind of ['packet', 'pcard']) for (const c of K().cards || []) { try { app.acts['print'](fake({ kind, id: c.id })); scan('print sheet ' + kind, mk('sheet-root').innerHTML); app.acts['print-go'](fake({ kind, id: c.id })); } catch (e) { /* soaked id */ } scan('printout ' + kind + ' schema ' + sch, mk('print-root').innerHTML); }
+  }
+  M.schema = 1;
   let links = {}, stamp = {};
   if (!all) {
     await go('#more'); const mh = mk('view').innerHTML;

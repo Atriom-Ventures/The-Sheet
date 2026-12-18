@@ -8,13 +8,15 @@ import { taskRow, stdRow, countText, howBtn } from './now.js';
 import * as maps from './maps.js';
 import * as c3 from './card.js';
 import * as side from './side.js';
+import * as pack from './pack.js';
+import { cards as packetCards } from '../packet.js';
 
 let q = '', cat = 'all', sheetShift = 'am';
 
-const SUBS = [['lists', 'Checklists'], ['cards', 'Cards'], ['sheet', 'Sheet'], ['day', 'Day'], ['sidework', 'Sidework'], ['maps', 'Maps'], ['allergens', 'Allergens']];
+const SUBS = [['lists', 'Checklists'], ['cards', 'Cards'], ['sheet', 'Sheet'], ['day', 'Day'], ['sidework', 'Sidework'], ['maps', 'Maps'], ['packet', 'Packet']];
 
 function topBar(sub) {
-  return '<div class="view-top">' + seg('go-sub', SUBS, sub) +
+  return '<div class="view-top">' + seg('go-sub', SUBS, sub === 'allergens' ? 'packet' : sub) +
     '<div class="view-acts"><button class="pill-b' + (app.ui.editing ? ' on' : '') + '" data-act="edit-toggle" aria-pressed="' + app.ui.editing + '">' + ICON.pencil + (app.ui.editing ? ' Done' : ' Edit') + '</button>' +
     '<button class="pill-b" data-act="print-menu">' + ICON.print + ' Print</button></div></div>';
 }
@@ -127,7 +129,9 @@ export function render(route) {
   let h = topBar(sub);
   if (sub === 'maps') return h + maps.mapsView();
   if (sub === 'sidework') return h + side.bookView(route.id);
-  if (sub === 'allergens') return route.id === 'preview' ? c3.previewView() : h + c3.cardView();
+  if (sub === 'packet') return pack.render(route, h);
+  // The allergen card is Card 3 of the packet: its own screens stay where they were, with Packet lit above them.
+  if (sub === 'allergens') return route.id === 'preview' ? '<button class="back" data-act="go" data-id="#book/packet">' + ICON.chevL + ' Packet</button>' + c3.previewView() : h + c3.cardView();
   if (sub === 'cards') h += cardsView();
   else if (sub === 'sheet') h += sheetView();
   else if (sub === 'day') h += dayView();
@@ -147,6 +151,7 @@ function printMenu() {
       '<li><button class="tmpl" data-act="print" data-kind="count"><span class="tmpl-t">Blank count sheet</span><span class="tmpl-b">Every line on the order sheet, with a column for each room and one for what to order.</span></button></li>' +
       (maps.findV(maps.liveId()) ? '<li><button class="tmpl" data-act="print" data-kind="maps" data-id="' + esc(maps.liveId()) + '"><span class="tmpl-t">Floor plans</span><span class="tmpl-b">Every room in the layout in use, one per page, with the date it went into use.</span></button></li>' : '') +
       (side.cardProcs(true).length ? '<li><button class="tmpl" data-act="print" data-kind="swcards"><span class="tmpl-t">Sidework cards</span><span class="tmpl-b">One Letter page per procedure, to post where the work happens. Drafts stay out unless you include them.</span></button></li>' : '') +
+      (packetCards().length ? '<li><button class="tmpl" data-act="print" data-kind="packet"><span class="tmpl-t">Training packet</span><span class="tmpl-b">Every card, front and back, paired for a two-sided printer. Cards that aren’t approved print with a Draft tag.</span></button></li>' : '') +
       (c3.hasCard() ? '<li><button class="tmpl" data-act="print" data-kind="card3"><span class="tmpl-t">Allergen card</span><span class="tmpl-b">Four Letter pages: the guide, what can’t be left out, and the two menu pages for expo.</span></button></li>' : '') +
       '</ul><h3 class="sub-h">One checklist</h3><div class="chips">' + lists.map((l) => '<button class="chip" data-act="print" data-kind="list" data-id="' + esc(l.id) + '">' + esc(l.short || l.name) + '</button>').join('') + '</div>'
   });

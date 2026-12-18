@@ -36,7 +36,7 @@ const { S, B } = await import(path.join(dir, 'js/state.js'));
 const shell = () => mk('top-in').innerHTML + '\n' + mk('nav-in').innerHTML;
 const save = (name, html) => fs.writeFileSync(path.join(out, name + '.html'), '<!doctype html><html lang="en"><body>' + html + '</body></html>');
 save('_shell', shell());
-const routes = ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#more', '#quick', '#book/maps', '#book/map/v-now/r-main', '#book/map/v-next/r-patio', '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan'];
+const routes = ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#more', '#quick', '#book/maps', '#book/map/v-now/r-main', '#book/map/v-next/r-patio', '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan', '#book/packet', '#book/packet/k-start', '#book/packet/k-when', '#book/packet/k-start/pages', '#book/packet/k-when/pages'];
 for (const h of routes) { location.hash = h; await new Promise((r) => setTimeout(r, 10)); save(h.slice(1).replace(/\//g, '-'), mk('view').innerHTML); }
 // Edit mode in the book
 location.hash = '#book'; app.ui.editing = true; app.renderView(); save('book-edit', mk('view').innerHTML); app.ui.editing = false;
@@ -127,6 +127,27 @@ app.ui.editing = false;
   S.day.pos = 'p-open-a'; save('now-sidework', '<h1>Now</h1><h2>Block</h2>' + side.nowBlock({ s: 0, e: 1440, name: 'Day' }, true, 400).html);
   S.day.pos = ''; save('now-sidework-pick', '<h1>Now</h1><h2>Block</h2>' + side.nowBlock({ s: 0, e: 1440, name: 'Day' }, true, 400).html);
   S.day.pos = 'p-server-am';
+}
+// The training packet: the list and a card while editing (each side), an approved card, a panel flagged as too long,
+// every kind's editor, the card's own editor, Add, Approve, and the print sheets.
+{
+  const pkm = await import(path.join(dir, 'js/packet.js')), pack = await import(path.join(dir, 'js/views/pack.js'));
+  location.hash = '#book/packet'; app.ui.editing = true; app.renderView(); save('packet-edit', mk('view').innerHTML);
+  for (const side of ['front', 'back']) { location.hash = '#book/packet/k-when'; app.acts['pk-side']({ dataset: { id: side } }); app.ui.editing = true; app.renderView(); save('packet-card-' + side + '-edit', mk('view').innerHTML); }
+  app.acts['pk-side']({ dataset: { id: 'front' } });
+  for (const k of Object.keys(pkm.KINDS)) {
+    const b = pkm.cards().flatMap((c) => c.sides.front.concat(c.sides.back)).find((x) => x.kind === k);
+    if (b) save('sheet-pk-block-' + k, act('pk-block', { id: b.id }));
+  }
+  save('sheet-pk-card', act('pk-card', { id: 'k-when' }));
+  save('sheet-pk-add', act('pk-add', { side: 'front', panel: '2' }));
+  save('sheet-pk-approve', act('pk-approve', { id: 'k-when' }));
+  save('sheet-pk-print-card', act('print', { kind: 'pcard', id: 'k-start' }));
+  save('sheet-pk-print-packet', act('print', { kind: 'packet' }));
+  app.ui.editing = false;
+  pkm.approve('k-when', 'Sam', '2026-01-15'); pack.setFit('k-start', [{ side: 'front', panel: 3, px: 45 }]);
+  for (const h of ['#book/packet', '#book/packet/k-when', '#book/packet/k-start', '#book/packet/k-start/pages']) { location.hash = h; await new Promise((r) => setTimeout(r, 10)); save('packet-state-' + h.slice(14).replace(/\//g, '-'), mk('view').innerHTML); }
+  mk('print-root').innerHTML = ''; mk('pr-blank').checked = true; act('print-go', { kind: 'packet' }); save('packet-printout', mk('print-root').innerHTML);
 }
 // My jobs, for anyone who turns it back on.
 S.settings.showJobs = true; location.hash = '#lead'; location.hash = '#now'; save('now-with-jobs', mk('view').innerHTML); S.settings.showJobs = false;

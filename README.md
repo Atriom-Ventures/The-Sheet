@@ -119,4 +119,6 @@ Internal names stay as they were (the IndexedDB name `multitool`, backup type `m
 
 No build step: plain HTML, CSS and ES modules. To release a change, bump `VERSION` in `sw.js` (and `app.version` in `js/main.js`) so installed copies pick it up. Every merge that changes an app file needs a version of its own: a phone only fetches the app again when `sw.js` changes, so a second fix merged under a number that was already out never reaches phones that took the first. `tests/version.test.mjs` checks against main. Notes and tests don't count as app files.
 
+The app's address is https://sheet.atriomventures.com. GitHub Pages reads it from the `CNAME` file at the root, so keep that file: without it the site falls back to its github.io address. A phone's saved data and keys belong to the address it was set up on, so changing the address means setting every phone up again.
+
 Fonts (in `fonts/`): Atkinson Hyperlegible, IBM Plex Mono and Sofia Sans Extra Condensed, all under the SIL Open Font License (license files alongside). They were made from the google/fonts repository's files, cut down to Latin and Latin-extended letters, and saved as WOFF2.

@@ -9,6 +9,7 @@ import { PLACES, FREQS, freqOf, byName, perCaseOf, smallUnit, unitWord } from '.
 import * as maps from './views/maps.js';
 import * as c3 from './views/card.js';
 import * as side from './views/side.js';
+import * as pack from './views/pack.js';
 
 let stampText = '';
 /* The printed footer goes into a style rule as a quoted string. Names come from shared files, so quotes,
@@ -36,6 +37,7 @@ export function target(t) {
     case 'maps': return maps.printTarget(t.id);
     case 'card3': return c3.printTarget();
     case 'swcard': case 'swcards': case 'swday': return side.printTarget(t);
+    case 'pcard': case 'packet': return pack.printTarget(t);
     default: return null;
   }
 }
@@ -59,6 +61,7 @@ export function printWhat(t) {
     body: '<p class="muted" style="margin-top:0">Rev ' + esc(fmtRev(info.rev)) + '. Every page is stamped with it, so you can tell an old copy from a new one.</p>' +
       (t.kind === 'card3' ? c3.printNote() : '') +
       (SW.includes(t.kind) ? side.printNote(t) : '') +
+      (t.kind === 'pcard' || t.kind === 'packet' ? pack.printNote(t) : '') +
       (t.kind === 'book' || SW.includes(t.kind) ? '<label class="checkline"><input type="checkbox" id="pr-drafts"' + (t.drafts ? ' checked' : '') + '><span>Include drafts, marked DRAFT (for a review copy, not the floor)</span></label>' : '') +
       '<div class="form" style="margin-top:12px">' + field('pr-where', 'Where will it go?', input('pr-where', '', 'list="pr-places" placeholder="Wall, binder, manager…" autocomplete="off"'), 'Optional. Logged in Lead → Printed so you know when it’s out of date.') + '</div>' +
       '<datalist id="pr-places">' + places.map((p) => '<option value="' + esc(p) + '">').join('') + '</datalist>' +
@@ -82,6 +85,7 @@ function go(t) {
   endPrint();
   const where = ($('#pr-where') && $('#pr-where').value.trim()) || '';
   if ($('#pr-drafts')) t.drafts = $('#pr-drafts').checked;
+  if ((t.kind === 'pcard' || t.kind === 'packet') && $('#pr-blank')) t.blank = $('#pr-blank').checked;
   const info = target(t);
   if (info) stampText = (B().title || 'Floor Book') + ' · ' + info.label + ' · Rev ' + fmtRev(info.rev) + ' · Printed ' + fmtRev(todayKey());
   const html = info ? build(t, info) : '';
@@ -90,7 +94,10 @@ function go(t) {
   if (where) {
     edit('state', (s) => {
       s.printed = s.printed || [];
-      s.printed.push({ id: uid('pr'), what: t.kind, ref: t.id || '', drafts: !!t.drafts, label: info.label, where, date: todayKey(), rev: info.rev, updated: todayKey() });
+      // A print that holds several documents logs each on its own (the training packet: one entry per card).
+      (info.logs || [{ what: t.kind, ref: t.id || '', label: info.label, rev: info.rev }]).forEach((x) => {
+        s.printed.push({ id: uid('pr'), what: x.what, ref: x.ref, drafts: !!t.drafts && !info.logs, label: x.label, where, date: todayKey(), rev: x.rev, updated: todayKey() });
+      });
     });
   }
   const root = $('#print-root');
@@ -125,6 +132,7 @@ function build(t, info) {
     case 'maps': return maps.printHTML(t.id, stamp);
     case 'card3': return c3.printHTML();
     case 'swcard': case 'swcards': case 'swday': return side.printHTML(t, stamp);
+    case 'pcard': case 'packet': return pack.printHTML(t);
     default: return '';
   }
 }

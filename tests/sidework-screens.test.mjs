@@ -1,11 +1,9 @@
-// The sidework screens (js/views/side.js), on the made-up plan in tests/fixtures/sidework.json:
-// Now (your position's tasks in place of the block's checklists, Always first, Late/Now/Soon, ticks kept
-// apart from checklist ticks, the day's rotation), Lead → Floor (a position per person, who covers what,
-// Copy; names never reach the plan), Book → Sidework (filters; edits written field by field, so a sync
-// that lands while a sheet is open isn't undone; delete with undo; reorder; duplicate), a view-only key
-// (no edit buttons anywhere), and printing (one card per procedure, drafts left out unless asked, the
-// rev stamp, the printed log flagging a changed card). The clock is fixed at a Monday, on the phone's
-// own calendar.
+// The sidework screens (js/views/side.js), on the made-up plan in tests/fixtures/sidework.json: the How sheet,
+// Lead → Floor (a position per person, who covers what, Copy; names never reach the plan), Book → Sidework
+// (filters; edits written field by field, so a sync that lands while a sheet is open isn't undone; delete with
+// undo; reorder; duplicate), a view-only key (no edit buttons anywhere), and printing (one card per procedure,
+// drafts left out unless asked, the rev stamp, the printed log flagging a changed card). Now's checklist has
+// its own test (today.test.mjs). The clock is fixed at a Monday, on the phone's own calendar.
 import path from 'node:path';
 import { makePhone, outDir, checker } from './lib/phone.mjs';
 import { fullPhone } from './lib/fixtures.mjs';
@@ -57,46 +55,22 @@ const view = () => { app.renderView(); return mk('view').innerHTML; };
 const sheetHTML = () => mk('sheet-root').innerHTML;
 const toastText = () => mk('toast').textContent;
 const task = (id) => (W().tasks || []).find((t) => t.id === id);
-const swNow = (v) => { const i = v.indexOf('id="sw-now"'); return i < 0 ? '' : v.slice(i, v.indexOf('</section>', i)); };
 const order = (html, ...names) => names.map((n) => html.indexOf(n)).every((x, i, a) => x >= 0 && (i === 0 || x > a[i - 1]));
 const twice = (a) => { const el = fake({}); app.acts[a](el); app.acts[a](el); };
 
-console.log('\n1. Now, before a position is picked (Monday 6:35, before the first block)');
-let v = await go('#now'), s = swNow(v);
-check(!!s && /Pick your position today/.test(s) && /data-act="sw-pos" data-id="p-open-a"/.test(s), 'the block shows its sidework, asking for your position');
-check(/data-cnt="opening"/.test(v) && !/class="sw-old"/.test(v), '…and the block’s checklist stays as it is');
-
-console.log('\n2. Your position picked: your tasks stand in for the checklist');
-act('sw-pos', { id: 'p-open-a' });
-v = view(); s = swNow(v);
-check(S.day.pos === 'p-open-a', 'the position is kept with today’s ticks, on this phone');
-check(/As <b>Opener<\/b>/.test(s) && order(s, 'Fridge temps logged', 'Brew station on'), 'Always comes first: the temps before the brew station, though the brew is due sooner');
-check(!/Ice well full|Station reset/.test(s), 'other positions’ tasks aren’t on your list');
-check(/swtag p-always/.test(s) && /As planned, with every position on/.test(s), 'the Always tag shows, and it says the list is the plan as written (nobody on the board has a position yet)');
-const brew = s.slice(s.indexOf('data-id="sw:t-brew"')), temps = s.slice(s.indexOf('data-id="sw:t-temps"'));
-check(/pill late">Late/.test(brew.slice(0, brew.indexOf('</li>'))) && /pill soon">Soon/.test(temps.slice(0, temps.indexOf('</li>'))), 'Late (done by 6:30) and Soon (done by 6:50) flags');
-check(/class="sw-old"><summary>This block’s checklists/.test(v) && v.indexOf('data-cnt="opening"') > v.indexOf('class="sw-old"'), 'the block’s checklist is folded away, one tap from view');
-check(/<b>Opener<\/b>/.test(s) && /data-swcnt="1">0\/2/.test(s), 'its count: none of two done (a checklist tick on a task with the same id doesn’t count)');
-
-console.log('\n3. Ticks');
-act('tick', { id: 'sw:t-brew' });
-check(S.day.ticks.includes('sw:t-brew') && S.day.ticks.includes('t-brew'), 'a sidework tick is kept as sw: plus its id, apart from a checklist item with the same id');
-s = swNow(view());
-const brew2 = s.slice(s.lastIndexOf('<li', s.indexOf('data-id="sw:t-brew"')));
-check(/^<li class="task done"/.test(brew2) && !/pill late/.test(brew2.slice(0, brew2.indexOf('</li>'))) && /data-swcnt="1">1\/2/.test(s), 'a ticked task shows done, loses its Late flag, and the count moves');
-check(/data-act="sw-how" data-id="t-brew"/.test(s), 'a task with a how gets a How button');
+console.log('\n1. The How sheet');
 act('sw-how', { id: 't-brew' });
 check(/Two rounds/.test(sheetHTML()) && /If out: Second opener, then Morning server/.test(sheetHTML()) && !/data-act="sw-task"/.test(sheetHTML()), 'How opens the task: how it’s done and who covers it, with no Edit in daily mode');
 closeSheet(true);
 setSetup(true); act('sw-how', { id: 't-brew' });
 check(/data-act="sw-task"/.test(sheetHTML()), '…and with Edit in setup mode');
 closeSheet(true); setSetup(false);
+check(!app.acts['sw-pos'] && !app.acts['sw-pos-pick'], 'the old Now’s position pick is gone (Now’s checklist is today.js since 1.18)');
+let v, s;
 
-console.log('\n4. Today’s Floor board gives people positions');
+console.log('\n2. Today’s Floor board gives people positions');
 S.floor.people[0].pos = 'p-open-a'; S.floor.people[0].in = '06:00'; S.floor.people[0].out = '14:00';
 S.floor.people[1].pos = 'p-server-am'; S.floor.people[1].in = '07:00'; S.floor.people[1].out = '15:00';
-s = swNow(view());
-check(/From today’s Floor board/.test(s) && /Ice well full/.test(s) && /for Second opener/.test(s), 'with the second opener off, the ice well moves to you, marked for whom');
 v = await go('#lead/floor');
 const fl = v.slice(v.indexOf('id="sw-floor-h"'));
 check(/Sidework today/.test(v) && /Sam · Opener/.test(fl) && /Riley · Morning server/.test(fl), 'Lead → Floor: who covers what, by person and position');
@@ -114,16 +88,7 @@ act('fp-save', { id: 'fp1' });
 check(S.floor.people[0].pos === 'p-lead-am', '…and saving it changes their position for today');
 S.floor.people[0].pos = 'p-open-a';
 
-console.log('\n5. The day’s rotation, at shift change (2:30)');
-at(14, 30);
-s = swNow(await go('#now'));
-check(/On the rotation today/.test(s) && /Chairs wiped down/.test(s) && !/Shelves dusted/.test(s), 'Monday’s weekly job shows; the Tuesday and Thursday one doesn’t');
-check(/2 must-dos have nobody on/.test(s), 'must-dos with nobody on during the block are pointed out, with a way to the Floor board');
-v = view();
-check(/Nothing for Opener here today/.test(s) && !/class="sw-old"/.test(v), 'with nothing of yours in the block, its checklist stays as it is');
-at(6, 35);
-
-console.log('\n6. Book → Sidework: looking, and in setup mode its filters and Plan a day');
+console.log('\n3. Book → Sidework: looking, and in setup mode its filters and Plan a day');
 setSetup(false);
 v = await go('#book/sidework');
 check(/data-act="sw-how" data-id="t-brew"/.test(v) && !/data-act="sw-task"/.test(v) && !/data-act="sw-mv"/.test(v), 'in daily mode, a task opens its How sheet; no editors, no reordering');
@@ -149,7 +114,7 @@ act('sw-fprio', { id: 'should' }); setSetup(false); v = await go('#book/sidework
 check(/12 tasks · 11 to confirm/.test(v) && /Shelves dusted/.test(v) && /Fridge temps logged/.test(v), 'a filter picked in setup mode doesn’t hide anything in daily mode');
 setSetup(true); act('sw-fclear', {}); setSetup(false);
 
-console.log('\n7. Printing');
+console.log('\n4. Printing');
 mk('pr-where').value = 'Closing station'; mk('pr-drafts').checked = false;
 act('print-go', { kind: 'swcards' });
 let pr = mk('print-root').innerHTML;
@@ -179,7 +144,7 @@ pr = mk('print-root').innerHTML;
 check(/Opener<span class="mono">7:00a–2:00p<\/span>/.test(pr) && /Brew station on <span class="pv-small">Opening, by 6:30a, late<\/span>/.test(pr), 'the day sheet printed from Lead → Floor matches: Opener 7:00a–2:00p, the brew station late (since 1.14.1)');
 S.floor.people[0].in = '06:00'; mk('pr-drafts').checked = false;
 
-console.log('\n8. Editing, field by field');
+console.log('\n5. Editing, field by field');
 setSetup(true);
 v = await go('#book/sidework');
 check(/data-act="sw-task" data-id="t-brew"/.test(v) && /data-act="sw-task" data-proc="pr-open"/.test(v) && /data-act="sw-reorder"/.test(v), 'in setup mode: tasks open their editor, + Task and Reorder show');
@@ -209,7 +174,7 @@ act('sw-save', {});
 const nap = (W().tasks || []).find((t) => t.name === 'Napkins folded');
 check(!!nap && /^t-/.test(nap.id) && nap.proc === 'pr-open' && nap.prio === 'always' && nap.freq === 'weekly' && JSON.stringify(nap.days) === '[3]' && nap.order === 6, 'a new task: its own id, its procedure, priority, day, and last in the order');
 
-console.log('\n9. Delete with undo, duplicate, reorder');
+console.log('\n6. Delete with undo, duplicate, reorder');
 act('sw-task', { id: 't-lights' });
 twice('sw-del');
 check(!task('t-lights') && W().gone && 't-lights' in W().gone && /Task deleted: Lights down, fans off/.test(view()), 'two taps delete it, with a deletion marker, and an undo shows');
@@ -231,7 +196,7 @@ check(/data-act="sw-mv" data-id="t-brew" data-d="-1"[^>]*disabled/.test(v), 'Reo
 act('sw-mv', { id: 't-tables', d: '-1' });
 check(task('t-tables').order === 2 && task('t-temps').order === 3, 'moving a task up swaps its place, written as each one’s order');
 
-console.log('\n10. Follow-ups');
+console.log('\n7. Follow-ups');
 setSetup(false);
 v = await go('#lead');
 check(/data-act="sw-blank" data-what="task" data-id="t-temps"/.test(v), 'a [bracket] in the plan is a button in Follow-ups');
@@ -239,7 +204,7 @@ act('sw-blank', { what: 'task', id: 't-temps' });
 check(/sw-save/.test(sheetHTML()) && /Fridge temps logged/.test(sheetHTML()), '…that turns setup mode on and opens the task’s editor');
 mk('sheet-root').innerHTML = '';
 
-console.log('\n11. A key that can only read the Training repo');
+console.log('\n8. A key that can only read the Training repo');
 S.settings.perm.train = { push: false };
 setSetup(true);
 v = await go('#book/sidework');
@@ -256,14 +221,14 @@ act('sw-blank', { what: 'task', id: 't-temps' });
 check(!/sw-save/.test(sheetHTML()) && /How, or what done looks like|Not confirmed yet/.test(sheetHTML()), 'a Follow-ups blank opens the How sheet instead');
 S.settings.perm.train = { push: true };
 
-console.log('\n12. Nothing staff-safe to print');
+console.log('\n9. Nothing staff-safe to print');
 S.side.local.procedures.find((p) => p.id === 'pr-close').draft = true;
 const before = L().printed.length;
 mk('print-root').innerHTML = ''; mk('pr-drafts').checked = false; mk('pr-where').value = 'Wall';
 act('print-go', { kind: 'swcards' });
 check(mk('print-root').innerHTML === '' && L().printed.length === before && /still a draft/.test(toastText()), 'every procedure a draft: nothing prints, nothing is logged, and it says why');
 
-console.log('\n13. Undo after a sync has landed (since 1.14.1)');
+console.log('\n10. Undo after a sync has landed (since 1.14.1)');
 setSetup(true);
 await go('#book/sidework');
 act('sw-pos-edit', { id: 'p-open-b' });
@@ -281,32 +246,7 @@ task('t-chairs').proc = 'pr-close'; // a sync moves one of them meanwhile
 act('sw-undo', {});
 check(task('t-handoff').proc === 'pr-handoff' && task('t-chairs').proc === 'pr-close', 'undoing a procedure’s delete gives its tasks back, except one moved since');
 
-console.log('\n14. After the last block (10 pm)');
-setSetup(false);
-S.day.pos = 'p-server-pm';
-at(22, 0);
-v = await go('#now');
-check(/Done for today/.test(v) && !/id="sw-now"/.test(v), 'Now looks ahead to tomorrow’s first block and shows no sidework there: today’s position, ticks and rotation aren’t tomorrow’s (since 1.14.1)');
-act('blk', { id: '4' }); v = view();
-check(/Lights down/.test(swNow(v)), '…going back to today’s Close block still shows today’s closing sidework, to tick what got done');
-act('blk-now', {});
-
-console.log('\n15. A job due just as the next block starts (since 1.14.1)');
-S.side.local.procedures.push({ id: 'pr-pm', name: 'Afternoon reset', start: '14:00', end: '15:00', owner: 'p-lead-am', checker: 'p-lead-am', order: 5 });
-S.side.local.tasks.push({ id: 't-out', name: 'Station wiped on the way out', proc: 'pr-pm', due: '14:00', freq: 'shift', prio: 'always', pos: 'p-open-a', order: 1 });
-S.day.pos = 'p-open-a';
-at(13, 40); // the Lunch block runs to 2:00, when Afternoon and this procedure start
-v = await go('#now'); s = swNow(v);
-const wipe = s.slice(s.lastIndexOf('<li', s.indexOf('data-id="sw:t-out"')));
-check(s.includes('data-id="sw:t-out"') && /pill soon">Soon/.test(wipe.slice(0, wipe.indexOf('</li>'))), 'at 1:40, a job due at 2:00, as its procedure and the next block start, already shows on Now as Soon');
-check(!/class="sw-old"/.test(v), '…as a heads-up: the Lunch block’s checklists stay as they are');
-act('tick', { id: 'sw:t-out' });
-s = swNow(view());
-check(!s.includes('data-id="sw:t-out"'), '…and once it’s ticked, it waits for its own block');
-S.side.local.procedures = S.side.local.procedures.filter((p) => p.id !== 'pr-pm');
-S.side.local.tasks = S.side.local.tasks.filter((t) => t.id !== 't-out');
-
-console.log('\n16. A weekly task with no day picked (since 1.14.1)');
+console.log('\n11. A weekly task with no day picked (since 1.14.1)');
 S.side.local.tasks.push({ id: 't-noday', name: 'Deep clean, no day picked', proc: 'pr-close', freq: 'weekly', prio: 'always', pos: 'p-server-pm', order: 9 });
 setSetup(true);
 v = await go('#book/sidework/plan');

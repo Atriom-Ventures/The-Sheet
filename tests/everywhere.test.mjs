@@ -136,21 +136,22 @@ if (!MODE) {
   (B().cards || []).forEach((c) => { sheet('open-card', { id: c.id }); sheet('card-edit', { id: c.id }); });
   setSetup(false); (B().cards || []).forEach((c) => sheet('open-card', { id: c.id })); setSetup(true);
   (S.state.local.follow || []).forEach((f) => { sheet('ask-edit', { id: f.id }); sheet('ask-answer', { id: f.id }); });
-  // Sidework: every editor and How sheet, the position picker, Now's block (a block that spans the day,
-  // live and not), the Floor panel with everyone given a position, Plan a day with nobody off, an undo.
+  // Sidework: every editor and How sheet; Now for each role and for none, with everyone on the Floor board
+  // given a position (so the names come from the board) and a couple of ticks; the Floor panel; Plan a day
+  // with nobody off; an undo.
   {
-    const Wd = S.side.local, side = await import(path.join(dir, 'js/views/side.js'));
+    const Wd = S.side.local;
     await go('#book/sidework');
     (Wd.tasks || []).forEach((t) => { sheet('sw-task', { id: t.id }); sheet('sw-how', { id: t.id }); sheet('sw-blank', { what: 'task', id: t.id }); });
     (Wd.procedures || []).forEach((p) => { sheet('sw-proc', { id: p.id }); sheet('sw-blank', { what: 'procedure', id: p.id }); });
     (Wd.positions || []).forEach((p) => { sheet('sw-pos-edit', { id: p.id }); sheet('sw-blank', { what: 'position', id: p.id }); });
     (Wd.lineups || []).forEach((l) => sheet('sw-lu', { id: l.id }));
-    sheet('sw-task', { proc: (Wd.procedures[0] || {}).id }); sheet('sw-lu', { new: '1' }); sheet('sw-pos-pick');
-    for (const pos of [(Wd.positions[0] || {}).id, (Wd.positions[3] || {}).id, '']) {
-      S.day.pos = pos; S.day.ticks = (Wd.tasks || []).slice(0, 2).map((t) => 'sw:' + t.id);
-      for (const [t, live] of [[400, true], [800, true], [1150, true], [600, false]]) { const r = side.nowBlock({ s: 0, e: 1440, name: 'Day' }, live, t); scan('now sidework ' + pos + ' ' + t, r && r.html); }
-    }
+    sheet('sw-task', { proc: (Wd.procedures[0] || {}).id }); sheet('sw-lu', { new: '1' });
     S.floor.people.forEach((p, i) => { p.pos = (Wd.positions[i] || {}).id; });
+    S.day.ticks = (Wd.tasks || []).slice(0, 2).map((t) => 'sw:' + t.id).concat((B().tasks || []).slice(0, 2).map((t) => t.id));
+    const role0 = S.settings.role;
+    for (const role of (B().roles || []).map((r) => r.id).concat([''])) { S.settings.role = role; await go('#now'); view('now, role ' + role); app.acts['tick'](fake({ id: S.day.ticks[0] })); view('now, after a tick'); }
+    S.settings.role = role0;
     await go('#lead/floor'); view('floor, with positions');
     for (const id of ['tasks', 'setup', 'plan']) { await go('#book/sidework' + (id === 'tasks' ? '' : '/' + id)); view('sidework ' + id + ' (setup mode)'); }
     try { app.acts['sw-reorder'](fake({ id: (Wd.procedures[0] || {}).id })); app.renderView(); view('sidework, reordering'); } catch (e) { /* soaked id */ }

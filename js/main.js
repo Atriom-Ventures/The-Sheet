@@ -21,7 +21,7 @@ import * as side from './views/side.js';
 import * as pack from './views/pack.js';
 import * as mode from './mode.js';
 
-app.version = '1.17.0';
+app.version = '1.18.0';
 const VIEWS = { now, book, count, lead, more, quick };
 const TABS = [['now', 'Now', ICON.now], ['book', 'Book', ICON.book], ['count', 'Count', ICON.count], ['lead', 'Lead', ICON.lead], ['more', 'More', ICON.more]];
 const INV_TABS = ['count', 'more'];

@@ -1,18 +1,56 @@
 # The Sheet
 
-(Formerly MultiTool.) An offline, installable shift tool: checklists, how-to cards, an assignment sheet, an inventory count with ordering, shift notes, a floor board with breaks, follow-ups, and plain-text messages for team chat.
+(Formerly MultiTool.) An offline, installable shift tool: checklists, how-to cards, an assignment sheet, an inventory count with ordering, shift notes, a Crew board with breaks, follow-ups, and plain-text messages for team chat.
 
-**This repository holds no data.** It's an empty app. Content comes from private repositories that the app reads and writes through the GitHub API, with fine-grained tokens stored only on the phone. Phone-only things (shift notes, the floor board, trainees, message drafts, the staffing plan, the counts in progress) never sync. A backup file, saved by hand, holds the synced parts plus trainees and the counts in progress (one per room); it never holds the keys, shift notes, the floor board, message drafts, clash notes or the staffing plan (which comes only from its own phone-only file).
+**This repository holds no data.** It's an empty app. Content comes from private repositories that the app reads and writes through the GitHub API, with fine-grained tokens stored only on the phone. Phone-only things (shift notes, the Crew board, trainees, message drafts, the staffing plan, the counts in progress) never sync. A backup file, saved by hand, holds the synced parts plus trainees and the counts in progress (one per room); it never holds the keys, shift notes, the Crew board, message drafts, clash notes or the staffing plan (which comes only from its own phone-only file).
 
 ## Connections
 
-- **Book** (one person): `book.json` and `state.json`: checklists, cards, the day, follow-ups, wins, the printed-copies log.
+More → Sync names them Floor, Inventory and Training, with a line on what each holds.
+
+- **Floor** (one person; the book's repo): `book.json` and `state.json`: checklists, cards, the day, follow-ups, wins, the printed-copies log.
 - **Inventory** (shared by everyone who counts and orders): `inventory.json` (lines, products, and what's flagged to order) and `counts.json` (saved counts, orders and their status). If no inventory connection is set, these two files sync to the book repo instead.
-- **Training** (a team repo): `floorplans.json`, the floor plans; `card3.json`, the allergen card; and `sidework.json`, sidework (positions, procedures, tasks and lineups; see `js/sidework.js`). It has no fallback: until it's connected, all three stay on the phone.
+- **Training** (a team repo): `floorplans.json`, the floor plans; `card3.json`, the allergen card; `sidework.json`, sidework (positions, procedures, tasks and lineups; see `js/sidework.js`); and `packet.json`, the training packet (see `js/packet.js`). It has no fallback: until it's connected, all four stay on the phone.
 
 A phone with only an inventory connection runs in **count-only mode**: just the Count and More tabs.
 
 Setup links: `#setup=owner/repo` prefills the book connection, `#setup=inv:owner/repo` the inventory one. On an iPhone, add the app to the Home Screen first and set up inside the installed app: its storage is separate from Safari's, and Safari may clear a tab's data after a week without a visit.
+
+## Daily mode and setup mode
+
+The app always opens in **daily mode**. It records the day and has no editors on any screen:
+
+- Ticks, shift notes and reports, follow-ups, the Crew board and breaks, sign-offs, wins and messages.
+- Counting, flagging and ordering, and marking an order received.
+- Printing, and the search and filters for looking things up.
+
+**Setup mode** is for changing how things are done: checklists, cards, the day and its jobs, the sidework plan (tasks, procedures, positions, lineups, Plan a day), floor plans, the training packet, the allergen card's rows and Kitchen checked, and inventory items, sections, products and How often. Deleting saved counts and orders is setup too. More's settings stay where they are.
+
+- **Turning it on:** More → Setup mode → Turn on. A [bracket] blank in Follow-ups turns it on too, and opens that blank's editor.
+- **While it's on,** a bar under the header of every screen says "Setup mode · Changes save as you go · Done". The quick view has no header, so no bar. A copy of the bar sits over the dimmed background when a sheet is open, so Done is always in reach.
+- **Done** keeps what's typed in the open sheet the way the sheet's own Save does, closes it and turns setup mode off. A save that's refused leaves the sheet open, with its message, and setup mode on.
+- **Closing a sheet by hand** (a tap outside it, its close button, Escape, Android's Back) keeps what's typed the same way while setup mode is on. A Cancel button throws it away. Anything that decides something (an approval, Kitchen checked) is never decided by Done or by closing.
+- **Never saved.** It lives in memory: closing the app, or reloading, turns it off. Changing screen doesn't.
+- **View-only keys** still see no editors for that file, even in setup mode. (The book's own editors have never checked access, and still don't.)
+- **Later:** `canSetup()` in `js/mode.js` is where a floor-staff phone will say no. It isn't built.
+
+The switch and its lists are in `js/mode.js`: every action only setup mode draws is in `SETUP_ONLY`, and every field or drag handle that writes without a Save is in `SETUP_FIELDS`. A setup-only action does nothing while setup mode is off, however it's reached. `tests/setup.test.mjs` sweeps every screen and sheet in both modes against those two lists.
+
+## The screens
+
+Five tabs, and a quick view for small screens (about 520×560 or smaller, like a phone's cover screen): big tiles for the current block, a note, the next checklist item, Crew and Count.
+
+- **Now** is today's sidework as one checklist (`js/today.js` works out what's on it; `js/views/now.js` draws it), then the shift notes as one line with Note and Report.
+  - Groups follow the day's time blocks. A procedure takes the block that starts with it, or else the first block that starts while it runs; its tasks come first, then that block's items from your role's list. A block no procedure takes is a group of its own when your role's list has items in it.
+  - One group says **Now**: the procedure running, or between procedures the role-list block running. A block a procedure runs over is open but not marked. Between procedures, the next procedure is open as next, and so is a group with a job due as it starts, from 30 minutes before.
+  - Earlier groups stay open while they have unticked items, with no red and no flag, and fold once everything is ticked. Later groups are folded and say "N to do". As needed sits last, folded. A fold you make holds until the group's state changes.
+  - A name on an item is a first name from today's Crew board for the position that covers the task, else the position's name, else nothing. There are no Late, Soon or Needs someone labels; only Always is tagged.
+  - Your role's list (More → This phone → Your role, none by default) shows item by item in its blocks. Standards lists and drafted lists stay off Now; draft procedures show.
+  - Ticks reset daily and stay on the phone. A banner shows after 7 days with no sync or backup.
+- **Book** has five sections on one row, with Print beside them: **Day** (Blocks and Jobs, the old Sheet), **Sidework**, **How-to** (the old Cards), **Maps** and **Packet**. Daily Sidework is a plain list of procedures with their tasks and who has each one, then the checklists the procedures leave over. Setup mode adds Tasks, Checklists, Setup and Plan a day, with the filters and Draft badges. Old links keep working: `#book/lists`, `#book/sheet`, `#book/cards` and `#book/allergens`.
+- **Count** is below.
+- **Lead** has five sections in two rows: **Follow-ups** (with its number), **Crew**, **Messages**, **Sign-offs** and **Wins**. Crew is today's board: who's on, where, their times, breaks, and each person's sidework list. It has no warnings about work nobody has been given; a break running overdue still shows. Out-of-date printed copies sit at the top of Follow-ups and count in its number, each with a reprint button. A newer print of the same thing to the same place replaces the older copy.
+- **More**, in order: Setup mode, Sync (Floor, Inventory and Training), Printed copies (the full log, with Reprint and Remove), Backup, This phone, Links and About. `#lead/printed` opens More at Printed copies.
 
 ## Access
 
@@ -67,17 +105,17 @@ Still to do: a pass with TalkBack (Android) and VoiceOver (iPhone); the printed 
 
 ## Floor plans
 
-Book → Maps. Each room has walls, tables, bar seats, counters and labels (entrance, kitchen, window), drawn on a grid of squares. The whole floor is kept as versions:
+Book → Maps. Editing is setup mode's. Each room has walls, tables, bar seats, counters and labels (entrance, kitchen, window), drawn on a grid of squares. The whole floor is kept as versions:
 
 - **In use:** the layout everyone works from. Changing it directly is allowed (for fixing a mistake), with a warning that older printouts are now out of date.
 - **Drafts:** a copy of the whole floor for drawing the next layout ahead of a remodel. Nothing changes for anyone until someone taps "Use this one now". Then the old layout is kept as "not in use", with the dates it was in use.
 - Rooms and tables keep their ids in every version, so a table is the same table before and after it moves. A room can be marked closed for work, with a note.
 
-Tables move by dragging, or with the arrow buttons (no dragging needed, WCAG 2.5.7); every table and every corner of the walls can also be picked from a list of buttons. Printouts put each room on its own page with the version's name and the date it went into use, and a version going out of use makes its printed copies show as out of date under Lead → Printed. Deleting a version leaves a deletion marker (its id only); rooms and tables never get one, because they live on in other versions.
+Tables move by dragging, or with the arrow buttons (no dragging needed, WCAG 2.5.7); every table and every corner of the walls can also be picked from a list of buttons. Printouts put each room on its own page with the version's name and the date it went into use, and a version going out of use makes its printed copies show as out of date in Lead → Follow-ups and More → Printed copies. Deleting a version leaves a deletion marker (its id only); rooms and tables never get one, because they live on in other versions.
 
 ## Allergen card
 
-Book → Allergens. One file, `card3.json`, holds a set of menu rows: dishes, sides, and the sauces, toppings and parts that go with them. Each row says which meals it's on, what goes out with it, its vegetarian, gluten-free and dairy-free marks, and its allergens. Each allergen on a row has a status:
+Book → Packet → Card 3 (the old link `#book/allergens` still opens it). One file, `card3.json`, holds a set of menu rows: dishes, sides, and the sauces, toppings and parts that go with them. Each row says which meals it's on, what goes out with it, its vegetarian, gluten-free and dairy-free marks, and its allergens. Each allergen on a row has a status:
 
 - **In it, can't be left out.** Solid chip; listed on the back page.
 - **In it as served, can be made without.** Solid chip; the back page says what to leave off.
@@ -87,7 +125,7 @@ Shared equipment (a fryer, a flat-top) is its own list: what it carries, and whi
 
 The four Letter pages are worked out from the rows every time they're shown: the guide, the back page ("can't leave it out", by allergen across all menus), and a menu page each for breakfast and for lunch and dinner. Nothing is typed onto a page, so a menu change is one edit and no page can disagree with another. The app holds the layout only; every word about a menu comes from the file.
 
-**Kitchen checked** is a name and a date tied to a fingerprint of everything the kitchen looked at. Change any row, any shared equipment or any word, on any phone or by hand in the file, and the fingerprint no longer matches: every page prints "Draft · kitchen to check" until someone checks it again. Undoing the change doesn't bring the check back. It's a guard against drift, not a signature: someone who edits the file by hand on purpose could forge it.
+Editing the rows, shared equipment and Kitchen checked is setup mode's; looking and printing are daily. **Kitchen checked** is a name and a date tied to a fingerprint of everything the kitchen looked at. Change any row, any shared equipment or any word, on any phone or by hand in the file, and the fingerprint no longer matches: every page prints "Draft · kitchen to check" until someone checks it again. Undoing the change doesn't bring the check back. It's a guard against drift, not a signature: someone who edits the file by hand on purpose could forge it.
 
 If two phones change the same row's allergens between syncs, every entry from both is kept (the ordinary merge would keep one phone's list), the card screen names the rows to check, and the card can't be marked checked until someone has.
 
@@ -103,11 +141,11 @@ Count has four screens: Count, Order, History and Items. The data and math behin
 - **What to order is flagged by hand**, with the Order button on any Count line or the tick on Items. Nothing is worked out from minimums anymore; they stay in the file and show only under More in an item's panel. The flag and its amount are saved on the line, so everyone who orders sees one list. The amount is a whole number, in cases when the product to order has a case size, otherwise in the line's unit. Only lines on the order sheet can be flagged, and moving a line off the sheet or back on clears its flag.
 - **Order** lists the flagged lines with what's on hand in both rooms, the product to order, who flagged it, the amount and Remove. Then the message for team chat (Copy, Share), and Order placed, which takes two taps, files an order record next to the saved counts and clears the flags it used. If the list changes after the message was copied (the other phone flags a line), the screen says what changed, and Order placed says so on its first tap. Orders anyone placed in the last two weeks that haven't arrived show at the top.
 - **How often.** Each line is in one of four groups: Every few days, Weekly, Monthly, Not regular. Count, Items and the printed sheet group by it, then by section A to Z.
-- **Items** is a ledger: Order tick, name, Size and How often, sorted by how often, A to Z, or to order. Tapping How often steps to the next group. Tapping Size opens "How it's counted" rather than stepping the unit, since some steps can't be converted and would clear a count. Tapping a name opens a panel with what's on hand, the case size, the order amount, and every other field under More.
+- **Items** is a ledger: Order tick, name, Size and How often, sorted by how often, A to Z, or to order. Daily, you can tick to order and open a name to see what's on hand; changing an item is setup mode's. In setup mode, tapping How often steps to the next group, and tapping Size opens "How it's counted" rather than stepping the unit, since some steps can't be converted and would clear a count. Tapping a name opens a panel with what's on hand and the order amount; in setup mode it also has the case size steppers and every other field under More.
 
 ## Printing
 
-Prints a revision stamp on every page and keeps a log of where printed copies went, so stale copies are easy to spot.
+Prints a revision stamp on every page and keeps a log of where printed copies went (More → Printed copies), so stale copies are easy to spot.
 
 The blank count sheet has a column to write in for each room and one for what to order, in the Count screen's order, with what each line is counted in under its name.
 

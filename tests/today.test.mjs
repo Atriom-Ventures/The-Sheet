@@ -3,7 +3,7 @@
 // the first time block that starts while it runs, a block no procedure takes is a group of its own when the
 // phone's role list has items in it, then the groups with no time, then As needed. Which group is open
 // (now, next, earlier ones with leftovers), the day's tasks (weekly and some-days ones on their days), names
-// from today's Floor board by the coverage rule (no labels), drafts, markup, ticks from 1.17, and the screen:
+// from today's Crew board by the coverage rule (no labels), drafts, markup, ticks from 1.17, and the screen:
 // folding rows, ticks in place, folds that survive a tick and a sync, the shift-notes line, and nothing left
 // of the old Now (the block hero, tiles, role chips, My jobs, the weekend banner). run-all runs it in three
 // time zones.
@@ -35,7 +35,7 @@ Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { us
 globalThis.fetch = async () => { throw new TypeError('offline'); };
 
 // The sample phone, as 1.17 left it: today's ticks ('t1' on a checklist, 'sw:t-reset' on sidework), a position
-// picked on the old Now, the Server role, and a Floor board with nobody given a sidework position yet.
+// picked on the old Now, the Server role, and a Crew board with nobody given a sidework position yet.
 const seed = fullPhone({ clash: false });
 seed.day.pos = 'p-open-a';
 seed.floor.people.forEach((p) => { delete p.pos; });
@@ -93,7 +93,7 @@ check(states(gs) === 'pr-open=next+ open=later- pr-switch=later- pr-handoff=late
 at(6, 30); gs = G();
 check(states(gs) === 'pr-open=now+ open=later- pr-switch=later- pr-handoff=later- pr-close=later- =later- needed=later-', '6:30: Opening is on now; nothing is “next” while something runs: ' + states(gs));
 at(10, 40); gs = G();
-check(states(gs) === 'pr-open=past+ open=now+ pr-switch=now+ pr-handoff=later- pr-close=later- =later- needed=later-', '10:40: Opening is over but open (nothing ticked), the Open block and the switch both run: ' + states(gs));
+check(states(gs) === 'pr-open=past+ open=running+ pr-switch=now+ pr-handoff=later- pr-close=later- =later- needed=later-', '10:40: Opening is over but open (nothing ticked); the switch is on now, and the Open block, running too, stays open without being now: ' + states(gs));
 check(grp(gs, 'proc:pr-switch').done === 1 && grp(gs, 'proc:pr-switch').total === 1 && grp(gs, 'proc:pr-switch').open, '…the switch stays open while it runs, though its one task is ticked');
 at(11, 30); gs = G();
 check(states(gs) === 'pr-open=past+ open=past+ pr-switch=past- pr-handoff=next+ pr-close=later- =later- needed=later-', '11:30, between procedures: earlier groups with leftovers stay open, the finished switch folds, Handoff is next and open: ' + states(gs));
@@ -140,7 +140,7 @@ S.day.date = '2026-01-18';
 check(G().every((x) => x.done === 0), 'yesterday’s ticks never count today, even before the day rolls over');
 S.day.date = '2026-01-19';
 
-console.log('\n6. Names from today’s Floor board (D6)');
+console.log('\n6. Names from today’s Crew board (D6)');
 setTicks([]);
 const ppl = S.floor.people;
 ppl.forEach((p) => { delete p.pos; });
@@ -182,7 +182,8 @@ check(/<h2 class="sec-h">Today’s sidework<\/h2><span class="mono cnt" id="now-
 let s = sec(v, 'proc:pr-open');
 check(/<h3[^>]*><button class="grp-b" data-act="now-fold" data-id="proc:pr-open" aria-expanded="true" aria-controls="grp-0">/.test(s) && />Opening</.test(s) && /6:00a–7:00a/.test(s) && /0 of 5 done/.test(s) && !/g-now/.test(s) && isOpen(s), 'a folding row: the name, the times and a count; Opening is over but open');
 s = sec(v, 'block:open');
-check(/>Open<span class="g-now">Now<\/span>/.test(s) && /7:00a–11:00a/.test(s) && /1 of 3 done/.test(s) && isOpen(s), 'a group running now has the Now marker');
+check(/>Open<\/span>/.test(s) && !/g-now/.test(s) && /7:00a–11:00a/.test(s) && /1 of 3 done/.test(s) && isOpen(s) && /data-state="running"/.test(s), 'a role-list block running while a procedure runs: open, with its times and count, but no Now marker');
+check(/>Midday switch<span class="g-now">Now<\/span>/.test(sec(v, 'proc:pr-switch')) && (v.match(/class="g-now"/g) || []).length === 1, 'the procedure running now has the Now marker, and it’s the only one');
 check(/All done/.test(sec(v, 'proc:pr-switch')) && isOpen(sec(v, 'proc:pr-switch')), 'every item ticked: All done');
 s = sec(v, 'proc:pr-handoff');
 check(/4 to do/.test(s) && isShut(s) && /1:00p–3:00p/.test(s), 'a later group is folded, with N to do');
@@ -324,6 +325,66 @@ gs = G();
 check(gs.every((x) => x.done === 0) && /t-shelves/.test(gs.map(its).join()) && !/t-chairs/.test(gs.map(its).join()) && grp(gs, 'proc:pr-open').state === 'next', '12:01, Tuesday: Tuesday’s list, nothing ticked, Opening next (before the phone rolls the day over)');
 rollDay();
 check(S.day.date === '2026-01-20' && !S.day.ticks.length && /0 of 16 done/.test(await go('#now')), '…and once it does, the same: a fresh day');
+
+console.log('\n16. A book shaped like the real one: one group says Now');
+// Nine blocks through the day, and a role list with an item in every one of them (a lead's list is like that).
+// Shift change runs over the Afternoon block, and Closing starts at 7:00 inside Dinner (4:00 to 7:30).
+const B1 = JSON.stringify(S.book.local), W1 = JSON.stringify(S.side.local), role1 = S.settings.role;
+const BL = [['b-open', 'Open', '06:00'], ['b-bfast', 'Breakfast', '07:00'], ['b-morn', 'Mid-morning', '09:30'], ['b-turn', 'Switch', '10:30'], ['b-lunch', 'Lunch', '11:00'],
+  ['b-hand', 'Handover', '13:00'], ['b-aft', 'Afternoon', '14:00'], ['b-dinner', 'Dinner', '16:00'], ['b-close', 'Close', '19:30']];
+S.book.local.day = { end: '21:00', pmStart: '13:00', blocks: BL.map(([id, name, start]) => ({ id, name, start })) };
+S.book.local.lists = S.book.local.lists.filter((l) => l.role !== 'lead').concat([{ id: 'duties', name: 'Duties', role: 'lead', byBlock: true }]);
+S.book.local.tasks = S.book.local.tasks.concat(BL.map(([id, name]) => ({ id: 'k-' + id, list: 'duties', block: id, text: 'Walk the room (' + name + ')' })));
+S.side.local.procedures = [['pr-o', 'Opening', '06:00', '07:00'], ['pr-sw', 'Midday switch', '10:30', '11:00'], ['pr-sc', 'Shift change', '13:00', '15:00'], ['pr-cl', 'Closing', '19:00', '21:00']]
+  .map(([id, name, start, end], i) => ({ id, name, start, end, owner: 'p-lead-am', checker: 'p-lead-pm', order: i + 1 }));
+S.side.local.tasks = S.side.local.procedures.map((p, i) => ({ id: 't-' + p.id, name: 'Sidework for ' + p.name, proc: p.id, freq: 'shift', prio: 'must', pos: 'p-lead-am', order: i + 1 }));
+S.settings.role = 'lead';
+setTicks([]);
+const st = (gs2, id) => { const x = grp(gs2, id); return x ? x.state + (x.open ? '+' : '-') : 'none'; };
+const nows = (gs2) => gs2.filter((x) => x.state === 'now');
+at(5, 30); gs = G();
+check(ids(gs) === 'proc:pr-o,block:b-bfast,block:b-morn,proc:pr-sw,block:b-lunch,proc:pr-sc,block:b-aft,block:b-dinner,proc:pr-cl', 'the groups: each procedure with the block it takes, then the blocks no procedure takes (' + ids(gs) + ')');
+check(st(gs, 'proc:pr-o') === 'next+' && !nows(gs).length, '5:30, before anything: Opening is next and open');
+at(19, 10); gs = G();
+check(st(gs, 'proc:pr-cl') === 'now+' && nows(gs).length === 1, '7:10pm: Closing (7:00 to 9:00) is the one group that’s now');
+check(st(gs, 'block:b-dinner') === 'running+', '…Dinner (4:00 to 7:30) runs too: it stays open, its items current, but isn’t now');
+v = await go('#now');
+check((v.match(/class="g-now"/g) || []).length === 1 && /g-now/.test(sec(v, 'proc:pr-cl')) && isOpen(sec(v, 'block:b-dinner')) && !/g-now/.test(sec(v, 'block:b-dinner')), '…on the screen: one Now marker, on Closing; Dinner open without one');
+at(13, 30); gs = G();
+check(st(gs, 'proc:pr-sc') === 'now+' && nows(gs).length === 1 && st(gs, 'block:b-aft') === 'later-' && st(gs, 'block:b-lunch') === 'past+', '1:30pm: Shift change is now; Afternoon (2:00) is folded until it starts; Lunch is over, open with its leftovers');
+check((await go('#now')).match(/class="g-now"/g).length === 1, '…one Now marker on the screen');
+at(14, 30); gs = G();
+check(st(gs, 'proc:pr-sc') === 'now+' && st(gs, 'block:b-aft') === 'running+' && nows(gs).length === 1, '2:30pm: Shift change runs over Afternoon: Shift change is now, Afternoon open but not now');
+check((await go('#now')).match(/class="g-now"/g).length === 1, '…one Now marker on the screen');
+at(16, 30); gs = G();
+check(st(gs, 'block:b-dinner') === 'now+' && nows(gs).length === 1, '4:30pm, no procedure running: Dinner, the block running, is now');
+check(st(gs, 'proc:pr-cl') === 'next+', '…and Closing, the next procedure, opens as next while Dinner runs');
+at(11, 30); gs = G();
+check(st(gs, 'block:b-lunch') === 'now+' && st(gs, 'proc:pr-sc') === 'next+' && st(gs, 'block:b-aft') === 'later-', '11:30: Lunch is now, Shift change is next and open, Afternoon (a block, not a procedure) stays folded');
+at(8, 0); gs = G();
+check(st(gs, 'block:b-bfast') === 'now+' && st(gs, 'proc:pr-sw') === 'next+' && gs.filter((x) => x.state === 'next').length === 1, '8:00: Breakfast is now and the midday switch is next: one next, a procedure');
+at(21, 30); gs = G();
+check(gs.every((x) => x.state === 'past') && !nows(gs).length, '9:30pm: everything is over');
+const bad = [];
+for (let m = 0; m < 24 * 60; m += 5) {
+  at(Math.floor(m / 60), m % 60); const g2 = G(), n2 = nows(g2), on = g2.filter((x) => x.start != null && x.start <= m && m < x.end), procOn = on.some((x) => x.kind === 'proc');
+  if (n2.length > 1 || (on.length && n2.length !== 1) || (procOn && n2[0].kind !== 'proc') || on.some((x) => !x.open) || g2.filter((x) => x.state === 'next').some((x) => x.kind !== 'proc')) bad.push(Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') + ' ' + states(g2));
+}
+check(!bad.length, 'every five minutes of the day: one group is now whenever any runs, a procedure when one runs, every running group is open, and only procedures are next' + (bad.length ? ': ' + bad.slice(0, 3).join(' | ') : ''));
+at(16, 30); view();
+act('now-fold', { id: 'block:b-dinner' });
+check(isShut(sec(view(), 'block:b-dinner')), 'folding Dinner while it’s now…');
+at(19, 10);
+check(isShut(sec(view(), 'block:b-dinner')), '…it stays folded when Closing starts inside it: it’s still running');
+at(19, 30);
+check(isOpen(sec(view(), 'block:b-dinner')), '…and once it’s over, with leftovers, it opens again');
+S.side.local.procedures.push({ id: 'pr-x', name: 'Overlap', start: '18:45', end: '19:15', owner: 'p-lead-am', checker: 'p-lead-pm', order: 9 });
+S.side.local.tasks.push({ id: 't-pr-x', name: 'Sidework for overlap', proc: 'pr-x', freq: 'shift', prio: 'must', pos: 'p-lead-am', order: 9 });
+at(19, 10); gs = G();
+check(st(gs, 'proc:pr-cl') === 'now+' && st(gs, 'proc:pr-x') === 'running+' && nows(gs).length === 1, 'two procedures at once: the one that started last is now, the other stays open');
+S.book.local = JSON.parse(B1); S.side.local = JSON.parse(W1); S.settings.role = role1;
+setTicks(['t1', 'sw:t-reset']);
+at(10, 40);
 
 check(!errors.length, 'no console errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
 T.done();

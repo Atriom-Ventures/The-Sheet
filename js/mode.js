@@ -1,4 +1,4 @@
-// Daily mode and setup mode. Daily mode records the day: ticks, notes, follow-ups, the Floor board, counting,
+// Daily mode and setup mode. Daily mode records the day: ticks, notes, follow-ups, the Crew board, counting,
 // ordering, printing, looking things up. Setup mode changes how things are done: every editor of the book,
 // the sidework plan, the floor plans, the training packet, the allergen card and the inventory items.
 //
@@ -6,6 +6,8 @@
 // closed app always opens in daily mode. While it's on, a bar sits under the header on every screen and the
 // editors show. A view-only key still sees none of them: each screen checks its own file's access, as before.
 // Done, in the bar, saves whatever is open the way its own Save does, closes it, and turns setup mode off.
+// Closing an editor by hand while setup mode is on (a tap outside it, its close button, Escape, Back) keeps
+// what's typed the same way, and leaves setup mode on (dismissSheet in ui.js).
 //
 // Floor-staff mode, later, will be a phone setting that keeps setup mode off: canSetup() is where it goes.
 //
@@ -14,7 +16,7 @@
 // (see keepSheet in ui.js). tests/setup.test.mjs sweeps every screen and sheet against these two lists.
 
 import { app } from './app.js';
-import { isSheetOpen, closeSheet, keepSheet, sheetTop, toast } from './ui.js';
+import { isSheetOpen, closeSheet, keepSheet, keepsOnClose, sheetTop, toast } from './ui.js';
 
 /* Every action (data-act) that only setup mode draws. Daily screens draw none of them, and app.register
    makes each one do nothing while setup mode is off, however it's reached. */
@@ -73,8 +75,18 @@ export function finishSetup() {
   return r;
 }
 
+/* While setup mode is on, closing a sheet by hand keeps what's typed, as Done does. */
+keepsOnClose(() => setupOn());
+/* After Done the bar is gone, and the screen is drawn again: focus goes to the screen's heading, so a screen
+   reader or keyboard carries on from the top of the screen instead of from nowhere. */
+function landFocus() {
+  const h = document.getElementById('screen-h');
+  if (h && typeof h.focus === 'function') { try { h.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+}
+
 /* The bar. main.js draws it under the header while setup mode is on. While a sheet is open, a copy goes over
-   the sheet's backdrop in the same place, so Done stays in reach; `at` is where the bar is on screen. */
+   the sheet's backdrop in the same place, inside the sheet's dialog, so Done stays in reach for a finger and
+   for a screen reader; `at` is where the bar is on screen. */
 const inner = '<p class="setup-t"><b>Setup mode</b> <span>Changes save as you go.</span></p><button class="btn small primary" data-act="setup-done">Done</button>';
 export const barHTML = () => '<div class="setup-bar" id="setup-bar">' + inner + '</div>';
 const px = (n) => Math.round(n * 10) / 10 + 'px';
@@ -91,5 +103,5 @@ sheetTop(() => {
 
 export const acts = {
   'setup-on': () => { if (setSetup(true)) toast('Setup mode is on. Tap Done at the top when you’re finished.', 3500); },
-  'setup-done': () => { const r = finishSetup(); if (r) toast(r === 'kept' ? 'Saved. Back to daily mode.' : 'Back to daily mode.'); }
+  'setup-done': () => { const r = finishSetup(); if (r) { toast(r === 'kept' ? 'Saved. Back to daily mode.' : 'Back to daily mode.'); landFocus(); } }
 };

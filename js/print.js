@@ -48,6 +48,25 @@ export function isStale(rec) {
   if (!t) return { gone: true };
   return { stale: t.rev > (rec.rev || ''), rev: t.rev };
 }
+/* The newer copy that replaced a logged copy, or null: a print of the same thing (what, ref, with or without
+   drafts) to the same place (where, whatever its case and spaces), printed later. Later is a later date, or the
+   same date at a newer revision, or the same date and revision further down the log. A replaced copy isn't on
+   the wall any more, so it leaves Follow-ups and its number. Worked out from the log as it's read, and never
+   written into it: state.json is synced, and another phone may still hold the old record. */
+const placeOf = (w) => (typeof w === 'string' ? w.trim().replace(/\s+/g, ' ').toLowerCase() : '');
+const sameThing = (a, b) => a.what === b.what && String(a.ref || '') === String(b.ref || '') && !!a.drafts === !!b.drafts;
+export function replacedBy(rec, log = L().printed) {
+  const list = Array.isArray(log) ? log : [], place = rec && placeOf(rec.where);
+  if (!place) return null;
+  const at = list.indexOf(rec), d0 = String(rec.date || ''), r0 = String(rec.rev || '');
+  return list.find((p, i) => {
+    if (!p || typeof p !== 'object' || p === rec || !sameThing(p, rec) || placeOf(p.where) !== place) return false;
+    const d = String(p.date || ''), r = String(p.rev || '');
+    return d !== d0 ? d > d0 : r !== r0 ? r > r0 : i > at;
+  }) || null;
+}
+/* Copies on paper that are older than what they print, and that no newer copy has replaced. */
+export const staleCopies = (log = L().printed) => (Array.isArray(log) ? log : []).filter((p) => p && typeof p === 'object' && isStale(p).stale && !replacedBy(p, log));
 
 /* ---------- print dialog ---------- */
 const SW = ['swcard', 'swcards', 'swday'];
@@ -63,7 +82,7 @@ export function printWhat(t) {
       (SW.includes(t.kind) ? side.printNote(t) : '') +
       (t.kind === 'pcard' || t.kind === 'packet' ? pack.printNote(t) : '') +
       (t.kind === 'book' || SW.includes(t.kind) ? '<label class="checkline"><input type="checkbox" id="pr-drafts"' + (t.drafts ? ' checked' : '') + '><span>Include drafts, marked DRAFT (for a review copy, not the floor)</span></label>' : '') +
-      '<div class="form" style="margin-top:12px">' + field('pr-where', 'Where will it go?', input('pr-where', '', 'list="pr-places" placeholder="Wall, binder, manager…" autocomplete="off"'), 'Optional. Logged in More → Printed copies so you know when it’s out of date.') + '</div>' +
+      '<div class="form" style="margin-top:12px">' + field('pr-where', 'Where will it go?', input('pr-where', t.where || '', 'list="pr-places" placeholder="Wall, binder, manager…" autocomplete="off"'), 'Optional. Logged in More → Printed copies so you know when it’s out of date.') + '</div>' +
       '<datalist id="pr-places">' + places.map((p) => '<option value="' + esc(p) + '">').join('') + '</datalist>' +
       '<p class="hint">On Android, choose <b>Save as PDF</b> in the print screen to make a PDF you can share.</p>',
     foot: '<button class="btn primary" data-act="print-go" data-kind="' + esc(t.kind) + '" data-id="' + esc(t.id || '') + '">' + ICON.print + ' Print</button>'
@@ -231,5 +250,6 @@ export const acts = {
   'print': (el) => printWhat({ kind: el.dataset.kind, id: el.dataset.id || '', drafts: el.dataset.drafts === '1' }),
   'print-go': (el) => go({ kind: el.dataset.kind, id: el.dataset.id || '', drafts: el.dataset.drafts === '1' }),
   'printed-del': (el) => { edit('state', (s) => { s.printed = s.printed.filter((p) => p.id !== el.dataset.id); }); app.render(); toast('Removed from the log.'); },
-  'printed-reprint': (el) => { const p = L().printed.find((x) => x.id === el.dataset.id); if (p) printWhat({ kind: p.what, id: p.ref, drafts: p.drafts }); }
+  // A reprint goes where the old copy went, unless the person types another place: logged there, it replaces it.
+  'printed-reprint': (el) => { const p = L().printed.find((x) => x.id === el.dataset.id); if (p) printWhat({ kind: p.what, id: p.ref, drafts: p.drafts, where: typeof p.where === 'string' ? p.where : '' }); }
 };

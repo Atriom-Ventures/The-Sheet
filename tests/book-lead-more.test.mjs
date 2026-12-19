@@ -4,8 +4,9 @@
 // Lead's five sections and its number, Crew without warnings, Printed copies in More with Reprint, out-of-date
 // copies at the top of Follow-ups counted once, the three connections' names, and markup in shared values.
 // The clock is fixed at a Monday. The section rows at a phone's width are in book-lead-more.py (real Chrome).
+import fs from 'node:fs';
 import path from 'node:path';
-import { makePhone, outDir, checker } from './lib/phone.mjs';
+import { makePhone, outDir, checker, ROOT } from './lib/phone.mjs';
 import { fullPhone } from './lib/fixtures.mjs';
 
 const T = checker();
@@ -115,7 +116,10 @@ check(ck > lastGroup && after(v, 'id="sw-checklists"', '>Server<') && after(v, '
 check(/#book\/list\/opening/.test(v) && /#book\/list\/standards/.test(v) && /#book\/list\/lead-close/.test(v) && !/deep-clean/.test(v), '…every list that isn’t a draft; the drafted one (retired) stays out');
 check(!/>Deep clean</.test(v) && !/· Draft/.test(v), '…and nothing says Draft');
 v = await go('#book/list/standards');
-check(/data-act="go" data-id="#book\/sidework"[^>]*>[^<]*<svg[^>]*>.*?<\/svg> Sidework<\/button>/.test(v), 'a checklist’s back button goes to Sidework');
+check(/<button class="back" data-act="go" data-id="#book\/sidework\/checklists"[^>]*>[^<]*<svg[^>]*>.*?<\/svg> Checklists<\/button>/.test(v), 'a checklist’s back button goes back to the checklists, at the end of Sidework');
+mk('sw-checklists').scrolled = 0;
+v = await go('#book/sidework/checklists');
+check(here() === 'book/sidework/checklists' && /id="sw-checklists"/.test(v) && mk('sw-checklists').scrolled >= 1 && noEditors(v), '…which is the daily list, scrolled to the checklists it came from');
 v = await go('#book/sidework');
 act('sw-fprio', { id: 'always' }); act('sw-task', { id: 't-brew' });
 check(/Brew station on/.test(view()) && /Fridge temps logged/.test(view()) && !/data-act="sw-task"/.test(sheetHTML()), 'a setup-only action does nothing in daily mode, and the list shows everything');
@@ -154,6 +158,50 @@ check(staleN() === 2 && row(v, 'go-lsub')[0] === 'Follow-ups (4)' && (v.match(/d
 L().printed.find((p) => p.id === 'pr2').rev = '2999-01-01';
 v = await go('#lead');
 check(staleN() === 1 && row(v, 'go-lsub')[0] === 'Follow-ups (3)', 'a copy that’s current doesn’t count');
+// Reprints: a newer print of the same thing to the same place replaces the older copy, worked out as the log is
+// read (state.json is synced, and another phone may still hold the old record).
+const bookRev = isStale(L().printed.find((p) => p.id === 'pr1')).rev;
+L().printed.push({ id: 'pr6', what: 'book', label: 'Full book', where: 'Wall', date: '2026-01-10', rev: bookRev, updated: '2026-01-10' },
+  { id: 'pr7', what: 'cards', label: 'All cards', where: 'Back office binder', date: '2026-01-10', rev: '2999-01-01', updated: '2026-01-10' },
+  { id: 'pr8', what: 'book', label: 'Full book with drafts', where: 'Back office binder', drafts: true, date: '2026-01-10', rev: '2999-01-01', updated: '2026-01-10' });
+v = await go('#lead');
+check(row(v, 'go-lsub')[0] === 'Follow-ups (3)' && /data-act="printed-reprint" data-id="pr1"/.test(v), 'the same thing printed to another place, another thing to the same place, or a review copy with drafts: none of them replaces the old copy');
+L().printed.splice(-3, 3);
+const [ca, cb] = S.book.local.cards;
+L().printed.push({ id: 'pr-ca', what: 'card', ref: ca.id, label: 'Card: ' + ca.title, where: 'Wall', date: '2026-01-02', rev: '2026-01-01', updated: '2026-01-02' },
+  { id: 'pr-cb', what: 'card', ref: cb.id, label: 'Card: ' + cb.title, where: 'Wall', date: '2026-01-10', rev: '2999-01-01', updated: '2026-01-10' });
+v = await go('#lead');
+check(isStale(L().printed.find((p) => p.id === 'pr-ca')).stale && row(v, 'go-lsub')[0] === 'Follow-ups (4)' && /data-act="printed-reprint" data-id="pr-ca"/.test(v), '…nor does another card printed to the same wall');
+L().printed.splice(-2, 2);
+L().printed.push({ id: 'pr9', what: 'book', label: 'Full book', where: ' back office  BINDER ', date: '2026-01-10', rev: bookRev, updated: '2026-01-10' });
+const log1 = JSON.stringify(L().printed);
+v = await go('#lead');
+check(row(v, 'go-lsub')[0] === 'Follow-ups (2)' && !/Out of date on paper/.test(v) && !/data-act="printed-reprint"/.test(v), 'a newer print of the same thing to the same place: the old copy leaves Follow-ups and its number');
+check(JSON.stringify(L().printed) === log1 && lead.staleCount() === 0 && !lead.floorSummary().includes('overdue'), '…worked out as the log is read: the log is exactly as it was');
+v = await go('#more');
+let pcs = v.slice(v.indexOf('id="printed-copies"'), v.indexOf('Backup</h2>'));
+check(/Replaced<\/span>/.test(pcs) && !/data-act="printed-reprint" data-id="pr1"/.test(pcs) && /data-act="printed-del" data-id="pr1"/.test(pcs) && /Current<\/span>/.test(pcs), 'More still lists the old copy, as replaced (Remove, no Reprint), and the new one as current');
+L().printed.find((p) => p.id === 'pr9').rev = '2026-01-01';
+v = await go('#lead');
+check(row(v, 'go-lsub')[0] === 'Follow-ups (3)' && (v.match(/data-act="printed-reprint"/g) || []).length === 1 && /data-act="printed-reprint" data-id="pr9"/.test(v), 'once the newer copy is out of date too, only it shows, once');
+L().printed.unshift({ id: 'pr10', what: 'book', label: 'Full book', where: 'Back office binder', date: '2026-01-10', rev: bookRev, updated: '2026-01-10' });
+v = await go('#lead');
+check(row(v, 'go-lsub')[0] === 'Follow-ups (2)', 'a copy printed later the same day, at a newer revision, replaces it, wherever the sync put it in the log');
+L().printed.splice(0, L().printed.length, ...JSON.parse(log1).filter((p) => p.id !== 'pr9'));
+L().printed.push(Object.assign({}, L().printed.find((p) => p.id === 'pr1'), { id: 'pr11' }));
+v = await go('#lead');
+check(row(v, 'go-lsub')[0] === 'Follow-ups (3)' && (v.match(/data-act="printed-reprint"/g) || []).length === 1 && /data-act="printed-reprint" data-id="pr11"/.test(v), 'two copies the same day at the same revision, to the same place: the one further down the log is the newer, and shows once');
+L().printed.pop();
+v = await go('#lead');
+check(row(v, 'go-lsub')[0] === 'Follow-ups (3)', 'the reprint taken out of the log again: the old copy is back in Follow-ups');
+act('printed-reprint', { id: 'pr1' });
+check(/<input id="pr-where" value="Back office binder"/.test(sheetHTML()), 'Reprint fills in where the old copy went');
+mk('pr-where').value = 'Back office binder';
+act('print-go', { kind: 'book', id: '' });
+await new Promise((r) => setTimeout(r, 30));
+mk('pr-where').value = '';
+v = await go('#lead');
+check(L().printed.length === 3 && row(v, 'go-lsub')[0] === 'Follow-ups (2)' && !/Out of date on paper/.test(v), 'printing it logs the new copy, and the old one leaves Follow-ups');
 L().printed.length = 0; L().follow.forEach((f) => { f.status = 'done'; });
 v = await go('#lead');
 check(row(v, 'go-lsub')[0] === 'Follow-ups' && !/Out of date on paper/.test(v), 'nothing open, nothing out of date: plain “Follow-ups”, no section');
@@ -224,6 +272,34 @@ console.log('\n9. Words');
 v = await go('#lead');
 check(/Sign-offs/.test(v) && !/>Training</.test(v) && !/>Floor</.test(v) && /Crew/.test(v), 'Lead’s sections use Crew and Sign-offs, not Floor or Training');
 check(lead.floorSummary().includes('Crew') && lead.floorSummary().includes('#lead/crew'), 'the quick view’s tile text and link say Crew');
+
+console.log('\n11. Crew, not Floor, for the crew board (Floor is the book’s repo now)');
+closeSheet(true);
+/* The quick view's tile for the crew board: the one that goes to Lead. Its address, its name and its line. */
+const quickTile = (h) => { const i = h.indexOf('data-act="quick-go" data-id="#lead/'); return i < 0 ? [] : (/^<button class="qt" data-act="quick-go" data-id="([^"]*)">(?:<svg[\s\S]*?<\/svg>)?<b>([^<]*)<\/b><span>([^<]*)<\/span><\/button>/.exec(h.slice(h.lastIndexOf('<button', i))) || []).slice(1); };
+v = await go('#quick');
+let qt = quickTile(v);
+check(JSON.stringify(qt) === JSON.stringify(['#lead/crew', 'Crew', '2 on']), 'the quick view’s tile: Crew, 2 on, and it opens Crew (' + qt.join(' | ') + ')');
+const people0 = S.floor.people.slice(); S.floor.people.length = 0;
+qt = quickTile(await go('#quick'));
+check(qt[1] === 'Crew' && qt[2] === 'Add who’s on', '…with nobody on: Crew, Add who’s on (' + qt.join(' | ') + ')');
+S.floor.people.push(...people0);
+const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
+const sc = (manifest.shortcuts || []).find((x) => /lead/.test(x.url));
+check(sc && sc.name === 'Crew' && sc.short_name === 'Crew' && sc.url === './#lead/crew' && !(manifest.shortcuts || []).some((x) => /Floor|floor/.test(x.name + x.short_name + x.url)), 'the app icon’s shortcut: Crew, to #lead/crew');
+await go('#lead/crew'); act('fp-edit', { id: S.floor.people[0].id });
+let sh = sheetHTML();
+check(/<div class="sheet-eb">Crew<\/div>/.test(sh) && /aria-label="Remove from Crew"/.test(sh) && !/Floor|the floor/.test(sh), 'the person sheet says Crew, and “Remove from Crew”');
+closeSheet(true);
+act('floor-copy', {}); await new Promise((r) => setTimeout(r, 5));
+check(/^Crew · \d/.test(copied) && !/Floor/.test(copied) && /Crew status copied/.test(mk('toast').textContent), 'Copy status starts “Crew · time”, and says Crew status copied');
+setSetup(true);
+v = await go('#book/sidework/plan');
+check(/today’s Crew board/.test(v) && !/Floor board/.test(v), 'Plan a day: nothing here changes today’s Crew board');
+setSetup(false);
+v = await go('#more');
+check(/the Crew board/.test(v) && /Crew board, trainees/.test(v) && !/floor board/i.test(v) && /Floor repo/.test(v), 'More: Backup and About call it the Crew board; the Floor repo keeps its name');
+check(lead.floorSummary().includes('#lead/crew') && !/Floor/.test(lead.floorSummary()), 'nothing on the board’s tile says Floor');
 
 console.log('\n10. Crew keeps time, as Floor did: its breaks are drawn again every minute');
 closeSheet(true);

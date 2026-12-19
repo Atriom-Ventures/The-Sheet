@@ -16,14 +16,18 @@
 //   their own blocks; any other list sits in the first of its blocks. No role, or one the book doesn't have:
 //   sidework only.
 // Ticks are the ids the phone already ticks: 'sw:' + the task's id for sidework, the item's own id for a
-//   list. Ticks and the Floor board count only on the day they were made.
-// Who: a first name from today's Floor board, for the position the coverage rule gives the task (backups,
+//   list. Ticks and the Crew board count only on the day they were made.
+// Who: a first name from today's Crew board, for the position the coverage rule gives the task (backups,
 //   whoever runs or checks it, someone in late); otherwise the owner position's name; otherwise nothing.
 //   No labels: no Late, Soon, Needs someone, No owner or to confirm.
-// State: 'now' while a group runs, 'past' once it has ended. Before it starts: 'next' for the first group
-//   coming up while nothing runs, and for a group with a job due as it starts (or before), from 30 minutes
-//   before that job is due, so the job shows in time; otherwise 'later'. Groups with no time are 'later'.
-// Open: 'now' and 'next' groups; a 'past' group while it holds an unticked item; never a 'later' one.
+// State: one group at a time is 'now': the procedure running (the one that started last, if two run) or,
+//   while no procedure runs, the role-list block running. Any other group running at the same time (a block
+//   that a procedure runs over, as Closing starts inside Dinner) is 'running': its items are current, so it's
+//   open, but it isn't marked Now. 'past' once a group has ended. Before it starts: 'next' for the first
+//   procedure coming up while no procedure runs (even while a role-list block does), and for a group with a
+//   job due as it starts (or before), from 30 minutes before that job is due, so the job shows in time;
+//   otherwise 'later'. Groups with no time are 'later'.
+// Open: 'now', 'running' and 'next' groups; a 'past' group while it holds an unticked item; never a 'later' one.
 
 import { S, B, W, blocks, card, tasksOf as listItems } from './state.js';
 import { keyOf } from './util.js';
@@ -64,7 +68,7 @@ function namer(wd, people, plan) {
 
 /* Today's groups, in time order, for the moment `now` (a Date; now without one). `doc`: a sidework plan other
    than this phone's. Each group: { id, kind: 'proc' | 'list' | 'needed', name, start, end (minutes after
-   midnight, or null), state: 'past' | 'now' | 'next' | 'later', open, items, done, total }. Each item:
+   midnight, or null), state: 'past' | 'now' | 'running' | 'next' | 'later', open, items, done, total }. Each item:
    { id, tick, name, how, always, who, done }; how is { act, id } for the How button (the task's How sheet,
    or a list item's card), or null. */
 export function today(now, doc) {
@@ -109,12 +113,15 @@ export function today(now, doc) {
   bl.forEach((b) => { if (!taken.has(b.id) && inBlock.has(b.id)) groups.push({ id: 'block:' + b.id, kind: 'list', name: str(b.name), start: b.s, end: b.e, items: inBlock.get(b.id).map(listItem) }); });
   groups.sort((a, c) => a.start - c.start || a.end - c.end);
 
-  // When each timed group stands.
-  const running = groups.some((g) => g.start <= t && t < g.end);
-  const first = groups.filter((g) => t < g.start).reduce((m, g) => Math.min(m, g.start), Infinity);
+  // When each timed group stands. One group is now: a procedure running (the latest to start) wins over a
+  // role-list block running alongside it. Between procedures, the next procedure is next.
+  const on = (g) => g.start <= t && t < g.end;
+  const runs = groups.filter(on), procsOn = runs.filter((g) => g.kind === 'proc');
+  const lead = (procsOn.length ? procsOn : runs).reduce((a, g) => (!a || g.start > a.start ? g : a), null);
+  const first = procsOn.length ? Infinity : groups.filter((g) => g.kind === 'proc' && t < g.start).reduce((m, g) => Math.min(m, g.start), Infinity);
   groups.forEach((g) => {
-    g.state = g.start <= t && t < g.end ? 'now' : g.end <= t ? 'past'
-      : (!running && g.start === first) || (due.has(g) && t >= due.get(g) - HEADS_UP) ? 'next' : 'later';
+    g.state = g === lead ? 'now' : on(g) ? 'running' : g.end <= t ? 'past'
+      : g.start === first || (due.has(g) && t >= due.get(g) - HEADS_UP) ? 'next' : 'later';
   });
 
   // The rest have no time.
@@ -124,7 +131,7 @@ export function today(now, doc) {
 
   return groups.map((g) => {
     const done = g.items.filter((i) => i.done).length, total = g.items.length;
-    const open = g.state === 'now' || g.state === 'next' || (g.state === 'past' && done < total);
+    const open = g.state === 'now' || g.state === 'running' || g.state === 'next' || (g.state === 'past' && done < total);
     return { id: g.id, kind: g.kind, name: g.name, start: g.start, end: g.end, state: g.state, open, items: g.items, done, total };
   });
 }

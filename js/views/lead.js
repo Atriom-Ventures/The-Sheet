@@ -7,7 +7,7 @@ import { S, B, L, save, edit, card, allCards, sign, signName, hasBook } from '..
 import { esc, fmt12, toMin, nowMin, hhmmNow, todayKey, fmtShort, fmtRev, daysSince, uid, blanksIn, withBlanks, copyText, shareText, $, dayLabel } from '../util.js';
 import { ICON, seg, empty, openSheet, closeSheet, toast, armed, field, input, textarea, opts } from '../ui.js';
 import { tmplList } from '../msgs.js';
-import { isStale } from '../print.js';
+import { isStale, staleCopies } from '../print.js';
 import { blanks as sideBlanks } from '../sidework.js';
 import { blanks as packetBlanks } from '../packet.js';
 import { floorPanel, posOptions, posLabel, hasPositions } from './side.js';
@@ -92,7 +92,7 @@ function answerAsk(id) {
 }
 const editFollow = (id, fn) => edit('state', (s) => { const f = (s.follow || []).find((x) => x.id === id); if (f) { fn(f); f.updated = todayKey(); } });
 
-/* ---------- floor board and breaks ---------- */
+/* ---------- the Crew board and breaks ---------- */
 function stations() { return (B().outlets || []).concat(['Expo', 'Runner', 'Busser', 'Host', 'Break cover', 'Lead / PIC', 'Back']); }
 function personStatus(p) {
   const t = nowMin(), inM = toMin(p.in), outM = toMin(p.out);
@@ -145,7 +145,7 @@ export function floorSummary() {
   return '<button class="glance-b" data-act="go" data-id="#lead/crew"><span class="g-k">' + ICON.people + ' Crew</span><span class="g-v">' + v + '</span></button>';
 }
 function floorText() {
-  const out = ['Floor · ' + fmt12(nowMin())];
+  const out = ['Crew · ' + fmt12(nowMin())];
   S.floor.people.slice().sort((a, b) => personStatus(a).sort - personStatus(b).sort).forEach((p) => { const s = personStatus(p); out.push('• ' + (p.name || 'Someone') + (p.station ? ' (' + p.station + ')' : '') + ': ' + s.text); });
   sign(out); return out.join('\n');
 }
@@ -153,14 +153,14 @@ function editPerson(id) {
   const p = id ? S.floor.people.find((x) => x.id === id) : { id: '', name: '', station: '', in: '', out: '', pos: '' };
   if (!p) return;
   const names = Array.from(new Set((S.settings.floorNames || []).concat(S.floor.people.map((x) => x.name)).filter(Boolean)));
-  openSheet({ eyebrow: 'Floor', title: id ? p.name : 'Add person',
+  openSheet({ eyebrow: 'Crew', title: id ? p.name : 'Add person',
     body: '<div class="form">' + field('fp-name', 'Name', input('fp-name', p.name, 'list="fp-names" autocomplete="off"')) + '<datalist id="fp-names">' + names.map((n) => '<option value="' + esc(n) + '">').join('') + '</datalist>' +
       field('fp-station', 'Station', '<select id="fp-station"><option value="">—</option>' + opts(stations().map((s) => [s, s]), p.station) + '</select>') +
       (hasPositions() ? field('fp-pos', 'Sidework position', '<select id="fp-pos">' + posOptions(p.pos || '') + '</select>', 'For today’s sidework. On this phone only.') : '') +
       field('fp-in', 'In', '<input id="fp-in" type="time" value="' + esc(p.in) + '">', '', 'half') + field('fp-out', 'Out', '<input id="fp-out" type="time" value="' + esc(p.out) + '">', '', 'half') +
       ((p.breaks || []).length ? '<div class="full"><span class="lbl">Breaks today</span><ul class="plain-list">' + p.breaks.map((b) => '<li>' + (b.type === 'meal' ? 'Meal' : 'Rest') + ' ' + fmt12(toMin(b.start)) + '–' + (b.end ? fmt12(toMin(b.end)) : 'now') + '</li>').join('') + '</ul></div>' : '') +
     '</div>',
-    foot: (id ? '<button class="btn danger" data-act="fp-del" data-id="' + esc(id) + '" aria-label="Remove from the floor">' + ICON.trash + '</button>' : '') + '<button class="btn primary" data-act="fp-save" data-id="' + esc(id || '') + '">Save</button>', keep: () => savePerson(id || '') });
+    foot: (id ? '<button class="btn danger" data-act="fp-del" data-id="' + esc(id) + '" aria-label="Remove from Crew">' + ICON.trash + '</button>' : '') + '<button class="btn primary" data-act="fp-save" data-id="' + esc(id || '') + '">Save</button>', keep: () => savePerson(id || '') });
 }
 function savePerson(id) {
   const name = $('#fp-name').value.trim(); if (!name) { toast('Add a name.'); return; }
@@ -211,11 +211,12 @@ function winsView() {
 }
 
 /* ---------- printed copies ---------- */
-export const staleCount = () => (L().printed || []).filter((p) => isStale(p).stale).length;
-/* Copies on paper that are older than what they print, at the top of Follow-ups: a reprint is one tap. The full
+/* Copies on paper that are older than what they print, at the top of Follow-ups: a reprint is one tap. One that a
+   newer copy to the same place has replaced is off the wall, so it isn't here (staleCopies in print.js). The full
    log, with Remove, is More → Printed copies. */
+export const staleCount = () => staleCopies().length;
 function staleView() {
-  const old = (L().printed || []).filter((p) => isStale(p).stale).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const old = staleCopies().sort((a, b) => String(b.date).localeCompare(String(a.date)));
   if (!old.length) return '';
   return '<div class="row-h"><h2 class="sec-h">Out of date on paper <span class="mono small">' + old.length + '</span></h2></div><p class="hint">Printed copies older than what they print. Reprint and swap them. The full log is in <button class="link inline" data-act="go" data-id="#more/printed">More</button>.</p><ul class="asks stale-list">' +
     old.map((p) => '<li class="ask stale"><div class="ask-main"><div class="ask-meta mono"><span class="pill late">Out of date</span> Printed ' + esc(fmtShort(p.date)) + ' · rev ' + esc(fmtRev(p.rev)) + ' → now ' + esc(fmtRev(isStale(p).rev)) + '</div><div class="ask-t">' + esc(p.label) + '</div>' + (p.where ? '<div class="ask-a">' + esc(p.where) + '</div>' : '') + '</div>' +
@@ -265,7 +266,7 @@ export const acts = {
   'fp-del': (el) => { if (!armed(el, 'Remove?')) return; S.floor.people = S.floor.people.filter((x) => x.id !== el.dataset.id); save('floor'); closeSheet(); app.renderView(); },
   'brk-start': (el) => { const p = S.floor.people.find((x) => x.id === el.dataset.id); if (!p) return; p.breaks = (p.breaks || []).concat([{ type: el.dataset.type, start: hhmmNow() }]); save('floor'); app.renderView(); toast(p.name + ' on ' + (el.dataset.type === 'meal' ? 'meal' : 'rest') + ' break.'); },
   'brk-end': (el) => { const p = S.floor.people.find((x) => x.id === el.dataset.id); if (!p) return; const b = (p.breaks || []).find((x) => !x.end); if (b) b.end = hhmmNow(); save('floor'); app.renderView(); toast(p.name + ' is back.'); },
-  'floor-copy': async () => { if (await copyText(floorText())) toast('Floor status copied.'); },
+  'floor-copy': async () => { if (await copyText(floorText())) toast('Crew status copied.'); },
   'tr-add': () => { const n = $('#tr-name').value.trim(); if (!n) { toast('Type a name.'); return; } S.trainees.push({ id: uid('tr'), name: n, start: todayKey(), signoffs: {} }); save('trainees'); app.renderView(); },
   'tr-open': (el) => openTrainee(el.dataset.id),
   'tr-sign': (el) => { const p = S.trainees.find((x) => x.id === el.dataset.p); if (!p) return; p.signoffs = p.signoffs || {}; if (p.signoffs[el.dataset.id]) delete p.signoffs[el.dataset.id]; else p.signoffs[el.dataset.id] = todayKey(); save('trainees'); $('#tr-skills').innerHTML = trSkills(p); },

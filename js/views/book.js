@@ -56,13 +56,14 @@ export function leftoverLists() {
   const h = listsView(true);
   return h ? '<h2 class="sec-h" id="sw-checklists" tabindex="-1">Checklists</h2><p class="hint">Lists the procedures don’t cover. Ticks reset daily.</p>' + h : '';
 }
-/* Where the lists are listed: Sidework's Checklists tab in setup mode, the end of Sidework otherwise. */
-const listsHome = () => (setupOn() ? '#book/sidework/checklists' : '#book/sidework');
+/* Where the lists are listed, and where a checklist's Back goes: Sidework's Checklists tab in setup mode, and in
+   daily mode the same address, which is the end of Sidework, scrolled to (LANDS in main.js). */
+const listsHome = () => '#book/sidework/checklists';
 function listView(id) {
   const l = B().lists.find((x) => x.id === id);
   if (!l) return empty('That checklist isn’t in the book anymore. <button class="link inline" data-act="go" data-id="' + listsHome() + '">All checklists</button>');
   const its = tasksOf(l.id), done = its.filter((t) => isTicked(t.id)).length;
-  let h = '<button class="back" data-act="go" data-id="' + listsHome() + '">' + ICON.chevL + (setupOn() ? ' Checklists' : ' Sidework') + '</button>';
+  let h = '<button class="back" data-act="go" data-id="' + listsHome() + '">' + ICON.chevL + ' Checklists</button>';
   h += '<h2 class="list-h">' + esc(l.name) + (l.draft ? ' <span class="badge">Draft</span>' : '') + '</h2><p class="when-line">' + esc(whenText(l)) + ' · ' + esc(roleName(l.role)) + '</p>';
   if (l.note) h += '<p class="note">' + withBlanks(l.note) + '</p>';
   if (!l.standards) {

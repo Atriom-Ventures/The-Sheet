@@ -762,7 +762,7 @@ function catSheet(id) {
   openSheet({
     eyebrow: c ? 'Rename section' : 'New section', title: c ? c.name : 'New section',
     body: '<div class="form">' + field('cat-name', 'Section name', '<input id="cat-name" value="' + esc(c ? c.name : '') + '" autocomplete="off" enterkeyhint="done">', c ? 'Every line in it moves with it.' : 'Then add lines to it, or move lines into it.') + '</div>',
-    foot: '<button class="btn ghost" data-act="sheet-close">Cancel</button><button class="btn primary" data-act="cat-save" data-id="' + esc(id || '') + '">Save</button>',
+    foot: '<button class="btn ghost" data-act="sheet-cancel">Cancel</button><button class="btn primary" data-act="cat-save" data-id="' + esc(id || '') + '">Save</button>',
     keep: () => saveCat(id || ''),
     onMount: () => { const x = $('#cat-name'); if (x) try { x.focus(); x.select(); } catch (e) { /* ignore */ } }
   });

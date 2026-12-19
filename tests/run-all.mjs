@@ -22,13 +22,14 @@ function step(label, cmd, args, opts = {}) {
 }
 
 const node = process.execPath;
-// Sync, the order log, sidework, Now, the training packet and its screens run in three time zones, including the two furthest from UTC, to catch date bugs.
+// Sync, the order log, sidework, Book, Lead and More, Now, the training packet and its screens run in three time zones, including the two furthest from UTC, to catch date bugs.
 const ZONES = ['UTC', 'Pacific/Kiritimati', 'Pacific/Pago_Pago'];
 for (const tz of ZONES) step('Sync, ' + tz, node, [path.join(HERE, 'sync.test.mjs')], { env: { TZ: tz } });
 step('Count: order amounts, units, A to Z', node, [path.join(HERE, 'count.test.mjs')]);
 for (const tz of ZONES) step('Order log, ' + tz, node, [path.join(HERE, 'orderlog.test.mjs')], { env: { TZ: tz } });
 for (const tz of ZONES) step('Sidework, ' + tz, node, [path.join(HERE, 'sidework.test.mjs')], { env: { TZ: tz } });
 for (const tz of ZONES) step('Sidework screens, ' + tz, node, [path.join(HERE, 'sidework-screens.test.mjs')], { env: { TZ: tz } });
+for (const tz of ZONES) step('Book, Lead and More, ' + tz, node, [path.join(HERE, 'book-lead-more.test.mjs')], { env: { TZ: tz } });
 for (const tz of ZONES) step('Now: today’s sidework, ' + tz, node, [path.join(HERE, 'today.test.mjs')], { env: { TZ: tz } });
 for (const tz of ZONES) step('Training packet, ' + tz, node, [path.join(HERE, 'packet.test.mjs')], { env: { TZ: tz } });
 for (const tz of ZONES) step('Packet screens, ' + tz, node, [path.join(HERE, 'packet-screens.test.mjs')], { env: { TZ: tz } });
@@ -43,6 +44,7 @@ step('Allergen card fits Letter (real browser)', 'python3', [path.join(HERE, 'ca
 step('Packet fits Letter (real browser)', 'python3', [path.join(HERE, 'packet-fit.py')]);
 step('Printing the way a phone does (real browser)', 'python3', [path.join(HERE, 'print-phone.py')]);
 step('Setup mode: Done over a sheet (real browser)', 'python3', [path.join(HERE, 'setup-mode.py')]);
+step('Book, Lead and More at a phone’s width (real browser)', 'python3', [path.join(HERE, 'book-lead-more.py')]);
 step('Every screen draws', node, [path.join(HERE, 'shell.test.mjs')]);
 step('Markup in every shared value, on every screen', node, [path.join(HERE, 'everywhere.test.mjs')]);
 step('Tap-twice confirm', node, [path.join(HERE, 'confirm.test.mjs')]);

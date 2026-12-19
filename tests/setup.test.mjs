@@ -190,7 +190,7 @@ function actsIn(html) {
 }
 const books = () => S.book.local, W = () => S.side.local, P = () => S.plans.local, Mn = () => S.menu.local, K = () => S.packet.local;
 function routesOf() {
-  const r = ['#now', '#book', '#book/lists', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#more', '#quick', '#book/maps', '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan', '#book/packet'];
+  const r = ['#now', '#book', '#book/lists', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan', '#book/packet'];
   if (S.book.local) (books().lists || []).forEach((l) => r.push('#book/list/' + l.id));
   if (S.plans.local) (P().versions || []).forEach((v) => (v.rooms || []).forEach((rm) => r.push('#book/map/' + v.id + '/' + rm.id)));
   if (S.packet.local) (K().cards || []).forEach((c) => r.push('#book/packet/' + c.id, '#book/packet/' + c.id + '/pages'));
@@ -494,8 +494,9 @@ if (MODE === 'viewonly') {
   console.log('\n1. Setup mode on, with view-only keys for the training and inventory repos');
   M.setSetup(true);
   check(M.setupOn() && hasAct(bar(), 'setup-done'), 'setup mode is on, with its bar');
-  // The book's own screens (checklists, cards, jobs, the day) are left out: its key can edit.
-  const training = (h) => /^#(book\/(maps|map\/|allergens|sidework|packet)|count)/.test(h);
+  // The book's own screens (checklists, cards, jobs, the day) are left out: its key can edit. That includes
+  // Sidework's Checklists tab, which is the book's lists, not the Training repo's plan.
+  const training = (h) => /^#(book\/(maps|map\/|allergens|sidework(?!\/checklists)|packet)|count)/.test(h);
   const leaks = [];
   const r = await crawl(routesOf().filter(training), (where, html) => { const s = setupIn(html); if (s.length) leaks.push(where + ': ' + s.join(', ')); }, true, training);
   check(r.routes >= 12, 'swept ' + r.routes + ' floor plan, allergen card, sidework, packet and Count screens, and their sheets');

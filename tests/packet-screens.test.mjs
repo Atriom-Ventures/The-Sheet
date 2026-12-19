@@ -443,8 +443,8 @@ check(isStale(reck).stale === true && isStale(recs).stale === false, 'a card cha
 pk.approve('k-start', 'Sam', '2026-01-25');
 check(isStale(recs).stale === true, 'approving a card also dates it (a card’s revision is its latest change or approval): the Draft copies on the wall are out of date');
 check(isStale({ what: 'pcard', ref: 'nope', rev: '2026-01-01' }).gone === true, 'a card that’s gone says gone');
-v = await go('#lead/printed');
-check(/Starter card/.test(v) && /Second card/.test(v) && /Binder|Wall/.test(v), 'Lead → Printed lists them');
+v = await go('#more/printed');
+check(/Starter card/.test(v) && /Second card/.test(v) && /Binder|Wall/.test(v), 'More → Printed copies lists them');
 // Approved pages.
 mk('print-root').innerHTML = ''; mk('pr-where').value = ''; mk('pr-blank').checked = false;
 act('print-go', { kind: 'pcard', id: 'k-start' });

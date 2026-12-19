@@ -21,7 +21,7 @@ import * as side from './views/side.js';
 import * as pack from './views/pack.js';
 import * as mode from './mode.js';
 
-app.version = '1.18.0';
+app.version = '1.19.0';
 const VIEWS = { now, book, count, lead, more, quick };
 const TABS = [['now', 'Now', ICON.now], ['book', 'Book', ICON.book], ['count', 'Count', ICON.count], ['lead', 'Lead', ICON.lead], ['more', 'More', ICON.more]];
 const INV_TABS = ['count', 'more'];
@@ -30,8 +30,15 @@ const tabsNow = () => (appMode() === 'inv' ? TABS.filter((t) => INV_TABS.include
 
 let booted = false;
 /* ---------- routing ---------- */
+/* Old links, and where they land since 1.19. The address is rewritten to the new place, so a bookmark or a
+   link in a note keeps working. The allergen card stays where it was: it's Card 3 of the Packet. */
+const MOVED = { 'book/lists': 'book/sidework/checklists', 'book/sheet': 'book/day/jobs', 'book/cards': 'book/howto', 'lead/floor': 'lead/crew', 'lead/train': 'lead/signoffs', 'lead/printed': 'more/printed' };
+/* Where a link scrolls to once its screen is drawn. */
+const LANDS = { 'more/printed': 'printed-copies', 'book/sidework/checklists': 'sw-checklists' };
 function parseHash() {
-  const h = decodeURIComponent(location.hash.replace(/^#/, ''));
+  let h = decodeURIComponent(location.hash.replace(/^#/, ''));
+  const [t0, s0, ...r0] = h.split('/');
+  if (MOVED[t0 + '/' + s0]) { h = MOVED[t0 + '/' + s0] + (r0.length ? '/' + r0.join('/') : ''); history.replaceState(null, '', '#' + h); }
   if (h.startsWith('setup=')) {
     let v = h.slice(6), which = 'book';
     if (v.startsWith('inv:')) { which = 'inv'; v = v.slice(4); }
@@ -76,7 +83,7 @@ function renderNav() {
   n.innerHTML = tabsNow().map(([id, label, icon]) => '<button class="nav-b' + (cur === id ? ' on' : '') + '" data-act="tab" data-id="' + id + '" aria-current="' + (cur === id ? 'page' : 'false') + '">' + icon + '<span>' + label + '</span>' + (id === 'lead' && leadDot() ? '<i class="nav-dot"></i>' : '') + '</button>').join('');
 }
 /* Each screen gets a heading for screen readers and its own page title (WCAG 2.4.2, 1.3.1). */
-const SUB_NAMES = { count: { totals: 'Totals', order: 'Order', history: 'History', items: 'Items' }, book: { cards: 'Cards', sheet: 'Assignment sheet', day: 'The day', list: 'Checklist', sidework: 'Sidework', maps: 'Floor plans', map: 'Floor plan', allergens: 'Allergen card', packet: 'Packet' }, lead: { floor: 'Floor', msgs: 'Messages', train: 'Training', wins: 'Wins', printed: 'Printed copies' } };
+const SUB_NAMES = { count: { totals: 'Totals', order: 'Order', history: 'History', items: 'Items' }, book: { howto: 'How-to', day: 'The day', list: 'Checklist', sidework: 'Sidework', maps: 'Floor plans', map: 'Floor plan', allergens: 'Allergen card', packet: 'Packet' }, lead: { asks: 'Follow-ups', crew: 'Crew', msgs: 'Messages', signoffs: 'Sign-offs', wins: 'Wins' }, more: { printed: 'Printed copies' } };
 function screenName() {
   const r = app.route, tab = (TABS.find((t) => t[0] === r.tab) || [])[1] || (r.tab === 'quick' ? 'Quick view' : 'The Sheet');
   const sub = SUB_NAMES[r.tab] && SUB_NAMES[r.tab][r.sub];
@@ -113,6 +120,8 @@ function route() {
   app.render();
   if (prev.tab !== app.route.tab || prev.sub !== app.route.sub || prev.id !== app.route.id) {
     window.scrollTo(0, 0);
+    const lid = LANDS[[app.route.tab, app.route.sub, app.route.id].filter(Boolean).join('/')], land = lid && $('#' + lid);
+    if (land && land.scrollIntoView) land.scrollIntoView();
     // Tell screen-reader users where they landed (not on first load).
     if (booted) { const hd = $('#screen-h'); if (hd) { try { hd.focus({ preventScroll: true }); } catch (e) { /* ignore */ } } }
   }

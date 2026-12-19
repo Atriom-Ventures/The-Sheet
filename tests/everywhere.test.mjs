@@ -51,6 +51,9 @@ if (!MODE) {
     if (k === 'packet' && !all) mem[k].local.cards = mem[k].local.cards.map((c) => soak(c, ''));
     mem[k].base = JSON.parse(JSON.stringify(mem[k].local));
   }
+  // A printed copy that is out of date (its kind and revision are real, so the screens draw it in full): the soak would
+  // otherwise change its kind, and it would read as gone. Follow-ups and More both list it.
+  for (const d of [mem.state.local, mem.state.base]) d.printed.push({ id: 'pr-old', what: 'book', label: 'Old copy' + MARK, where: 'Wall' + MARK, date: '2026-01-02', rev: '2000-01-01', updated: '2026-01-02' });
   if (!all) mem.book.local.links = [{ label: 'Supplier site' + MARK, url: 'https://example.com/order' }, { label: 'Not a link' + MARK, url: 'javascript:alert(1)' }, { label: 'Nor this' + MARK, url: ' data:text/html,<b>x</b>' }];
   const at = new Date().toISOString();
   mem.conflicts = [
@@ -101,7 +104,7 @@ if (!MODE) {
   const go = async (h) => { location.hash = h; await new Promise((r) => setTimeout(r, 5)); };
   const P = S.plans.local, v0 = P.versions[0], M = S.menu.local, inv = S.inv.local;
 
-  const routes = ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#more', '#quick', '#book/maps', '#book/map/' + v0.id + '/' + v0.rooms[0].id, '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan'];
+  const routes = ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/map/' + v0.id + '/' + v0.rooms[0].id, '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan'];
   (K().cards || []).forEach((c) => { if (c && typeof c.id === 'string') routes.push('#book/packet/' + c.id, '#book/packet/' + c.id + '/pages'); });
   routes.push('#book/packet');
   (B().lists || []).forEach((l) => routes.push('#book/list/' + l.id));

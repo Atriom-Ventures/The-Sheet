@@ -1,4 +1,4 @@
-// Sidework screens: who covers what on Lead → Floor, the plan in Book → Sidework with its editors, the How
+// Sidework screens: each person's list on Lead → Crew, the plan in Book → Sidework (a plain list daily; tabs, filters and editors in setup mode), the How
 // sheet, and the printed procedure cards and day sheet. Now's checklist is today.js and views/now.js. Every
 // rule lives in sidework.js (the Contract); this file only draws what it returns and writes edits field by
 // field. The editors, the filters and Plan a day are setup mode's (mode.js).
@@ -34,6 +34,8 @@ const prioOf = (t) => (PRIOS.includes(t && t.prio) ? t.prio : 'must');
 const freqOf = (t) => (FREQS.includes(t && t.freq) ? t.freq : 'daily');
 const timed = (f) => f === 'weekly' || f === 'days';
 const tag = (t) => { const p = prioOf(t); return '<span class="swtag p-' + p + '">' + PRIO[p][0] + '</span>'; };
+/* The one tag daily screens show: Always. */
+const alwaysTag = (t) => (prioOf(t) === 'always' ? tag(t) : '');
 const tm = (t) => (hm(t) != null ? fmt12(hm(t)) : '');
 const span = (a, b) => (hm(a) != null && hm(b) != null ? tm(a) + '–' + tm(b) : 'No set time');
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
@@ -114,34 +116,38 @@ function labeler(names) {
   };
 }
 
-/* One coverage, drawn: the summary, what needs a hand, and each position's list. Used by Lead → Floor
+/* One coverage, drawn: the summary, what needs a hand, and each position's list. Used by Lead → Crew
    (today, from the board) and Book → Sidework → Plan a day (any day, from a lineup). */
 function coverageHTML(cov, o) {
   const pm = posMap(), who = o.label, times = o.times || {};
   const startOf = (id) => (times[id] && hm(times[id].start) != null ? times[id].start : (pm.get(id) || {}).start);
-  const n = cov.counts.gaps;
-  let h = '<div class="sw-sum' + (n ? ' bad' : cov.counts.late ? ' warn' : '') + '"><b>' + (n ? plural(n, 'must-do') + ' with nobody on' : 'Every must-do has someone') + '</b><span>' +
-    esc(DAYS[cov.day]) + ' · ' + cov.counts.moved + ' moved to a backup · ' + cov.counts.late + ' late · ' + cov.counts.wait + ' can wait</span></div>';
+  const n = cov.counts.gaps, plain = !!o.plain;
+  let h = '';
   const line = (x, why) => '<li><button class="sw-line" data-act="sw-how" data-id="' + esc(x.task.id) + '">' + tag(x.task) + '<span class="main"><b>' + withBlanks(nm(x.task)) + '</b><span class="sub">' + esc(nm(x.proc)) + ' · by ' + fmt12(x.due) + ' · ' + why + '</span></span></button></li>';
   const sec = (title, list) => '<div class="row-h"><h3 class="sec-h">' + esc(title) + ' <span class="mono small">' + list.length + '</span></h3></div><ul class="sw-lines">' + list.join('') + '</ul>';
-  if (cov.gaps.length) h += sec('Needs someone', cov.gaps.map((x) => line(x, '<span class="warn-t">' + (x.onThen && x.onThen.length ? 'On then: ' + x.onThen.map((id) => esc(who(id))).join(', ') : 'Nobody is on then') + '</span>')));
-  if (cov.late.length) h += sec('Late', cov.late.map((x) => line(x, esc(who(x.who)) + ' isn’t in until ' + esc(tm(startOf(x.who))))));
-  if (cov.moved.length) h += sec('Moved to a backup', cov.moved.map((x) => line(x, (pm.has(x.task.pos) ? esc(nm(pm.get(x.task.pos))) + ' is out' : 'No owner') + ' → ' + esc(who(x.who)) + (x.how === 'runs' ? ' (runs it)' : x.how === 'checks' ? ' (checks it)' : ''))));
-  if (cov.wait.length) h += sec('Can wait', cov.wait.map((x) => line(x, x.how === 'waits' ? 'Waits for the next shift' : 'Skip today')));
+  // Crew (plain) only lists what each person has: no summary, nothing that needs someone, nothing late.
+  if (!plain) {
+    h += '<div class="sw-sum' + (n ? ' bad' : cov.counts.late ? ' warn' : '') + '"><b>' + (n ? plural(n, 'must-do') + ' with nobody on' : 'Every must-do has someone') + '</b><span>' +
+      esc(DAYS[cov.day]) + ' · ' + cov.counts.moved + ' moved to a backup · ' + cov.counts.late + ' late · ' + cov.counts.wait + ' can wait</span></div>';
+    if (cov.gaps.length) h += sec('Needs someone', cov.gaps.map((x) => line(x, '<span class="warn-t">' + (x.onThen && x.onThen.length ? 'On then: ' + x.onThen.map((id) => esc(who(id))).join(', ') : 'Nobody is on then') + '</span>')));
+    if (cov.late.length) h += sec('Late', cov.late.map((x) => line(x, esc(who(x.who)) + ' isn’t in until ' + esc(tm(startOf(x.who))))));
+    if (cov.moved.length) h += sec('Moved to a backup', cov.moved.map((x) => line(x, (pm.has(x.task.pos) ? esc(nm(pm.get(x.task.pos))) + ' is out' : 'No owner') + ' → ' + esc(who(x.who)) + (x.how === 'runs' ? ' (runs it)' : x.how === 'checks' ? ' (checks it)' : ''))));
+    if (cov.wait.length) h += sec('Can wait', cov.wait.map((x) => line(x, x.how === 'waits' ? 'Waits for the next shift' : 'Skip today')));
+  }
   h += '<div class="row-h"><h3 class="sec-h">' + esc(o.byTitle || 'By position') + '</h3></div>';
-  h += cov.on.length ? '<div class="sw-pcs">' + cov.on.map((id) => posCard(id, cov.by[id] || [], who, times)).join('') + '</div>' : empty('Nobody is on.', true);
+  h += cov.on.length ? '<div class="sw-pcs">' + cov.on.map((id) => posCard(id, cov.by[id] || [], who, times, plain)).join('') + '</div>' : empty('Nobody is on.', true);
   if (cov.off.length) h += '<p class="hint">Not on: ' + cov.off.map((id) => esc(nm(pm.get(id)))).join(', ') + '.</p>';
-  if (cov.untimed.length) h += '<p class="hint">' + (cov.untimed.length === 1 ? '1 task has' : cov.untimed.length + ' tasks have') + ' no time or day yet: ' + cov.untimed.map((t) => esc(nm(t))).join(', ') + '.</p>';
+  if (cov.untimed.length && !plain) h += '<p class="hint">' + (cov.untimed.length === 1 ? '1 task has' : cov.untimed.length + ' tasks have') + ' no time or day yet: ' + cov.untimed.map((t) => esc(nm(t))).join(', ') + '.</p>';
   return h;
 }
-function posCard(id, list, who, times) {
+function posCard(id, list, who, times, plain) {
   const p = posMap().get(id) || {}, t = times[id] || {};
   const mins = list.reduce((n, x) => n + (+x.task.mins || 0), 0), groups = [];
   list.forEach((x) => { const g = groups[groups.length - 1]; if (g && g.proc === x.proc) g.items.push(x); else groups.push({ proc: x.proc, items: [x] }); });
   const pm = posMap();
   return '<section class="sw-pc"><h4 class="sw-pc-h">' + esc(who(id)) + '</h4><p class="hint">' + esc(span(t.start || p.start, t.end || p.end)) + ' · ' + plural(list.length, 'task') + (mins ? ' · about ' + mins + ' min' : '') + '</p>' +
     (groups.length ? groups.map((g) => '<p class="sw-pg">' + esc(nm(g.proc)) + ' <span class="mono">' + esc(span(g.proc && g.proc.start, g.proc && g.proc.end)) + '</span></p><ul class="sw-pl">' +
-      g.items.map((x) => '<li>' + tag(x.task) + '<span>' + withBlanks(nm(x.task)) + (x.how === 'backup' || x.how === 'runs' || x.how === 'checks' ? ' <span class="sw-for">for ' + esc(pm.has(x.task.pos) ? nm(pm.get(x.task.pos)) : 'no owner') + '</span>' : '') + (x.how === 'late' ? ' <span class="sw-late">late</span>' : '') + '</span></li>').join('') + '</ul>').join('')
+      g.items.map((x) => '<li>' + (plain ? alwaysTag(x.task) : tag(x.task)) + '<span>' + withBlanks(nm(x.task)) + (x.how === 'backup' || x.how === 'runs' || x.how === 'checks' ? (plain && !pm.has(x.task.pos) ? '' : ' <span class="sw-for">for ' + esc(pm.has(x.task.pos) ? nm(pm.get(x.task.pos)) : 'no owner') + '</span>') : '') + (x.how === 'late' && !plain ? ' <span class="sw-late">late</span>' : '') + '</span></li>').join('') + '</ul>').join('')
       : '<p class="hint">Nothing assigned.</p>') + '</section>';
 }
 function coverageText(cov, who, title, times) {
@@ -150,9 +156,8 @@ function coverageText(cov, who, title, times) {
     const it = cov.by[id] || []; if (!it.length) return;
     const p = pm.get(id) || {}, t = (times || {})[id] || {};
     out.push('', who(id) + ', ' + span(t.start || p.start, t.end || p.end));
-    it.forEach((x) => out.push('- ' + nm(x.task) + (x.how === 'backup' || x.how === 'runs' || x.how === 'checks' ? ' (for ' + (pm.has(x.task.pos) ? nm(pm.get(x.task.pos)) : 'no owner') + ')' : '') + (x.how === 'late' ? ' (late)' : '')));
+    it.forEach((x) => out.push('- ' + nm(x.task) + (pm.has(x.task.pos) && (x.how === 'backup' || x.how === 'runs' || x.how === 'checks') ? ' (for ' + nm(pm.get(x.task.pos)) + ')' : '')));
   });
-  if (cov.gaps.length) { out.push('', 'Needs someone'); cov.gaps.forEach((x) => out.push('- ' + nm(x.task) + ' (' + nm(x.proc) + ', by ' + fmt12(x.due) + ')')); }
   sign(out); return out.join('\n');
 }
 
@@ -173,13 +178,13 @@ function openHow(id) {
     foot: (ed() ? '<button class="btn ghost" data-act="sw-task" data-id="' + esc(t.id) + '">' + ICON.pencil + ' Edit</button>' : '') + '<button class="btn primary" data-act="sheet-close">Done</button>' });
 }
 
-/* ---------- Lead → Floor ---------- */
+/* ---------- Lead → Crew ---------- */
 export const posOptions = (cur) => '<option value="">None</option>' + opts(positions().map((p) => [p.id, nm(p) + ' · ' + span(p.start, p.end)]), cur);
 export const posLabel = (id) => { const p = posMap().get(id); return p ? nm(p) : ''; };
 export const hasPositions = () => positions().length > 0;
 /* Today's board, and its print id: the weekday, the positions on and, when anyone's in or out times differ
    from their position's, each position's times today (start-end, blank for its own), so the printed day
-   sheet says what the screen says and a reprint from Lead → Printed matches the first print. */
+   sheet says what the screen says and a reprint from More → Printed copies matches the first print. */
 function boardDay() {
   const board = fromBoard(S.floor && S.floor.people);
   const tt = board.on.map((p) => { const t = board.times[p] || {}; return (t.start || '') + '-' + (t.end || ''); });
@@ -192,7 +197,7 @@ export function floorPanel() {
     (board.on.length ? '<div class="row-acts"><button class="btn small ghost" data-act="print" data-kind="swday" data-id="' + esc(id) + '" aria-label="Print today’s sidework sheet">' + ICON.print + '</button></div>' : '') + '</div>';
   if (!board.on.length) return h + empty('Give people a sidework position (the pencil beside each name) to see who covers what today.', true) + '</section>';
   const cov = coverage(todayKey(), board.on, { times: board.times }), who = labeler(peopleBy());
-  h += coverageHTML(cov, { label: who, times: board.times, byTitle: 'Each person’s list' });
+  h += coverageHTML(cov, { label: who, times: board.times, byTitle: 'Each person’s list', plain: true });
   const none = (S.floor.people || []).filter((p) => !board.on.includes(p.pos)).map((p) => str(p.name) || 'Someone');
   if (none.length) h += '<p class="hint">No position yet: ' + none.map(esc).join(', ') + '.</p>';
   h += '<div class="row-actions"><button class="btn" data-act="sw-floor-copy">' + ICON.copy + ' Copy for ' + esc(B().messaging || 'team chat') + '</button></div>';
@@ -207,28 +212,52 @@ const filtering = () => ed() && !!(fq.prio.length || fq.pos || fq.freq || fq.uns
 const match = (t) => !ed() || ((!fq.prio.length || fq.prio.includes(prioOf(t))) && (!fq.unsure || t.ok !== true) && (!fq.freq || freqOf(t) === fq.freq) &&
   (!fq.pos || (fq.pos === '-' ? !posMap().has(t.pos) : t.pos === fq.pos || (Array.isArray(t.backups) && t.backups.includes(fq.pos)))));
 
-export function bookView(id) {
-  const sub = id === 'setup' || id === 'plan' ? id : 'tasks';
+/* `o` is Book's: `lists(daily)` draws the checklists, `leftover()` the ones the procedures don't cover. */
+export function bookView(id, o) {
+  o = o || {};
+  const setup = setupOn(), sub = setup && ['checklists', 'setup', 'plan'].includes(id) ? id : 'tasks';
   let h = '';
   if (!connOf('side')) h += '<p class="note">Sidework is kept on this phone only for now. Connect the Training repo in <button class="link inline" data-act="tab" data-id="more">More → Sync</button> to keep it safe and share it.</p>';
   else if (ro()) h += '<p class="note">View only. Your access to the training repo can’t change the sidework, but you can look and print.</p>';
-  h += seg('sw-sub', [['tasks', 'Tasks'], ['setup', 'Setup'], ['plan', 'Plan a day']], sub);
+  // Daily mode is a plain list. Setup mode adds the tabs, the filters, the drafts and what's still to confirm.
+  if (setup) h += seg('sw-sub', [['tasks', 'Tasks'], ['checklists', 'Checklists'], ['setup', 'Setup'], ['plan', 'Plan a day']], sub);
   h += undoBar();
+  if (sub === 'checklists') return h + '<p class="muted">Lists the procedures don’t cover. Ticks reset daily, as before.</p>' + (o.lists ? o.lists(false) : '');
   if (!hasPlan()) {
     h += empty('No sidework plan yet. To bring in the sidework planner’s plan, save its backup there, then use <button class="link inline" data-act="tab" data-id="more">More → Import a file</button>.');
     if (ed()) h += '<div class="edit-row"><button class="btn small" data-act="sw-pos-edit">' + ICON.plus + ' Position</button><button class="btn small" data-act="sw-proc">' + ICON.plus + ' Procedure</button></div>';
     else if (!ro()) h += '<p class="hint">Or start one here in setup mode (More → Setup mode).</p>';
-    return h;
+    return h + (!setup && o.leftover ? o.leftover() : '');
   }
-  h += sub === 'setup' ? setupView() : sub === 'plan' ? planView() : tasksView();
+  h += sub === 'setup' ? setupView() : sub === 'plan' ? planView() : setup ? tasksView() : dailyView();
+  if (!setup && o.leftover) h += o.leftover();
   h += '<p class="foot-note mono">Sidework · rev ' + esc(fmtRev(revOf(KINDS.flatMap((k) => (Array.isArray(W()[k]) ? W()[k] : []))))) + '</p>';
   return h;
+}
+/* Daily Sidework: every procedure with its tasks, and who has each one. Only Always is tagged. No filters, no
+   drafts marked, nothing to confirm: a procedure's Print is the only action besides How. */
+function dailyView() {
+  const pm = posMap(), group = (p, pid) => {
+    const ts = tasksOf(pid);
+    if (!ts.length) return '';
+    let g = '<section class="sw-grp"><div class="row-h"><h2 class="sec-h">' + esc(p ? nm(p) : 'Other tasks') + (p && hm(p.start) != null ? ' <span class="mono small">' + esc(span(p.start, p.end)) + '</span>' : '') + '</h2>' +
+      (p && hm(p.start) != null ? '<div class="row-acts"><button class="btn small ghost" data-act="print" data-kind="swcard" data-id="' + esc(pid) + '"' + (isDraft(p) ? ' data-drafts="1"' : '') + ' aria-label="Print the ' + esc(nm(p)) + ' card">' + ICON.print + '</button></div>' : '') + '</div>';
+    if (p && str(p.note).trim()) g += '<p class="hint">' + withBlanks(p.note) + '</p>';
+    return g + '<ul class="sw-rows">' + ts.map((t) => dailyRow(t, pm)).join('') + '</ul></section>';
+  };
+  return procedures().map((p) => group(p, p.id)).join('') + group(null, '');
+}
+function dailyRow(t, pm) {
+  const f = freqOf(t), when = f === 'weekly' || f === 'days' || f === 'needed' ? freqText(t) : '';
+  return '<li><button class="sw-row" data-act="sw-how" data-id="' + esc(t.id) + '">' + alwaysTag(t) + '<span class="main"><b>' + withBlanks(nm(t)) + '</b>' + (when ? '<span class="sub">' + esc(when) + '</span>' : '') + '</span>' +
+    (pm.has(t.pos) ? '<span class="sw-who">' + esc(nm(pm.get(t.pos))) + '</span>' : '') + '</button></li>';
 }
 function draftNote() {
   const ps = procedures(), d = ps.filter(isDraft).length;
   if (!d) return '';
   return '<p class="note">' + (d === ps.length ? 'Every procedure is a draft' : d + ' of ' + ps.length + ' procedures are drafts') + ': drafts stay off staff printouts until they’re approved. To approve one, turn Draft off in its settings.</p>';
 }
+/* Setup mode's Tasks tab: filters, Draft badges, what's still to confirm, and the editors. */
 function tasksView() {
   const all = allTasks(), pm = posMap(), editing = ed();
   let h = draftNote();
@@ -285,7 +314,6 @@ function setupView() {
   h += '<div class="row-h"><h2 class="sec-h">Lineups</h2></div><p class="hint">Which positions are on, saved for reuse in Plan a day.</p>';
   const ls = lineups();
   h += ls.length ? '<ul class="sw-rows">' + ls.map((l) => row('sw-lu', l.id, '<b>' + esc(nm(l)) + '</b><span class="sub">' + (lineupOn(l.id).map((id) => esc(nm(pm.get(id)))).join(', ') || 'Nobody on') + '</span>')).join('') + '</ul>' : empty('No lineups yet. Save one from Plan a day.', true);
-  if (!editing && !ro()) h += '<p class="hint">These change in setup mode (More → Setup mode).</p>';
   return h;
 }
 function ensurePlan() {

@@ -221,7 +221,7 @@ export function openTmpl(id) {
     eyebrow: T.kicker, title: T.title,
     body: '<p class="save-state">' + ICON.note + '<span>Saved on this phone as you type. Nothing is sent until you copy or share it. ' + (T.daily ? '<b>This draft is gone tomorrow.</b>' : 'Kept until you tap Clear.') + '</span></p>' + (T.note ? '<p class="note">' + esc(T.note) + '</p>' : '') + '<div id="tmpl-form">' + T.form(cur.v) + '</div><div class="preview"><span class="lbl">Preview</span><pre class="chit" id="chit"></pre></div>',
     foot: '<button class="btn ghost" data-act="tmpl-reset">Clear</button><button class="btn ghost" data-act="tmpl-share" aria-label="Share">' + ICON.share + '</button><button class="btn primary" data-act="tmpl-copy">' + ICON.copy + ' Copy' + (B().messaging ? ' for ' + esc(B().messaging) : '') + '</button>',
-    onMount: () => update(false), onClose: () => { cur = null; }
+    keep: true, onMount: () => update(false), onClose: () => { cur = null; } // saved on this phone as you type
   });
 }
 export function tmplList() {

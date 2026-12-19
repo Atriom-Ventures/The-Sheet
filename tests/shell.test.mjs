@@ -72,12 +72,16 @@ if (mode === 'full') {
 if (mode !== 'none') {
   // Items: a line's panel, and the size opening how it's counted.
   const { app } = await import(path.join(dir, 'js/app.js'));
+  const { setSetup } = await import(path.join(dir, 'js/mode.js'));
   location.hash = '#count/items'; await new Promise((r) => setTimeout(r, 10));
   const open = (a, data) => { mk('sheet-root').innerHTML = ''; app.acts[a]({ dataset: data, disabled: false, innerHTML: '', className: '', classList: { add() {}, remove() {} }, setAttribute() {}, removeAttribute() {} }); return mk('sheet-root').innerHTML; };
   const pn = open('item-open', { id: 'ln-cups' });
-  T.check(/role="dialog"/.test(pn) && /On hand/.test(pn) && /Case size/.test(pn) && /Order this time/.test(pn) && /More:/.test(pn) && !/Something went wrong/.test(pn), 'Items: a line’s panel opens');
+  T.check(/role="dialog"/.test(pn) && /On hand/.test(pn) && /Case size/.test(pn) && /Order this time/.test(pn) && !/More:/.test(pn) && !/Something went wrong/.test(pn), 'Items: a line’s panel opens, in daily mode without its editor');
+  setSetup(true);
+  T.check(/More:/.test(open('item-open', { id: 'ln-cups' })), '…and in setup mode with it, behind More');
   const how = open('inv-how', { line: 'ln-cups' });
-  T.check(/How it’s counted/.test(how) && /data-ie="unit"/.test(how), 'Items: tapping a size opens how it’s counted');
+  T.check(/How it’s counted/.test(how) && /data-ie="unit"/.test(how), 'Items: in setup mode, tapping a size opens how it’s counted');
+  setSetup(false);
   // The Order tab once its last line is removed.
   location.hash = '#count/order'; await new Promise((r) => setTimeout(r, 10));
   app.acts['ord-remove']({ dataset: { line: 'ln-tea' }, classList: { add() {}, remove() {} }, setAttribute() {}, removeAttribute() {} });

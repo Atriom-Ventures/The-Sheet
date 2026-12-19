@@ -10,6 +10,7 @@ import { isStale } from '../print.js';
 import { blanks as sideBlanks } from '../sidework.js';
 import { blanks as packetBlanks } from '../packet.js';
 import { floorPanel, posOptions, posLabel, hasPositions } from './side.js';
+import { setupOn, setSetup } from '../mode.js';
 
 const SUBS = [['asks', 'Follow-ups'], ['floor', 'Floor'], ['msgs', 'Messages'], ['train', 'Training'], ['wins', 'Wins'], ['printed', 'Printed']];
 const people = () => (B().people || []);
@@ -55,12 +56,12 @@ function asksView() {
   const blanks = bookBlanks();
   if (blanks.length) {
     h += '<div class="row-h"><h2 class="sec-h">Blanks in the book <span class="mono small">' + blanks.reduce((n, b) => n + b.blanks.length, 0) + '</span></h2><div class="row-acts"><button class="btn small ghost" data-act="blanks-copy" aria-label="Copy the list of blanks">' + ICON.copy + '</button></div></div>' +
-      '<p class="hint">Anything in [brackets] in a card, a checklist or the sidework plan. Tap one to fill it in.</p><ul class="card-list">' +
+      '<p class="hint">Anything in [brackets] in a card, a checklist or the sidework plan. Tap one to fill it in: setup mode turns on.</p><ul class="card-list">' +
       blanks.map((b) => {
         const inner = '<span class="cat">' + (b.kind === 'card' ? 'Card' : b.kind === 'task' ? 'Checklist' : b.kind === 'side' ? 'Sidework' : b.kind === 'packet' ? 'Packet' : 'Assignment sheet') + (b.draft ? ' · Draft' : '') + '</span><span class="c-title">' + esc(b.title) + '</span><span class="c-why">' + b.blanks.map((x) => '<mark class="blank">' + esc(x) + '</mark>').join(' ') + '</span>';
         if (b.kind === 'packet') return '<li><button class="card-row" data-act="pk-blank" data-card="' + esc(b.card) + '" data-id="' + esc(b.id) + '">' + inner + '</button></li>';
         if (b.kind === 'side') return '<li><button class="card-row" data-act="sw-blank" data-what="' + esc(b.what) + '" data-id="' + esc(b.id) + '">' + inner + '</button></li>';
-        return '<li><button class="card-row" data-act="' + (b.kind === 'card' ? 'open-card' : b.kind === 'task' ? 'task-edit' : 'asg-edit') + '" data-id="' + esc(b.id) + '">' + inner + '</button></li>';
+        return '<li><button class="card-row" data-act="book-blank" data-kind="' + (b.kind === 'card' ? 'card' : b.kind === 'task' ? 'task' : 'asg') + '" data-id="' + esc(b.id) + '">' + inner + '</button></li>';
       }).join('') + '</ul>';
   }
   if (done.length) h += '<details class="hist"><summary><span class="hdate">Answered</span><span class="hsum">' + done.length + ' done</span></summary><div class="hbody"><ul class="asks">' + done.slice().reverse().map(askRow).join('') + '</ul></div></details>';
@@ -80,8 +81,9 @@ function blanksMessage() {
 function editAsk(id) {
   const f = (L().follow || []).find((x) => x.id === id); if (!f) return;
   openSheet({ eyebrow: 'Follow-up', title: 'Edit', body: '<div class="form">' + field('ae2-text', 'What', textarea('ae2-text', f.text, 3)) + field('ae2-to', 'To', input('ae2-to', f.to, 'list="ask-people"'), '', 'half') + field('ae2-date', 'Asked on', '<input id="ae2-date" type="date" value="' + esc(f.created) + '">', '', 'half') + field('ae2-ans', 'Answer', textarea('ae2-ans', f.answer || '', 2), 'Optional') + '</div>',
-    foot: '<button class="btn danger" data-act="ask-del" data-id="' + esc(id) + '" aria-label="Delete">' + ICON.trash + '</button><button class="btn primary" data-act="ask-save" data-id="' + esc(id) + '">Save</button>' });
+    foot: '<button class="btn danger" data-act="ask-del" data-id="' + esc(id) + '" aria-label="Delete">' + ICON.trash + '</button><button class="btn primary" data-act="ask-save" data-id="' + esc(id) + '">Save</button>', keep: () => saveAsk(id) });
 }
+function saveAsk(id) { const t = $('#ae2-text').value.trim(); if (!t) { toast('Type the follow-up first.'); return; } editFollow(id, (f) => { f.text = t; f.to = $('#ae2-to').value.trim(); f.created = $('#ae2-date').value || f.created; const a = $('#ae2-ans').value.trim(); if (a) f.answer = a; else delete f.answer; }); closeSheet(); app.renderView(); }
 function answerAsk(id) {
   const f = (L().follow || []).find((x) => x.id === id); if (!f) return;
   openSheet({ eyebrow: 'Answered', title: f.text, body: '<div class="form">' + field('ans-text', 'What was the answer?', textarea('ans-text', f.answer || '', 3), 'Optional. Handy when you need to point back to it.') + '</div>', foot: '<button class="btn primary" data-act="ask-done" data-id="' + esc(id) + '">' + ICON.check + ' Mark answered</button>' });
@@ -156,7 +158,16 @@ function editPerson(id) {
       field('fp-in', 'In', '<input id="fp-in" type="time" value="' + esc(p.in) + '">', '', 'half') + field('fp-out', 'Out', '<input id="fp-out" type="time" value="' + esc(p.out) + '">', '', 'half') +
       ((p.breaks || []).length ? '<div class="full"><span class="lbl">Breaks today</span><ul class="plain-list">' + p.breaks.map((b) => '<li>' + (b.type === 'meal' ? 'Meal' : 'Rest') + ' ' + fmt12(toMin(b.start)) + '–' + (b.end ? fmt12(toMin(b.end)) : 'now') + '</li>').join('') + '</ul></div>' : '') +
     '</div>',
-    foot: (id ? '<button class="btn danger" data-act="fp-del" data-id="' + esc(id) + '" aria-label="Remove from the floor">' + ICON.trash + '</button>' : '') + '<button class="btn primary" data-act="fp-save" data-id="' + esc(id || '') + '">Save</button>' });
+    foot: (id ? '<button class="btn danger" data-act="fp-del" data-id="' + esc(id) + '" aria-label="Remove from the floor">' + ICON.trash + '</button>' : '') + '<button class="btn primary" data-act="fp-save" data-id="' + esc(id || '') + '">Save</button>', keep: () => savePerson(id || '') });
+}
+function savePerson(id) {
+  const name = $('#fp-name').value.trim(); if (!name) { toast('Add a name.'); return; }
+  const data = { name, station: $('#fp-station').value, in: $('#fp-in').value, out: $('#fp-out').value };
+  if (hasPositions() && $('#fp-pos')) data.pos = $('#fp-pos').value;
+  if (id) Object.assign(S.floor.people.find((x) => x.id === id) || {}, data);
+  else S.floor.people.push(Object.assign({ id: uid('p'), breaks: [] }, data));
+  S.settings.floorNames = Array.from(new Set([name].concat(S.settings.floorNames || []))).slice(0, 40); save('settings');
+  save('floor'); closeSheet(); app.renderView();
 }
 
 /* ---------- training (people are phone only; skills live in the book) ---------- */
@@ -165,8 +176,8 @@ function trainView() {
   let h = '<p class="muted">Who you’ve trained on what. Names stay on this phone; the skills list is part of the book.</p>';
   h += '<div class="ask-add-row"><label class="sr" for="tr-name">Trainee name</label><input id="tr-name" placeholder="New trainee’s name" autocomplete="off"><button class="btn primary" data-act="tr-add">Add</button></div>';
   h += S.trainees.length ? '<ul class="tr-list">' + S.trainees.map((p) => { const [d, n] = trProgress(p); return '<li><button class="tr-row" data-act="tr-open" data-id="' + esc(p.id) + '"><span class="tr-name">' + esc(p.name) + '</span><span class="tr-meta">Started ' + esc(fmtShort(p.start)) + '</span><span class="tr-n mono">' + d + '/' + n + '</span><span class="tr-bar"><span style="width:' + (n ? d / n * 100 : 0).toFixed(1) + '%"></span></span></button></li>'; }).join('') + '</ul>' : empty('No trainees yet.', true);
-  if (app.ui.editing || !(B().training || []).length) h += '<div class="edit-row"><button class="btn small" data-act="skills-edit">' + ICON.pencil + ' Edit the skills list</button></div>';
-  else h += '<p><button class="link" data-act="skills-edit">Edit the skills list</button></p>';
+  if (setupOn()) h += '<div class="edit-row"><button class="btn small" data-act="skills-edit">' + ICON.pencil + ' Edit the skills list</button></div>';
+  else if (!(B().training || []).length) h += '<p class="hint">No skills to sign off yet. The list is made in setup mode (More → Setup mode).</p>';
   return h;
 }
 function trSkills(p) {
@@ -177,7 +188,7 @@ function openTrainee(id) {
   const p = S.trainees.find((x) => x.id === id); if (!p) return;
   const [d, n] = trProgress(p);
   openSheet({ eyebrow: 'Training · ' + d + '/' + n, title: p.name, body: '<div id="tr-skills">' + trSkills(p) + '</div><div class="form" style="margin-top:14px">' + field('tr-note', 'Notes', textarea('tr-note', p.note || '', 2, 'data-trnote="' + esc(p.id) + '"'), 'Phone only') + '</div>',
-    foot: '<button class="btn danger" data-act="tr-del" data-id="' + esc(id) + '" aria-label="Delete trainee">' + ICON.trash + '</button><button class="btn ghost" data-act="tr-copy" data-id="' + esc(id) + '">' + ICON.copy + ' Progress</button><button class="btn primary" data-act="sheet-close">Done</button>', onClose: () => app.renderView() });
+    foot: '<button class="btn danger" data-act="tr-del" data-id="' + esc(id) + '" aria-label="Delete trainee">' + ICON.trash + '</button><button class="btn ghost" data-act="tr-copy" data-id="' + esc(id) + '">' + ICON.copy + ' Progress</button><button class="btn primary" data-act="sheet-close">Done</button>', keep: true, onClose: () => app.renderView() });
 }
 function trText(p) {
   const so = p.signoffs || {}, sk = B().training || [];
@@ -236,21 +247,20 @@ export const acts = {
   'ask-done': (el) => { const a = $('#ans-text').value.trim(); editFollow(el.dataset.id, (f) => { f.status = 'done'; f.answered = todayKey(); if (a) f.answer = a; }); closeSheet(); app.renderView(); toast('Marked answered.'); },
   'ask-reopen': (el) => { editFollow(el.dataset.id, (f) => { f.status = 'open'; }); app.renderView(); },
   'ask-edit': (el) => editAsk(el.dataset.id),
-  'ask-save': (el) => { const t = $('#ae2-text').value.trim(); if (!t) return; editFollow(el.dataset.id, (f) => { f.text = t; f.to = $('#ae2-to').value.trim(); f.created = $('#ae2-date').value || f.created; const a = $('#ae2-ans').value.trim(); if (a) f.answer = a; else delete f.answer; }); closeSheet(); app.renderView(); },
+  'ask-save': (el) => saveAsk(el.dataset.id),
   'ask-del': (el) => { if (!armed(el, 'Delete?')) return; edit('state', (s) => { s.follow = s.follow.filter((f) => f.id !== el.dataset.id); }); closeSheet(); app.renderView(); toast('Deleted.'); },
   'ask-copy': async (el) => { const r = await shareText(askMessage(el.dataset.to), 'Follow-ups'); if (r === 'copied') toast('Copied.'); },
   'blanks-copy': async () => { if (await copyText(blanksMessage())) toast('Questions copied.'); },
+  // A blank in a card, a checklist item or a job: setup mode turns on, and its editor opens (the sidework's and
+  // the packet's blanks do the same in side.js and pack.js).
+  'book-blank': (el) => {
+    const act = { card: 'card-edit', task: 'task-edit', asg: 'asg-edit' }[el.dataset.kind];
+    if (!act || !setSetup(true)) return;
+    app.acts[act]({ dataset: { id: el.dataset.id } });
+  },
   'fp-new': () => editPerson(null),
   'fp-edit': (el) => editPerson(el.dataset.id),
-  'fp-save': (el) => {
-    const name = $('#fp-name').value.trim(); if (!name) { toast('Add a name.'); return; }
-    const data = { name, station: $('#fp-station').value, in: $('#fp-in').value, out: $('#fp-out').value };
-    if (hasPositions() && $('#fp-pos')) data.pos = $('#fp-pos').value;
-    if (el.dataset.id) Object.assign(S.floor.people.find((x) => x.id === el.dataset.id) || {}, data);
-    else S.floor.people.push(Object.assign({ id: uid('p'), breaks: [] }, data));
-    S.settings.floorNames = Array.from(new Set([name].concat(S.settings.floorNames || []))).slice(0, 40); save('settings');
-    save('floor'); closeSheet(); app.renderView();
-  },
+  'fp-save': (el) => savePerson(el.dataset.id || ''),
   'fp-del': (el) => { if (!armed(el, 'Remove?')) return; S.floor.people = S.floor.people.filter((x) => x.id !== el.dataset.id); save('floor'); closeSheet(); app.renderView(); },
   'brk-start': (el) => { const p = S.floor.people.find((x) => x.id === el.dataset.id); if (!p) return; p.breaks = (p.breaks || []).concat([{ type: el.dataset.type, start: hhmmNow() }]); save('floor'); app.renderView(); toast(p.name + ' on ' + (el.dataset.type === 'meal' ? 'meal' : 'rest') + ' break.'); },
   'brk-end': (el) => { const p = S.floor.people.find((x) => x.id === el.dataset.id); if (!p) return; const b = (p.breaks || []).find((x) => !x.end); if (b) b.end = hhmmNow(); save('floor'); app.renderView(); toast(p.name + ' is back.'); },

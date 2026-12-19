@@ -1,5 +1,5 @@
 // The allergen card on the phone: the rows, the kitchen's check, a preview of the printed pages, and
-// editing. Lives in the Training repo as card3.json, with the same rules as floor plans: a view-only
+// editing (in setup mode: mode.js). Lives in the Training repo as card3.json, with the same rules as floor plans: a view-only
 // key can look and print, and nothing here is sent anywhere else.
 // The pages themselves are worked out in card3.js and drawn in card3pages.js.
 
@@ -11,6 +11,7 @@ import { canWrite, connOf, trimNotes } from '../sync.js';
 import { mergeDoc } from '../merge.js';
 import { ALLERGENS, STATUS, MEALS, MEAL_NAME, KINDS, MARKS, PAGES, rowsOf, kitchenOf, notesOf, stampOf, isChecked, setStamp, dropStaleStamp, fingerprint, issues, blocking, openCount, emptyCard, MERGE } from '../card3.js';
 import { pageHTML, allPages, measure, loadFonts } from '../card3pages.js';
+import { setupOn } from '../mode.js';
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const str = (v) => (v == null || typeof v === 'object' ? '' : String(v));
@@ -108,7 +109,7 @@ function stateBox(d) {
    should look: the notes stay here until someone taps Got it. */
 const FIELD = { allergens: 'allergens', cross: 'shared equipment marks', with: 'goes-out-with list', parts: 'choices', veg: 'vegetarian mark', gf: 'gluten-free mark', df: 'dairy-free mark', name: 'name', meals: 'meals', kind: 'kind' };
 const clashes = () => (S.conflicts || []).filter((c) => isObj(c) && c.key === 'menu');
-function clashBox(rows) {
+function clashBox(rows, ed) {
   const list = clashes();
   if (!list.length) return '';
   const byId = new Map(rows.map((r) => [r.id, r])), seen = new Set(), lines = [];
@@ -122,22 +123,22 @@ function clashBox(rows) {
     lines.push('<li><b>' + esc(what) + ':</b> ' + esc(text) + '</li>');
   });
   return '<div class="banner warn static" role="status"><strong>Check ' + (lines.length === 1 ? 'this' : 'these') + ' before trusting the card.</strong><ul class="c3-issues">' + lines.join('') + '</ul>' +
-    '<button class="btn small ghost" data-act="c3-clash-clear">Got it, I’ve checked</button></div>';
+    (ed ? '<button class="btn small ghost" data-act="c3-clash-clear">Got it, I’ve checked</button>' : '') + '</div>';
 }
 export function cardView() {
-  const d = M(), view = roNow(), ed = app.ui.editing && !view;
+  const d = M(), view = roNow(), ed = setupOn() && !view;
   let h = '';
   if (!connOf('menu')) h += '<p class="note">The allergen card is kept on this phone only for now. Connect the Training repo in <button class="link inline" data-act="tab" data-id="more">More → Sync</button> to share it and keep it safe.</p>';
   else if (view) h += '<p class="note">View only. Your access to the training repo can’t change the card, but you can look and print.</p>';
   if (!hasCard()) {
-    return h + empty('No allergen card yet. If you were given a starting file, bring it in with More → Import a file.') +
-      (view ? '' : '<div class="row-actions"><button class="btn" data-act="c3-start">' + ICON.plus + ' Start an empty card</button></div>');
+    return h + empty('No allergen card yet. If you were given a starting file, bring it in with More → Import a file.' + (ed || view ? '' : ' An empty one can be started in setup mode.')) +
+      (ed ? '<div class="row-actions"><button class="btn" data-act="c3-start">' + ICON.plus + ' Start an empty card</button></div>' : '');
   }
   checkFit();
   const rows = rowsOf(d), kitchen = kitchenOf(d);
-  h += stateBox(d) + clashBox(rows) + fitWarning();
+  h += stateBox(d) + clashBox(rows, ed) + fitWarning();
   h += '<div class="row-actions"><button class="btn small" data-act="go" data-id="#book/allergens/preview">Look at the pages</button><button class="btn small ghost" data-act="print" data-kind="card3">' + ICON.print + ' Print</button>' +
-    (view ? '' : '<button class="btn small ghost" data-act="c3-stamp">' + ICON.check + (isChecked(d) ? ' Kitchen checked…' : ' Mark kitchen checked') + '</button>') + '</div>';
+    (ed ? '<button class="btn small ghost" data-act="c3-stamp">' + ICON.check + (isChecked(d) ? ' Kitchen checked…' : ' Mark kitchen checked') + '</button>' : '') + '</div>';
   const iss = issues(d).filter((i) => !i.soft);
   if (iss.length) h += '<h2 class="sec-h">Worth a look</h2><ul class="c3-issues">' + iss.map((i) => '<li>' + esc(i.text) + '</li>').join('') + '</ul>';
   h += '<div class="chips" role="group" aria-label="Show">' + FILTERS.map(([id, label]) => chip('c3-filter', id, label, filter === id)).join('') + '</div>';
@@ -149,7 +150,7 @@ export function cardView() {
       kitchen.map((k) => '<li><button class="c3-rowb" data-act="c3-kit" data-id="' + esc(k.id) + '"><span class="c-title">' + esc(k.title || k.chip || 'Untitled') + '</span><span class="hint">' + esc(k.text) + '</span></button></li>').join('') + '</ul>' +
       '<div class="edit-row"><button class="btn small" data-act="c3-kit-new">' + ICON.plus + ' Add shared equipment</button></div>';
     h += '<h2 class="sec-h">Notes by allergen</h2><p class="hint">A line for the back page, and questions to ask that aren’t about one row.</p><div class="chips">' + ALLERGENS.map((a) => '<button class="chip" data-act="c3-note" data-id="' + a.id + '">' + esc(a.name) + '</button>').join('') + '</div>';
-  } else if (!view) h += '<p class="hint">Tap a row to see it. Turn on Edit to change rows, shared equipment and notes. The card’s other words (titles, the routine on the front) are changed in the file.</p>';
+  } else if (!view) h += '<p class="hint">Tap a row to see it. Rows, shared equipment, notes and Kitchen checked change in setup mode (More → Setup mode). The card’s other words (titles, the routine on the front) are changed in the file.</p>';
   h += '<p class="foot-note mono">' + rows.length + ' rows' + (str(d.updated) ? ' · changed ' + esc(fmtRev(str(d.updated).slice(0, 10))) : '') + '</p>';
   return h;
 }
@@ -243,7 +244,7 @@ function pull() {
 }
 function openRow(r, fresh) {
   draft = clone(r); draftBase = fresh ? null : clone(r); isNew = !!fresh;
-  const view = roNow() || !app.ui.editing;
+  const view = roNow() || !setupOn();
   if (view) {
     const n = rowsOf({ rows: [r] })[0], kitchen = kitchenOf(M());
     openSheet({
@@ -251,11 +252,11 @@ function openRow(r, fresh) {
       body: (n.desc ? '<p class="muted" style="margin-top:0">' + esc(n.desc) + '</p>' : '') + (n.check ? '<p class="note"><b>Check:</b> ' + esc(n.check) + '</p>' : '') +
         (n.entries.length ? '<ul class="plain-list">' + n.entries.map((e) => '<li><b>' + esc(ALLERGENS.find((a) => a.id === e.a).name) + ':</b> ' + esc(STATUS[e.s]) + (e.from ? ' (' + esc(e.from) + ')' : '') + '</li>').join('') + '</ul>' : '<p>No allergens listed.</p>') +
         '<p class="c3-tags" style="margin-top:12px">' + tags(n, kitchen) + '</p>' + (n.packaged ? '<p class="hint">Packaged: check the label.</p>' : '') +
-        (roNow() ? '' : '<p class="hint">To change this row, close this and turn on Edit.</p>')
+        (roNow() ? '' : '<p class="hint">Rows change in setup mode (More → Setup mode).</p>')
     });
     return;
   }
-  openSheet({ eyebrow: fresh ? 'New row' : 'Row', title: str(r.name) || 'New row', wide: true, body: rowBody(), foot: '<button class="btn primary" data-act="c3-row-save">Save</button>', onClose: () => { draft = null; draftBase = null; } });
+  openSheet({ eyebrow: fresh ? 'New row' : 'Row', title: str(r.name) || 'New row', wide: true, body: rowBody(), foot: '<button class="btn primary" data-act="c3-row-save">Save</button>', keep: () => saveRow(), onClose: () => { draft = null; draftBase = null; } });
 }
 const reSheet = () => { const b = $('#sheet-b'); if (b) b.innerHTML = rowBody(); };
 
@@ -275,7 +276,8 @@ function kitSheet(k, fresh) {
       field('ck-sub', 'Small print', input('ck-sub', str(k.sub), 'autocomplete="off" maxlength="50"'), 'Optional', 'half') +
       field('ck-word', 'On the front as', input('ck-word', str(k.menuWord), 'autocomplete="off" maxlength="30"'), 'Like “fried food”. Optional.') + '</div>' +
       (fresh ? '' : '<div class="row-actions"><button class="btn small danger" data-act="c3-kit-del" data-id="' + esc(k.id) + '">' + ICON.trash + ' Delete</button></div>'),
-    foot: '<button class="btn primary" data-act="c3-kit-save" data-id="' + esc(fresh ? '' : k.id) + '">Save</button>'
+    foot: '<button class="btn primary" data-act="c3-kit-save" data-id="' + esc(fresh ? '' : k.id) + '">Save</button>',
+    keep: () => saveKit(fresh ? '' : k.id)
   });
 }
 const rawNote = (id) => { const n = M().notes; return isObj(n) && isObj(n[id]) ? n[id] : {}; };
@@ -288,7 +290,8 @@ function noteSheet(a) {
       field('cn-ask', 'More to ask', textarea('cn-ask', n.ask.join('\n'), 3, 'maxlength="300"'), 'One per line. Questions that aren’t about a single row.') +
       field('cn-off', 'After “Leave off”', input('cn-off', n.off, 'autocomplete="off" maxlength="40"'), 'Optional. Like “(GF versions exist)”.') +
       field('cn-menu', 'On the front, if no row names it', input('cn-menu', n.menu, 'autocomplete="off" maxlength="60"'), 'Optional.') + '</div>',
-    foot: '<button class="btn primary" data-act="c3-note-save" data-id="' + a.id + '">Save</button>'
+    foot: '<button class="btn primary" data-act="c3-note-save" data-id="' + a.id + '">Save</button>',
+    keep: () => saveNote(a.id)
   });
 }
 function stampSheet() {
@@ -307,7 +310,7 @@ function stampSheet() {
 
 export const acts = {
   'c3-filter': (el) => { filter = el.dataset.id; app.renderView(); },
-  'c3-start': () => { if (ro()) return; edit('menu', (d) => { Object.assign(d, emptyCard(), { updated: d.updated }); }); app.ui.editing = true; app.renderView(); toast('Empty card started. Add a row.'); },
+  'c3-start': () => { if (ro()) return; edit('menu', (d) => { Object.assign(d, emptyCard(), { updated: d.updated }); }); app.renderView(); toast('Empty card started. Add a row.'); },
   'c3-row': (el) => { const r = rawRow(el.dataset.id); if (r) openRow(r, false); },
   'c3-row-new': () => { if (ro()) return; openRow({ id: uid('m'), name: '', kind: filter === 'extra' ? 'extra' : 'dish', meals: MEALS.includes(filter) ? [filter] : [], allergens: [] }, true); },
   'c3-ent-add': () => { if (ro() || !draft) return; pull(); (draft.allergens = draft.allergens || []).push({ a: '', s: 'ask' }); reSheet(); const el = $('#c3-e' + (draft.allergens.length - 1) + '-a'); if (el) el.focus(); },
@@ -321,22 +324,7 @@ export const acts = {
     (draft[key] = Array.isArray(draft[key]) ? draft[key] : []).push(o); reSheet();
   },
   'c3-ref-del': (el) => { if (ro() || !draft) return; pull(); const key = el.dataset.key === 'parts' ? 'parts' : 'with'; if (Array.isArray(draft[key])) draft[key].splice(+el.dataset.id, 1); if (draft[key] && !draft[key].length) delete draft[key]; reSheet(); },
-  'c3-row-save': () => {
-    if (ro() || !draft) return;
-    pull();
-    if (!draft.name) { toast('Give the row a name.'); const n = $('#c3-name'); if (n) { n.setAttribute('aria-invalid', 'true'); n.focus(); } return; }
-    const unpicked = (Array.isArray(draft.allergens) ? draft.allergens : []).findIndex((e) => !isObj(e) || !known(e.a));
-    if (unpicked >= 0) { toast('Pick the allergen for line ' + (unpicked + 1) + ' first, or remove the line.'); const n = $('#c3-e' + unpicked + '-a'); if (n) { n.setAttribute('aria-invalid', 'true'); n.focus(); } return; }
-    const row = clone(draft), base = draftBase; row.updated = todayKey(); const who = whoAmI(); if (who) row.by = who;
-    const before = isChecked(M());
-    editCard((d) => {
-      d.rows = Array.isArray(d.rows) ? d.rows : [];
-      const i = d.rows.findIndex((x) => isObj(x) && x.id === row.id);
-      if (i >= 0) d.rows[i] = saveOver((x) => ({ rows: [x] }), base, row, d.rows[i]).rows[0]; else d.rows.push(row);
-    });
-    closeSheet(); app.renderView();
-    toast(before && !isChecked(M()) ? 'Saved. The card is a draft again until the kitchen checks it.' : 'Saved.');
-  },
+  'c3-row-save': () => saveRow(),
   'c3-row-del': (el) => {
     if (ro() || !draft || !armed(el, 'Delete this row?')) return;
     const id = draft.id;
@@ -345,15 +333,7 @@ export const acts = {
   },
   'c3-kit': (el) => { if (ro()) return; const k = (Array.isArray(M().kitchen) ? M().kitchen : []).find((x) => isObj(x) && x.id === el.dataset.id); if (k) kitSheet(k, false); },
   'c3-kit-new': () => { if (ro()) return; kitSheet({ id: '', carries: [] }, true); },
-  'c3-kit-save': (el) => {
-    if (ro()) return;
-    const k = { id: el.dataset.id || uid('k'), title: val('ck-title'), text: val('ck-text'), chip: val('ck-chip').toUpperCase(), foot: val('ck-foot'), legend: val('ck-legend'), carries: $$('#sheet-b input[data-c]').filter((x) => x.checked).map((x) => x.dataset.c), listAs: val('ck-list'), sub: val('ck-sub'), menuWord: val('ck-word') };
-    if (!k.title) { toast('Give it a name.'); return; }
-    Object.keys(k).forEach((key) => { if (k[key] === '') delete k[key]; });
-    const base = kitBase && kitBase.id === k.id ? kitBase : null;
-    editCard((d) => { d.kitchen = Array.isArray(d.kitchen) ? d.kitchen : []; const i = d.kitchen.findIndex((x) => isObj(x) && x.id === k.id); if (i >= 0) d.kitchen[i] = saveOver((x) => ({ kitchen: [x] }), base, k, d.kitchen[i]).kitchen[0]; else d.kitchen.push(k); });
-    closeSheet(); app.renderView(); toast('Saved.');
-  },
+  'c3-kit-save': (el) => saveKit(el.dataset.id),
   'c3-kit-del': (el) => {
     if (ro() || !armed(el, 'Delete it?')) return;
     const id = el.dataset.id;
@@ -361,15 +341,7 @@ export const acts = {
     closeSheet(); app.renderView(); toast('Deleted, and taken off every row.');
   },
   'c3-note': (el) => { if (ro()) return; const a = ALLERGENS.find((x) => x.id === el.dataset.id); if (a) noteSheet(a); },
-  'c3-note-save': (el) => {
-    if (ro()) return;
-    const id = el.dataset.id; if (!ALLERGENS.some((a) => a.id === id)) return;
-    const n = {}; const b = val('cn-back'), ask = val('cn-ask').split('\n').map((x) => x.trim()).filter(Boolean), off = val('cn-off'), menu = val('cn-menu');
-    if (b) n.back = b; if (ask.length) n.ask = ask; if (off) n.off = off; if (menu) n.menu = menu;
-    const base = noteBase && noteBase.id === id ? noteBase.was : null;
-    editCard((d) => { d.notes = isObj(d.notes) ? d.notes : {}; const out = saveOver((x) => ({ notes: { [id]: x } }), base, n, isObj(d.notes[id]) ? d.notes[id] : {}).notes[id]; if (isObj(out) && Object.keys(out).length) d.notes[id] = out; else delete d.notes[id]; });
-    closeSheet(); app.renderView(); toast('Saved.');
-  },
+  'c3-note-save': (el) => saveNote(el.dataset.id),
   'c3-clash-clear': () => { S.conflicts = (S.conflicts || []).filter((c) => !(isObj(c) && c.key === 'menu')); save('conflicts'); app.renderView(); },
   'c3-stamp': () => { if (ro()) return; stampSheet(); },
   'c3-stamp-save': (el) => {
@@ -385,3 +357,38 @@ export const acts = {
   },
   'c3-stamp-clear': (el) => { if (ro() || !armed(el, 'Take the check off?')) return; edit('menu', (d) => { delete d.stamp; }); closeSheet(); app.renderView(); toast('The card is a draft again.'); }
 };
+/* The Save of each sheet that edits a copy: also what setup mode's Done keeps (openSheet's `keep`). */
+function saveRow() {
+  if (ro() || !draft) return;
+  pull();
+  if (!draft.name) { toast('Give the row a name.'); const n = $('#c3-name'); if (n) { n.setAttribute('aria-invalid', 'true'); n.focus(); } return; }
+  const unpicked = (Array.isArray(draft.allergens) ? draft.allergens : []).findIndex((e) => !isObj(e) || !known(e.a));
+  if (unpicked >= 0) { toast('Pick the allergen for line ' + (unpicked + 1) + ' first, or remove the line.'); const n = $('#c3-e' + unpicked + '-a'); if (n) { n.setAttribute('aria-invalid', 'true'); n.focus(); } return; }
+  const row = clone(draft), base = draftBase; row.updated = todayKey(); const who = whoAmI(); if (who) row.by = who;
+  const before = isChecked(M());
+  editCard((d) => {
+    d.rows = Array.isArray(d.rows) ? d.rows : [];
+    const i = d.rows.findIndex((x) => isObj(x) && x.id === row.id);
+    if (i >= 0) d.rows[i] = saveOver((x) => ({ rows: [x] }), base, row, d.rows[i]).rows[0]; else d.rows.push(row);
+  });
+  closeSheet(); app.renderView();
+  toast(before && !isChecked(M()) ? 'Saved. The card is a draft again until the kitchen checks it.' : 'Saved.');
+}
+function saveKit(id) {
+  if (ro()) return;
+  const k = { id: id || uid('k'), title: val('ck-title'), text: val('ck-text'), chip: val('ck-chip').toUpperCase(), foot: val('ck-foot'), legend: val('ck-legend'), carries: $$('#sheet-b input[data-c]').filter((x) => x.checked).map((x) => x.dataset.c), listAs: val('ck-list'), sub: val('ck-sub'), menuWord: val('ck-word') };
+  if (!k.title) { toast('Give it a name.'); return; }
+  Object.keys(k).forEach((key) => { if (k[key] === '') delete k[key]; });
+  const base = kitBase && kitBase.id === k.id ? kitBase : null;
+  editCard((d) => { d.kitchen = Array.isArray(d.kitchen) ? d.kitchen : []; const i = d.kitchen.findIndex((x) => isObj(x) && x.id === k.id); if (i >= 0) d.kitchen[i] = saveOver((x) => ({ kitchen: [x] }), base, k, d.kitchen[i]).kitchen[0]; else d.kitchen.push(k); });
+  closeSheet(); app.renderView(); toast('Saved.');
+}
+function saveNote(id) {
+  if (ro()) return;
+  if (!ALLERGENS.some((a) => a.id === id)) return;
+  const n = {}; const b = val('cn-back'), ask = val('cn-ask').split('\n').map((x) => x.trim()).filter(Boolean), off = val('cn-off'), menu = val('cn-menu');
+  if (b) n.back = b; if (ask.length) n.ask = ask; if (off) n.off = off; if (menu) n.menu = menu;
+  const base = noteBase && noteBase.id === id ? noteBase.was : null;
+  editCard((d) => { d.notes = isObj(d.notes) ? d.notes : {}; const out = saveOver((x) => ({ notes: { [id]: x } }), base, n, isObj(d.notes[id]) ? d.notes[id] : {}).notes[id]; if (isObj(out) && Object.keys(out).length) d.notes[id] = out; else delete d.notes[id]; });
+  closeSheet(); app.renderView(); toast('Saved.');
+}

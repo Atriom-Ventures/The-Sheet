@@ -46,13 +46,21 @@ export function toast(msg, ms = 2400) {
 }
 
 /* ---------- bottom sheet ---------- */
-let sheetOnClose = null, lastFocus = null, sheetOpen = false;
-export function openSheet({ eyebrow = '', title = '', body = '', foot = '', onMount = null, onClose = null, wide = false }) {
+/* `keep` says how setup mode's Done keeps what's typed before it closes the sheet (see keepSheet): the sheet's
+   own save, for one that edits a copy and writes it back on Save; true, for one that saves as you type or as
+   it closes. A sheet without it is closed by Done only when nothing in it has changed since it opened. */
+let sheetOnClose = null, sheetKeep = null, sheetSnap = '', sheetSeq = 0, lastFocus = null, sheetOpen = false, topFn = null;
+/* Something drawn over the backdrop, beside the sheet: setup mode's bar (mode.js). `fn` returns
+   { html, bottom } or null; the sheet keeps clear of everything above `bottom`. */
+export function sheetTop(fn) { topFn = fn; }
+export function openSheet({ eyebrow = '', title = '', body = '', foot = '', onMount = null, onClose = null, keep = null, wide = false }) {
   const replacing = sheetOpen;
   closeSheet(true);
   if (!replacing) lastFocus = document.activeElement;
+  let top = null;
+  try { top = topFn ? topFn() : null; } catch (e) { top = null; }
   const wrap = $('#sheet-root');
-  wrap.innerHTML = '<div class="sheet-wrap"><div class="backdrop" data-act="sheet-close" aria-hidden="true"></div>' +
+  wrap.innerHTML = '<div class="sheet-wrap' + (top ? ' with-top' : '') + '"' + (top && top.bottom > 0 ? ' style="--top-b:' + Math.round(top.bottom) + 'px"' : '') + '><div class="backdrop" data-act="sheet-close" aria-hidden="true"></div>' + (top ? top.html : '') +
     '<div class="sheet' + (wide ? ' wide' : '') + '" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1">' +
       '<div class="sheet-h"><div class="sheet-ht">' + (eyebrow ? '<div class="sheet-eb">' + esc(eyebrow) + '</div>' : '') + '<h2 class="sheet-title" id="sheet-title">' + esc(title) + '</h2></div>' +
       '<button class="icon-b" data-act="sheet-close" aria-label="Close">' + ICON.close + '</button></div>' +
@@ -61,11 +69,30 @@ export function openSheet({ eyebrow = '', title = '', body = '', foot = '', onMo
     '</div></div>';
   document.body.classList.add('locked');
   setInert(true); // keep screen readers and keyboards inside the sheet while it's open
-  sheetOnClose = onClose; sheetOpen = true;
+  sheetOnClose = onClose; sheetKeep = keep; sheetOpen = true; sheetSeq++;
   const sh = wrap.querySelector('.sheet');
   try { sh.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
   if (onMount) onMount(sh);
+  sheetSnap = formState();
   if (!replacing) history.pushState({ sheet: true }, '');
+}
+/* What the sheet's fields and toggles hold now, to tell whether anything was typed since it opened. */
+function formState() {
+  const b = $('#sheet-b');
+  if (!b || typeof b.querySelectorAll !== 'function') return '';
+  return Array.from(b.querySelectorAll('input,select,textarea,button[aria-pressed]')).map((el) => (el.id || el.name || '') + '=' +
+    (el.type === 'checkbox' || el.type === 'radio' ? (el.checked ? '1' : '0') : el.tagName === 'BUTTON' ? el.getAttribute('aria-pressed') : el.value)).join('\n');
+}
+/* Setup mode's Done, before it closes the open sheet. Returns 'kept' when the sheet's own save went through (it
+   closed the sheet, or moved on to another), true when there's nothing to keep, and false when what's there
+   can't be kept: its save said no (and says why), or it has typing and no `keep` (it decides something, like
+   an approval, which Done never does for anyone). Then the sheet stays as it is. */
+export function keepSheet() {
+  if (!sheetOpen || sheetKeep === true || formState() === sheetSnap) return true;
+  if (typeof sheetKeep !== 'function') { toast('Finish what’s open first, or close it.'); return false; }
+  const seq = sheetSeq;
+  try { sheetKeep(); } catch (e) { console.error(e); return false; }
+  return !sheetOpen || sheetSeq !== seq ? 'kept' : false;
 }
 function setInert(on) {
   const a = $('#app'); if (!a) return;
@@ -80,7 +107,7 @@ export function closeSheet(silent) {
   $('#sheet-root').innerHTML = '';
   document.body.classList.remove('locked');
   setInert(false);
-  const cb = sheetOnClose; sheetOnClose = null;
+  const cb = sheetOnClose; sheetOnClose = null; sheetKeep = null;
   let done = Promise.resolve();
   if (!silent && history.state && history.state.sheet) {
     done = new Promise((resolve) => { pendingBack = resolve; setTimeout(() => { if (pendingBack === resolve) { pendingBack = null; resolve(); } }, 400); });

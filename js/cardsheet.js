@@ -1,10 +1,12 @@
 // Card detail and every editor for book content (cards, checklist items, lists, jobs, the day, training).
+// The editors open only in setup mode (mode.js); each hands its Save to the sheet as `keep`, for Done.
 
 import { app } from './app.js';
 import { S, B, edit, save, card, catName, roleName, blocks } from './state.js';
 import { esc, withBlanks, uid, slug, todayKey, lines, copyText, fmt12, toMin, $, $$, clone } from './util.js';
 import { ICON, openSheet, closeSheet, toast, armed, field, input, textarea, opts } from './ui.js';
 import { printWhat } from './print.js';
+import { setupOn } from './mode.js';
 
 /* ---------- card detail ---------- */
 export function cardBody(c) {
@@ -42,7 +44,7 @@ export function openCard(id) {
     body: cardBody(c),
     foot: '<button class="btn ghost" data-act="card-copy" data-id="' + esc(c.id) + '">' + ICON.copy + ' Copy</button>' +
       (c.private ? '' : '<button class="btn ghost" data-act="print-card" data-id="' + esc(c.id) + '">' + ICON.print + ' Print</button>') +
-      '<button class="btn" data-act="card-edit" data-id="' + esc(c.id) + '">' + ICON.pencil + ' Edit</button>'
+      (setupOn() ? '<button class="btn" data-act="card-edit" data-id="' + esc(c.id) + '">' + ICON.pencil + ' Edit</button>' : '')
   });
 }
 
@@ -63,7 +65,8 @@ function editCard(id, presetCat) {
       '<label class="checkline"><input type="checkbox" id="ce-draft"' + (c.draft ? ' checked' : '') + '><span>Draft (left off staff printouts)</span></label>' +
     '</div>',
     foot: (id ? '<button class="btn danger" data-act="card-del" data-id="' + esc(id) + '">' + ICON.trash + ' Delete</button>' : '') +
-      '<button class="btn primary" data-act="card-save" data-id="' + esc(id || '') + '">Save</button>'
+      '<button class="btn primary" data-act="card-save" data-id="' + esc(id || '') + '">Save</button>',
+    keep: () => saveCard(id || '')
   });
 }
 function saveCard(id) {
@@ -101,7 +104,8 @@ function editTask(id, listId, blockId) {
       field('te-card', 'How-to card', '<select id="te-card">' + opts(cardOpts, t.card || '') + '</select>', 'Optional. Adds a “How” button.') +
     '</div>',
     foot: (id ? '<button class="btn danger" data-act="task-del" data-id="' + esc(id) + '" aria-label="Delete item">' + ICON.trash + '</button><button class="btn ghost" data-act="task-move" data-id="' + esc(id) + '" data-dir="-1" aria-label="Move up">' + ICON.up + '</button><button class="btn ghost" data-act="task-move" data-id="' + esc(id) + '" data-dir="1" aria-label="Move down">' + ICON.down + '</button>' : '') +
-      '<button class="btn primary" data-act="task-save" data-id="' + esc(id || '') + '" data-list="' + esc(t.list) + '">Save</button>'
+      '<button class="btn primary" data-act="task-save" data-id="' + esc(id || '') + '" data-list="' + esc(t.list) + '">Save</button>',
+    keep: () => saveTask(id || '', t.list)
   });
 }
 function saveTask(id, listId) {
@@ -148,7 +152,8 @@ function editList(id) {
       '<label class="checkline"><input type="checkbox" id="le-std"' + (l.standards ? ' checked' : '') + '><span>Standards, not a checklist (no tick boxes)</span></label>' +
       '<label class="checkline"><input type="checkbox" id="le-draft"' + (l.draft ? ' checked' : '') + '><span>Draft (left off staff printouts)</span></label>' +
     '</div>',
-    foot: (id ? '<button class="btn danger" data-act="list-del" data-id="' + esc(id) + '">' + ICON.trash + ' Delete</button>' : '') + '<button class="btn primary" data-act="list-save" data-id="' + esc(id || '') + '">Save</button>'
+    foot: (id ? '<button class="btn danger" data-act="list-del" data-id="' + esc(id) + '">' + ICON.trash + ' Delete</button>' : '') + '<button class="btn primary" data-act="list-save" data-id="' + esc(id || '') + '">Save</button>',
+    keep: () => saveList(id || '')
   });
 }
 function saveList(id) {
@@ -179,7 +184,8 @@ function editAsg(id, shift) {
       '<label class="checkline"><input type="checkbox" id="ae-by"' + (a.by ? ' checked' : '') + '><span>The time is a deadline (“by 3:30”), not a start time</span></label>' +
       field('ae-card', 'How-to card', '<select id="ae-card">' + opts(cardOpts, a.card || '') + '</select>') +
     '</div>',
-    foot: (id ? '<button class="btn danger" data-act="asg-del" data-id="' + esc(id) + '">' + ICON.trash + ' Delete</button>' : '') + '<button class="btn primary" data-act="asg-save" data-id="' + esc(id || '') + '">Save</button>'
+    foot: (id ? '<button class="btn danger" data-act="asg-del" data-id="' + esc(id) + '">' + ICON.trash + ' Delete</button>' : '') + '<button class="btn primary" data-act="asg-save" data-id="' + esc(id || '') + '">Save</button>',
+    keep: () => saveAsg(id || '')
   });
 }
 function saveAsg(id) {
@@ -205,7 +211,8 @@ function editBlocks() {
       field('be-pm', 'PM shift starts', '<input id="be-pm" type="time" value="' + esc(d.pmStart || '13:00') + '">', 'Splits AM and PM', 'half') +
       field('be-end', 'Day ends', '<input id="be-end" type="time" value="' + esc(d.end || '21:00') + '">', '', 'half') +
     '</div><div id="blk-rows">' + blkRowsHTML() + '</div><button class="btn small" data-act="blk-add">' + ICON.plus + ' Add block</button>',
-    foot: '<button class="btn primary" data-act="blk-save">Save</button>'
+    foot: '<button class="btn primary" data-act="blk-save">Save</button>',
+    keep: () => saveBlocks()
   });
 }
 function blkRowsHTML() {
@@ -227,8 +234,9 @@ function saveBlocks() {
 let skRows = null;
 function editSkills() {
   skRows = clone(B().training || []);
-  openSheet({ eyebrow: 'Training', title: 'Skills to sign off', wide: true, body: '<div id="sk-rows">' + skRowsHTML() + '</div><button class="btn small" data-act="sk-add">' + ICON.plus + ' Add skill</button>', foot: '<button class="btn primary" data-act="sk-save">Save</button>' });
+  openSheet({ eyebrow: 'Training', title: 'Skills to sign off', wide: true, body: '<div id="sk-rows">' + skRowsHTML() + '</div><button class="btn small" data-act="sk-add">' + ICON.plus + ' Add skill</button>', foot: '<button class="btn primary" data-act="sk-save">Save</button>', keep: () => saveSkills() });
 }
+function saveSkills() { syncSk(); const rows = skRows.filter((s) => String(s.text || '').trim()).map((s) => ({ id: s.id || uid('k'), text: s.text.trim(), card: s.card || null })); edit('book', (b) => { b.training = rows; }); closeSheet(); toast('Skills saved.'); app.render(); }
 function skRowsHTML() {
   const cardOpts = [['', 'No card']].concat(B().cards.map((c) => [c.id, c.title]));
   return skRows.map((s, i) => '<div class="sk-row"><input id="sk' + i + '" aria-label="Skill" value="' + esc(s.text) + '"><button class="icon-b" data-act="sk-del" data-i="' + i + '" aria-label="Remove">' + ICON.close + '</button><select id="skc' + i + '" aria-label="Card">' + opts(cardOpts, s.card || '') + '</select></div>').join('');
@@ -269,6 +277,6 @@ export const acts = {
   'skills-edit': () => editSkills(),
   'sk-add': () => { syncSk(); skRows.push({ id: uid('k'), text: '', card: null }); $('#sk-rows').innerHTML = skRowsHTML(); },
   'sk-del': (el) => { syncSk(); skRows.splice(+el.dataset.i, 1); $('#sk-rows').innerHTML = skRowsHTML(); },
-  'sk-save': () => { syncSk(); const rows = skRows.filter((s) => String(s.text || '').trim()).map((s) => ({ id: s.id || uid('k'), text: s.text.trim(), card: s.card || null })); edit('book', (b) => { b.training = rows; }); closeSheet(); toast('Skills saved.'); app.render(); }
+  'sk-save': () => saveSkills()
 };
 export { roleName };

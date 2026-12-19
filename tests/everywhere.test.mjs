@@ -85,6 +85,7 @@ if (!MODE) {
   await new Promise((r) => setTimeout(r, 200));
   const { app } = await import(path.join(dir, 'js/app.js'));
   const { S, B, K } = await import(path.join(dir, 'js/state.js'));
+  const { setSetup } = await import(path.join(dir, 'js/mode.js')); // the editors show in setup mode
 
   const raw = [], broke = []; let seen = 0, screens = 0;
   const scan = (where, html) => {
@@ -94,7 +95,7 @@ if (!MODE) {
     if (i >= 0) raw.push({ where, near: html.slice(Math.max(0, i - 90), i + 20) });
     if (/Something went wrong/.test(html)) broke.push(where);
   };
-  const view = (where) => scan(where, mk('view').innerHTML + mk('top-in').innerHTML + mk('nav-in').innerHTML + mk('banner-root').innerHTML);
+  const view = (where) => scan(where, mk('view').innerHTML + mk('top-in').innerHTML + mk('setup-root').innerHTML + mk('nav-in').innerHTML + mk('banner-root').innerHTML);
   const fake = (data) => ({ dataset: data, disabled: false, innerHTML: '', textContent: '', value: '', classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, removeAttribute() {}, getAttribute: () => null, focus() {} });
   const sheet = (a, data = {}) => { mk('sheet-root').innerHTML = ''; try { app.acts[a](fake(data)); } catch (e) { /* an id the soak broke: nothing to draw */ } scan('sheet ' + a, mk('sheet-root').innerHTML); };
   const go = async (h) => { location.hash = h; await new Promise((r) => setTimeout(r, 5)); };
@@ -105,16 +106,17 @@ if (!MODE) {
   routes.push('#book/packet');
   (B().lists || []).forEach((l) => routes.push('#book/list/' + l.id));
   for (const h of routes) { await go(h); view(h); }
-  for (const h of routes.filter((x) => x.startsWith('#book'))) { await go(h); app.ui.editing = true; app.renderView(); view(h + ' (editing)'); }
-  await go('#book/map/' + v0.id + '/' + v0.rooms[0].id); app.ui.editing = true;
+  setSetup(true);
+  for (const h of routes) { await go(h); view(h + ' (setup mode)'); }
+  await go('#book/map/' + v0.id + '/' + v0.rooms[0].id);
   try { app.acts['map-sel'](fake({ id: v0.rooms[0].items[0].id })); } catch (e) { /* soaked id */ } view('floor plan, a table picked');
   sheet('map-room-edit'); sheet('map-ver-edit', { id: v0.id });
-  await go('#book/allergens'); app.ui.editing = true; app.renderView();
+  await go('#book/allergens');
   M.rows.forEach((r) => sheet('c3-row', { id: r.id }));
   M.kitchen.forEach((k) => sheet('c3-kit', { id: k.id }));
   ['fish', 'dairy', 'gluten', 'nuts'].forEach((a) => sheet('c3-note', { id: a }));
   sheet('c3-stamp');
-  app.ui.editing = false; app.renderView();
+  setSetup(false); app.renderView();
   M.rows.slice(0, 6).forEach((r) => sheet('c3-row', { id: r.id }));
   const pages = await import(path.join(dir, 'js/card3pages.js')), c3 = await import(path.join(dir, 'js/card3.js'));
   scan('card pages', pages.allPages(M));
@@ -122,7 +124,9 @@ if (!MODE) {
   M.rows[0].name += 'x'; M.checkedBefore = { name: 'Chef' + MARK, date: '2026-01-10' + MARK }; app.renderView(); view('card, changed since the check');
   await go('#count/items');
   for (const s of ['often', 'az', 'order']) { app.acts['item-sort'](fake({ id: s })); app.renderView(); view('items, sorted ' + s); }
-  inv.lines.forEach((l) => { sheet('item-open', { id: l.id }); sheet('inv-how', { line: l.id }); }); // a line's panel, and its size tapped
+  inv.lines.forEach((l) => sheet('item-open', { id: l.id })); // a line's panel, in daily mode
+  setSetup(true);
+  inv.lines.forEach((l) => { sheet('item-open', { id: l.id }); sheet('inv-how', { line: l.id }); }); // …in setup mode, and its size tapped
   await go('#count');
   app.acts['count-room'](fake({ id: 'kitchen' })); app.acts['count-new'](fake({})); view('count, second room'); app.acts['count-new-no'](fake({})); app.acts['count-room'](fake({ id: 'servery' }));
   inv.lines.forEach((l) => sheet('inv-how', { line: l.id })); inv.cats.forEach((c) => sheet('cat-rename', { id: c.id }));
@@ -130,12 +134,13 @@ if (!MODE) {
   S.msgs['order-sent'] = { __daily: true, __day: 'x' + MARK, lines: Object.assign(Object.fromEntries(inv.lines.map((l) => [l.id, [99, 'box' + MARK, 'Was' + MARK]])), { ['gone' + MARK]: [1, 'box' + MARK, 'Gone' + MARK] }) };
   await go('#count/order'); view('order, changed since the message was copied'); delete S.msgs['order-sent'];
   (B().cards || []).forEach((c) => { sheet('open-card', { id: c.id }); sheet('card-edit', { id: c.id }); });
+  setSetup(false); (B().cards || []).forEach((c) => sheet('open-card', { id: c.id })); setSetup(true);
   (S.state.local.follow || []).forEach((f) => { sheet('ask-edit', { id: f.id }); sheet('ask-answer', { id: f.id }); });
   // Sidework: every editor and How sheet, the position picker, Now's block (a block that spans the day,
   // live and not), the Floor panel with everyone given a position, Plan a day with nobody off, an undo.
   {
     const Wd = S.side.local, side = await import(path.join(dir, 'js/views/side.js'));
-    await go('#book/sidework'); app.ui.editing = true; app.renderView();
+    await go('#book/sidework');
     (Wd.tasks || []).forEach((t) => { sheet('sw-task', { id: t.id }); sheet('sw-how', { id: t.id }); sheet('sw-blank', { what: 'task', id: t.id }); });
     (Wd.procedures || []).forEach((p) => { sheet('sw-proc', { id: p.id }); sheet('sw-blank', { what: 'procedure', id: p.id }); });
     (Wd.positions || []).forEach((p) => { sheet('sw-pos-edit', { id: p.id }); sheet('sw-blank', { what: 'position', id: p.id }); });
@@ -147,7 +152,7 @@ if (!MODE) {
     }
     S.floor.people.forEach((p, i) => { p.pos = (Wd.positions[i] || {}).id; });
     await go('#lead/floor'); view('floor, with positions');
-    for (const id of ['tasks', 'setup', 'plan']) { await go('#book/sidework' + (id === 'tasks' ? '' : '/' + id)); app.ui.editing = true; app.renderView(); view('sidework ' + id + ' (editing)'); }
+    for (const id of ['tasks', 'setup', 'plan']) { await go('#book/sidework' + (id === 'tasks' ? '' : '/' + id)); view('sidework ' + id + ' (setup mode)'); }
     try { app.acts['sw-reorder'](fake({ id: (Wd.procedures[0] || {}).id })); app.renderView(); view('sidework, reordering'); } catch (e) { /* soaked id */ }
     try { sheet('sw-task', { id: Wd.tasks[0].id }); app.acts['sw-del'](fake({})); app.acts['sw-del'](Object.assign(fake({}), { dataset: { armed: '1' } })); app.renderView(); view('sidework, undo after a delete'); } catch (e) { /* soaked id */ }
     await go('#lead'); view('follow-ups with sidework blanks');
@@ -156,32 +161,35 @@ if (!MODE) {
   // editor, Add, the approval sheet, a card approved by a name that's markup, and a card with a room that's closed or gone.
   {
     const pkm = await import(path.join(dir, 'js/packet.js')), pack = await import(path.join(dir, 'js/views/pack.js'));
-    await go('#book/packet'); app.ui.editing = true; app.renderView(); view('packet list (editing)');
+    await go('#book/packet'); view('packet list (setup mode)');
     for (const c of K().cards || []) {
       if (!c || typeof c.id !== 'string') continue;
-      await go('#book/packet/' + c.id); app.ui.editing = true; app.renderView(); view('packet card (editing)');
+      await go('#book/packet/' + c.id); view('packet card (setup mode)');
       sheet('pk-card', { id: c.id }); sheet('pk-approve', { id: c.id });
       for (const side of ['front', 'back']) {
-        app.acts['pk-side'](fake({ id: side })); app.renderView(); view('packet card, ' + side + ' (editing)');
+        app.acts['pk-side'](fake({ id: side })); app.renderView(); view('packet card, ' + side + ' (setup mode)');
         sheet('pk-add', { side, panel: '1' });
         for (const b of (c.sides && Array.isArray(c.sides[side]) ? c.sides[side] : [])) if (b && typeof b.id === 'string') { sheet('pk-block', { id: b.id }); sheet('pk-blank', { card: c.id, id: b.id }); }
       }
-      app.ui.editing = false;
+      setSetup(false);
       await go('#book/packet/' + c.id + '/pages'); view('packet pages');
       pkm.approve(c.id, 'Sam' + MARK, '2026-01-10'); view('packet pages, approved');
       await go('#book/packet/' + c.id); view('packet card, approved'); await go('#book/packet'); view('packet list, approved');
       pack.setFit(c.id, [{ side: 'front', panel: 2, px: 50 }, { side: 'back', panel: 1, px: 10 }]); view('packet list, over');
       await go('#book/packet/' + c.id + '/pages'); view('packet pages, over'); sheet('print', { kind: 'pcard', id: c.id });
+      setSetup(true);
     }
     sheet('print', { kind: 'packet' });
     await go('#lead'); view('follow-ups with packet blanks');
   }
+  setSetup(true);
   (S.floor.people || []).forEach((p) => sheet('fp-edit', { id: p.id }));
   (S.trainees || []).forEach((t) => sheet('tr-open', { id: t.id }));
   (B().assignments || []).forEach((a) => sheet('asg-edit', { id: a.id }));
   (B().lists || []).forEach((l) => sheet('list-edit', { id: l.id }));
   (B().tasks || []).forEach((t) => sheet('task-edit', { id: t.id }));
   for (const a of ['card-new', 'asg-new', 'list-new', 'blocks-edit', 'skills-edit', 'fp-edit', 'print-menu']) sheet(a);
+  setSetup(false);
   await go('#lead/msgs');
   Array.from(mk('view').innerHTML.matchAll(/data-act="open-tmpl" data-id="([^"]+)"/g)).forEach((m) => sheet('open-tmpl', { id: m[1].replace(/&lt;u&gt;MARK&lt;\/u&gt;/g, MARK) }));
   S.shift.held = [{ key: '2026-01-14|PM' + MARK, notes: [{ id: 'nh1', t: '18:05', tag: 'equip' + MARK, text: 'Ice' + MARK }], f: {}, sentAt: null }];

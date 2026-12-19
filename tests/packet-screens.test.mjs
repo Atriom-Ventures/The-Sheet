@@ -44,6 +44,7 @@ const pk = await import(path.join(dir, 'js/packet.js'));
 const { isStale } = await import(path.join(dir, 'js/print.js'));
 const pack = await import(path.join(dir, 'js/views/pack.js'));
 const { fmtRev } = await import(path.join(dir, 'js/util.js'));
+const { setSetup } = await import(path.join(dir, 'js/mode.js'));
 
 const fake = (data, extra) => Object.assign({ dataset: data || {}, disabled: false, innerHTML: '', textContent: '', value: '', type: 'text', checked: false, id: '', classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, removeAttribute() {}, getAttribute: () => null, focus() {} }, extra || {});
 const act = (a, data) => app.acts[a](fake(data));
@@ -60,7 +61,7 @@ const fresh = (id) => pk.card(id);
 const count = (s, re) => (s.match(re) || []).length;
 const order = (html, ...names) => names.map((n) => html.indexOf(n)).every((x, i, a) => x >= 0 && (i === 0 || x > a[i - 1]));
 const twice = (a, data) => { const el = fake(data); app.acts[a](el); app.acts[a](el); };
-const ed = async (h) => { const v = await go(h); app.ui.editing = true; return view() || v; };
+const ed = async (h) => { const v = await go(h); setSetup(true); return view() || v; }; // the packet's editors are setup mode's (mode.js)
 
 console.log('\n1. Book → Packet');
 let v = await go('#book/packet');
@@ -160,10 +161,10 @@ edit('packet', (d) => {
 });
 const html = [await go('#book/packet'), await go('#book/packet/k-when'), await go('#book/packet/k-when/pages')].join('');
 check(!html.includes(MARK) && html.includes('&lt;u&gt;MARK&lt;/u&gt;'), 'names, titles, words, chips, codes, values and captions come out as text');
-app.ui.editing = true; app.renderView();
+setSetup(true); app.renderView();
 for (const id of ['b-p-yes', 'b-head', 'b-own', 'b-p-wash', 'b-codes', 'b-desk', 'b-map-patio']) { clear(); act('pk-block', { id }); check(!sheetHTML().includes(MARK) && sheetHTML().length > 100, 'the editor for ' + id + ' shows it as text'); }
 clear(); act('pk-card', { id: 'k-when' }); check(!sheetHTML().includes(MARK) && /MARK/.test(sheetHTML()), '…and the card’s own editor');
-app.ui.editing = false;
+setSetup(false);
 S.packet.local = JSON.parse(snap);
 
 console.log('\n7. Editing a block, one field at a time');
@@ -339,11 +340,11 @@ mk('pk-ap-name').value = 'Sam'; mk('pk-ap-date').value = '2026-01-15';
 act('pk-approve-save', { id: 'k-start' });
 check(!pk.isApproved('k-start') && /changed/i.test(toastText()) && sheetHTML() === '', 'a card that changed while the approval sheet was open isn’t approved: the approver hasn’t seen the new words');
 edit('packet', (d) => { pk.setField(d, 'a-greet', 'title', 'Greeting'); });
-app.ui.editing = false;
+setSetup(false);
 
 console.log('\n11. A key that can only read the Training repo');
 S.settings.perm.train = { push: false };
-app.ui.editing = true;
+setSetup(true);
 v = await go('#book/packet');
 check(/View only/.test(v) && /data-act="pk-open"/.test(v) && /data-act="print" data-kind="packet"/.test(v), 'the list says View only, and still opens and prints');
 v = await go('#book/packet/k-when');
@@ -357,7 +358,7 @@ const k0 = JSON.stringify(K());
 act('pk-add-kind', { kind: 'bullets' }); act('pk-del', {}); act('pk-move', { panel: '2' }); act('pk-save'); act('pk-approve-save', { id: 'k-when' }); act('pk-unapprove', { id: 'k-when' }); act('pk-undo');
 check(JSON.stringify(K()) === k0, 'and no action writes a thing');
 S.settings.perm.train = { push: true };
-app.ui.editing = false;
+setSetup(false);
 
 console.log('\n12. Fit');
 v = await go('#book/packet/k-when');

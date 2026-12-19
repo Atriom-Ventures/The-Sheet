@@ -1,4 +1,4 @@
-// The Book: checklists, how-to cards, the assignment sheet and the shape of the day. Editable in place.
+// The Book: checklists, how-to cards, the assignment sheet and the shape of the day. Editable in place in setup mode (mode.js).
 
 import { app } from '../app.js';
 import { S, B, save, tasksOf, blocks, isTicked, card, allCards, catName, roleName, hasBook, revOf } from '../state.js';
@@ -10,6 +10,7 @@ import * as c3 from './card.js';
 import * as side from './side.js';
 import * as pack from './pack.js';
 import { cards as packetCards } from '../packet.js';
+import { setupOn } from '../mode.js';
 
 let q = '', cat = 'all', sheetShift = 'am';
 
@@ -17,8 +18,7 @@ const SUBS = [['lists', 'Checklists'], ['cards', 'Cards'], ['sheet', 'Sheet'], [
 
 function topBar(sub) {
   return '<div class="view-top">' + seg('go-sub', SUBS, sub === 'allergens' ? 'packet' : sub) +
-    '<div class="view-acts"><button class="pill-b' + (app.ui.editing ? ' on' : '') + '" data-act="edit-toggle" aria-pressed="' + app.ui.editing + '">' + ICON.pencil + (app.ui.editing ? ' Done' : ' Edit') + '</button>' +
-    '<button class="pill-b" data-act="print-menu">' + ICON.print + ' Print</button></div></div>';
+    '<div class="view-acts"><button class="pill-b" data-act="print-menu">' + ICON.print + ' Print</button></div></div>';
 }
 export function whenText(l) {
   if (l.byBlock) return 'Through the day, by time.';
@@ -42,7 +42,7 @@ function listsView() {
   const orphan = ls.filter((l) => !B().roles.some((r) => r.id === l.role));
   if (orphan.length) h += '<h2 class="sec-h">Other</h2><ul class="card-list">' + orphan.map((l) => '<li><button class="card-row" data-act="go" data-id="#book/list/' + esc(l.id) + '"><span class="c-title">' + esc(l.name) + '</span></button></li>').join('') + '</ul>';
   if (!ls.length) h += empty('No checklists yet.');
-  if (app.ui.editing) h += '<div class="edit-row"><button class="btn small" data-act="list-new">' + ICON.plus + ' New checklist</button></div>';
+  if (setupOn()) h += '<div class="edit-row"><button class="btn small" data-act="list-new">' + ICON.plus + ' New checklist</button></div>';
   return h;
 }
 function listView(id) {
@@ -57,23 +57,23 @@ function listView(id) {
   }
   h += '<div class="row-actions">' + (l.standards ? '' : '<button class="btn small ghost" data-act="list-clear" data-id="' + esc(l.id) + '">Clear ticks</button><button class="btn small ghost" data-act="list-copy" data-id="' + esc(l.id) + '">' + ICON.copy + ' Status</button>') +
     '<button class="btn small ghost" data-act="print" data-kind="list" data-id="' + esc(l.id) + '">' + ICON.print + ' Print</button>' +
-    (app.ui.editing ? '<button class="btn small" data-act="list-edit" data-id="' + esc(l.id) + '">' + ICON.pencil + ' List</button>' : '') + '</div>';
-  const row = l.standards ? stdRow : taskRow;
+    (setupOn() ? '<button class="btn small" data-act="list-edit" data-id="' + esc(l.id) + '">' + ICON.pencil + ' List</button>' : '') + '</div>';
+  const ed = setupOn(), row = (t) => (l.standards ? stdRow : taskRow)(t, ed);
   if (l.byBlock) {
     const known = new Set();
     blocks().forEach((b) => {
       known.add(b.id);
       const g = its.filter((t) => t.block === b.id);
-      if (!g.length && !app.ui.editing) return;
+      if (!g.length && !ed) return;
       h += '<div class="row-h"><h3 class="sec-h">' + esc(b.name) + ' <span class="mono small">' + fmt12(b.s) + '</span></h3><span class="mono cnt" data-cnt="' + esc(l.id) + '">' + (l.standards ? '' : countText(g)) + '</span></div>';
       h += g.length ? '<ul class="tasks">' + g.map(row).join('') + '</ul>' : '';
-      if (app.ui.editing) h += '<div class="edit-row"><button class="btn small" data-act="task-add" data-list="' + esc(l.id) + '" data-block="' + esc(b.id) + '">' + ICON.plus + ' Add to ' + esc(b.name) + '</button></div>';
+      if (ed) h += '<div class="edit-row"><button class="btn small" data-act="task-add" data-list="' + esc(l.id) + '" data-block="' + esc(b.id) + '">' + ICON.plus + ' Add to ' + esc(b.name) + '</button></div>';
     });
     const other = its.filter((t) => !known.has(t.block));
     if (other.length) h += '<div class="row-h"><h3 class="sec-h">Any time</h3><span class="mono cnt" data-cnt="' + esc(l.id) + '">' + countText(other) + '</span></div><ul class="tasks">' + other.map(row).join('') + '</ul>';
   } else {
     h += its.length ? '<div class="row-h sr"><span data-cnt="' + esc(l.id) + '"></span></div><ul class="tasks">' + its.map(row).join('') + '</ul>' : empty('No items yet.');
-    if (app.ui.editing) h += '<div class="edit-row"><button class="btn small" data-act="task-add" data-list="' + esc(l.id) + '">' + ICON.plus + ' Add item</button></div>';
+    if (ed) h += '<div class="edit-row"><button class="btn small" data-act="task-add" data-list="' + esc(l.id) + '">' + ICON.plus + ' Add item</button></div>';
   }
   return h;
 }
@@ -90,7 +90,7 @@ function cardsView() {
   let h = '<div class="search"><label class="sr" for="card-q">Search cards</label><input id="card-q" type="search" data-search="cards" placeholder="Search cards" value="' + esc(q) + '" autocomplete="off"></div>';
   h += '<div class="chips">' + chip('card-cat', 'all', 'All', cat === 'all') + B().cats.map((c) => chip('card-cat', c.id, c.name, cat === c.id)).join('') + chip('card-cat', 'draft', 'Drafts', cat === 'draft') + '</div>';
   h += '<ul class="card-list" id="card-list">' + cardRows() + '</ul>';
-  if (app.ui.editing) h += '<div class="edit-row"><button class="btn small" data-act="card-new" data-cat="' + esc(cat !== 'all' && cat !== 'draft' ? cat : '') + '">' + ICON.plus + ' New card</button></div>';
+  if (setupOn()) h += '<div class="edit-row"><button class="btn small" data-act="card-new" data-cat="' + esc(cat !== 'all' && cat !== 'draft' ? cat : '') + '">' + ICON.plus + ' New card</button></div>';
   return h;
 }
 function cardRows() {
@@ -103,11 +103,11 @@ function cardRows() {
 
 /* ---------- assignment sheet ---------- */
 function sheetView() {
-  const items = B().assignments.filter((a) => a.shift === sheetShift);
+  const items = B().assignments.filter((a) => a.shift === sheetShift), ed = setupOn();
   let h = '<p class="muted">The jobs on the daily assignment sheet. Pick yours on the Now screen, or print a blank sheet for the lead to fill in.</p>';
   h += seg('sheet-shift', [['am', 'AM'], ['pm', 'PM'], ['all', 'Everyone']], sheetShift);
-  h += items.length ? '<ul class="tasks">' + items.map((a) => '<li class="task"><span class="stdrow"><span class="std-mark"></span><span class="t-text">' + withBlanks(a.text) + (a.time ? '<span class="t-meta"><span class="when mono">' + (a.by ? 'by ' : '') + fmt12(toMin(a.time)) + '</span></span>' : '') + '</span></span>' + howBtn(a.card) + (app.ui.editing ? '<button class="icon-b" data-act="asg-edit" data-id="' + esc(a.id) + '" aria-label="Edit">' + ICON.pencil + '</button>' : '') + '</li>').join('') + '</ul>' : empty('No jobs here yet.', true);
-  h += '<div class="row-actions">' + (app.ui.editing ? '<button class="btn small" data-act="asg-new" data-shift="' + sheetShift + '">' + ICON.plus + ' Add job</button>' : '') + (S.settings.showJobs ? '<button class="btn small ghost" data-act="pick">Pick my jobs</button>' : '') + '<button class="btn small ghost" data-act="print" data-kind="sheet">' + ICON.print + ' Blank sheet</button></div>';
+  h += items.length ? '<ul class="tasks">' + items.map((a) => '<li class="task"><span class="stdrow"><span class="std-mark"></span><span class="t-text">' + withBlanks(a.text) + (a.time ? '<span class="t-meta"><span class="when mono">' + (a.by ? 'by ' : '') + fmt12(toMin(a.time)) + '</span></span>' : '') + '</span></span>' + howBtn(a.card) + (ed ? '<button class="icon-b" data-act="asg-edit" data-id="' + esc(a.id) + '" aria-label="Edit">' + ICON.pencil + '</button>' : '') + '</li>').join('') + '</ul>' : empty('No jobs here yet.', true);
+  h += '<div class="row-actions">' + (ed ? '<button class="btn small" data-act="asg-new" data-shift="' + sheetShift + '">' + ICON.plus + ' Add job</button>' : '') + (S.settings.showJobs ? '<button class="btn small ghost" data-act="pick">Pick my jobs</button>' : '') + '<button class="btn small ghost" data-act="print" data-kind="sheet">' + ICON.print + ' Blank sheet</button></div>';
   return h;
 }
 
@@ -117,7 +117,7 @@ function dayView() {
   let h = '<p class="muted">The shape of the day. The Now screen follows it.</p>';
   h += bl.length ? '<ol class="day-list">' + bl.map((b) => '<li><span class="mono day-t">' + fmt12(b.s) + '</span><div><b>' + esc(b.name) + '</b>' + (b.focus ? '<p>' + esc(b.focus) + '</p>' : '') + '</div></li>').join('') + '</ol>' : empty('No time blocks yet.');
   h += '<p class="hint">PM shift starts at ' + fmt12(toMin((B().day || {}).pmStart) || 780) + '. Day ends at ' + fmt12(toMin((B().day || {}).end) || 1260) + '.</p>';
-  if (app.ui.editing) h += '<div class="edit-row"><button class="btn small" data-act="blocks-edit">' + ICON.pencil + ' Edit the day</button></div>';
+  if (setupOn()) h += '<div class="edit-row"><button class="btn small" data-act="blocks-edit">' + ICON.pencil + ' Edit the day</button></div>';
   return h;
 }
 
@@ -159,7 +159,6 @@ function printMenu() {
 
 export const acts = {
   'go-sub': (el) => app.go('#book/' + el.dataset.id),
-  'edit-toggle': () => { app.ui.editing = !app.ui.editing; app.renderView(); toast(app.ui.editing ? 'Editing. Tap the pencil on anything to change it.' : 'Done editing.'); },
   'card-cat': (el) => { cat = el.dataset.id; app.renderView(); },
   'sheet-shift': (el) => { sheetShift = el.dataset.id; app.renderView(); },
   'print-menu': () => printMenu(),

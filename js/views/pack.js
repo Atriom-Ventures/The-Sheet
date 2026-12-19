@@ -4,7 +4,8 @@
 // file only draws what they hand back and writes edits one field at a time.
 //
 // A sheet works on a copy and writes back only the fields that changed (setField), so a sync that lands while
-// it's open is never undone. Anything read from the file goes into the page through esc().
+// it's open is never undone. Anything read from the file goes into the page through esc(). Editing and approving
+// are setup mode's (mode.js).
 
 import { app } from '../app.js';
 import { K, M, edit as stateEdit } from '../state.js';
@@ -16,10 +17,11 @@ import { pageHTML, blankPage, sidesOf, SIDE_NAME, measure, loadFonts, cardRev } 
 import { pageHTML as c3Page } from '../card3pages.js';
 import { liveId, findV, roomsOf } from './maps.js';
 import * as c3 from './card.js';
+import { setupOn, setSetup } from '../mode.js';
 
 const str = (v) => (v == null || typeof v === 'object' ? '' : String(v));
 const ro = () => !canWrite('packet');
-const ed = () => app.ui.editing && !ro();
+const ed = () => setupOn() && !ro();
 const VIEW_ONLY = 'View only: your access to the training repo can’t change the packet.';
 const isDay = (v) => /^\d{4}-\d\d-\d\d$/.test(str(v));
 const nameOf = (c) => c.name || 'Untitled card';
@@ -89,7 +91,7 @@ function fitBanner(c) {
 const stateHTML = (c) => (c.approval ? '<span class="pk-state ok">Approved by ' + esc(c.approval.name) + ', ' + esc(fmtRev(c.approval.date)) + '</span>' : '<span class="pk-state draft">Draft</span>');
 const swatch = (c) => '<span class="pk-sw" style="background:' + (c.accent ? esc(c.accent) : 'var(--line-strong)') + '" aria-hidden="true"></span>';
 const viewOnlyNote = () => '<p class="note pk-ro"><b>View only.</b> Your access to the training repo can’t change the packet. You can still look at the cards and print them.</p>';
-const undoBar = () => (undo ? '<div class="sw-undo" role="status"><span>' + esc(undo.text) + '</span><button class="btn small" data-act="pk-undo">Undo</button></div>' : '');
+const undoBar = () => (undo && ed() ? '<div class="sw-undo" role="status"><span>' + esc(undo.text) + '</span><button class="btn small" data-act="pk-undo">Undo</button></div>' : '');
 const noCard = () => empty('That card isn’t in the packet anymore. <button class="link inline" data-act="go" data-id="#book/packet">Packet</button>');
 
 /* ---------- Book → Packet ---------- */
@@ -260,7 +262,8 @@ function openBlock(id) {
   ES = { type: 'block', id, kind: at.block.kind, base: clone(base), cur: clone(base) };
   openSheet({
     eyebrow: nameOf(at.card) + ' · ' + SIDE_NAME[at.side] + ', ' + pk.PANEL_NAMES[at.panel].toLowerCase(), title: pk.KINDS[at.block.kind].label, body: blockForm(),
-    foot: '<button class="btn danger" data-act="pk-del" data-id="' + esc(id) + '" aria-label="Delete this block">' + ICON.trash + '</button><button class="btn primary" data-act="pk-save" data-id="' + esc(id) + '">Save</button>'
+    foot: '<button class="btn danger" data-act="pk-del" data-id="' + esc(id) + '" aria-label="Delete this block">' + ICON.trash + '</button><button class="btn primary" data-act="pk-save" data-id="' + esc(id) + '">Save</button>',
+    keep: () => save()
   });
 }
 function openCard(id) {
@@ -269,7 +272,7 @@ function openCard(id) {
   if (!c) { toast('That card isn’t in the packet anymore.'); return; }
   const base = cardVals(c);
   ES = { type: 'card', id, kind: '', base: clone(base), cur: clone(base) };
-  openSheet({ eyebrow: 'Card', title: nameOf(c), body: cardForm(), foot: '<button class="btn primary" data-act="pk-save" data-id="' + esc(id) + '">Save</button>' });
+  openSheet({ eyebrow: 'Card', title: nameOf(c), body: cardForm(), foot: '<button class="btn primary" data-act="pk-save" data-id="' + esc(id) + '">Save</button>', keep: () => save() });
 }
 function save() {
   if (ro()) { toast(VIEW_ONLY); return; }
@@ -424,7 +427,8 @@ export const acts = {
   'pk-side': (el) => { side = el.dataset.id === 'back' ? 'back' : 'front'; app.renderView(); },
   'pk-block': (el) => openBlock(el.dataset.id),
   'pk-card': (el) => openCard(el.dataset.id),
-  'pk-blank': (el) => { if (el.dataset.id === el.dataset.card) openCard(el.dataset.id); else openBlock(el.dataset.id); },
+  // A [bracket] blank, from Lead → Follow-ups: setup mode turns on and the editor opens (not with a view-only key).
+  'pk-blank': (el) => { if (ro()) { toast(VIEW_ONLY); return; } if (!setSetup(true)) return; if (el.dataset.id === el.dataset.card) openCard(el.dataset.id); else openBlock(el.dataset.id); },
   'pk-save': () => save(),
   'pk-del': (el) => deleteBlock(el),
   'pk-move': (el) => moveTo(+el.dataset.panel),

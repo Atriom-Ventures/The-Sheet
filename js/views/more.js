@@ -1,4 +1,4 @@
-// More: sync with the private repo, backups, imports, phone settings, links, and erase.
+// More: setup mode, sync with the private repo, backups, imports, phone settings, links, and erase.
 
 import { app } from '../app.js';
 import { S, B, save, flush, eraseAll, dirty, anyDirty, hasBook, hasInv, SYNCED, migrateHistory, whoAmI } from '../state.js';
@@ -9,11 +9,21 @@ import { persist, persisted } from '../db.js';
 import { isCard } from '../card3.js';
 import { readPlan, replacePlan, KINDS as SIDE_KINDS } from '../sidework.js';
 import { readPacket, replacePacket, isPacket, cards as packetCards } from '../packet.js';
+import { setupOn, canSetup } from '../mode.js';
 
 let lastResult = null, persistState = null, showConn = null, setupKind = null;
 const NAMES = { book: 'Book', state: 'Follow-ups and logs', inv: 'Inventory items', counts: 'Saved counts and orders', plans: 'Floor plans', menu: 'Allergen card', side: 'Sidework', packet: 'Training packet' };
 const CONN_LABEL = { book: 'Book', inv: 'Inventory', train: 'Training (floor plans, allergen card, sidework, training packet)' };
 
+/* Setup mode's switch (mode.js). Off whenever the app opens; the bar's Done or this panel turns it off. */
+function modeCard() {
+  const m = appMode();
+  if (m === 'none' || !canSetup()) return '';
+  let h = '<section class="panel"><div class="row-h"><h2 class="sec-h">Setup mode</h2></div>';
+  if (setupOn()) h += '<p><b>Setup mode is on.</b> Changes save as you go. It turns off when you tap Done or close the app.</p><div class="row-actions"><button class="btn" data-act="setup-done">Turn off setup mode</button></div>';
+  else h += '<p class="hint">' + (m === 'inv' ? 'For changing inventory items, sections and how they’re counted. Counting and ordering don’t need it.' : 'For changing checklists, cards, the day, sidework, floor plans, the packet and inventory items. Daily use doesn’t need it.') + '</p><div class="row-actions"><button class="btn" data-act="setup-on">Turn on setup mode</button></div>';
+  return h + '</section>';
+}
 function iosWarning() {
   if (!iosBrowserTab()) return '';
   return '<div class="banner warn static"><strong>Add The Sheet to your Home Screen first.</strong>In Safari, tap Share, then Add to Home Screen. Open it from the new icon and set up there. Anything set up in this Safari tab stays here and won’t carry over.</div>';
@@ -145,7 +155,7 @@ function aboutCard() {
 
 export function render() {
   if (persistState == null) persisted().then((v) => { persistState = !!v; if (app.route.tab === 'more') app.renderView(); });
-  return syncCard() + backupCard() + phoneCard() + linksCard() + aboutCard();
+  return modeCard() + syncCard() + backupCard() + phoneCard() + linksCard() + aboutCard();
 }
 
 /* ---------- backup and import ---------- */

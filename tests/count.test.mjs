@@ -27,12 +27,14 @@ async function phone(name, mem) {
   const stock = await import(path.join(dir, 'js/stock.js'));
   const ui = await import(path.join(dir, 'js/ui.js'));
   const print = await import(path.join(dir, 'js/print.js'));
+  const mode = await import(path.join(dir, 'js/mode.js'));
   app.register(count);
   app.route = { tab: 'count', sub: '', id: '' };
   await st.load();
+  mode.setSetup(true); // changing items is setup mode's (mode.js); counting and ordering work either way
   const fake = (data, value) => ({ dataset: data, value, disabled: false, innerHTML: '', textContent: '', classList: { add() {}, remove() {} }, setAttribute() {}, removeAttribute() {} });
   return {
-    st, S: st.S, count, stock, ui, print,
+    st, S: st.S, count, stock, ui, print, mode,
     act: (a, data = {}) => app.acts[a](fake(data, '')),
     type: (data, value, type) => count.onInput(fake(data, value), { type })
   };

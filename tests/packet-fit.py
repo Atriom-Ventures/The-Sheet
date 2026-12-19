@@ -119,7 +119,9 @@ try:
         ctx.close()
         print('\n3. The editors lay out in a real browser')
         ctx, page = open_app(b, seed, errors, 'book/packet/k-when', 0)
-        page.wait_for_selector('.pk-pn'); page.click('button[data-act="edit-toggle"]'); page.wait_for_selector('[data-act="pk-block"]')
+        page.wait_for_selector('.pk-pn')
+        page.goto(base + 'index.html#more'); page.click('[data-act="setup-on"]'); page.goto(base + 'index.html#book/packet/k-when')  # the editors are setup mode's
+        page.wait_for_selector('[data-act="pk-block"]')
         page.locator('[data-act="pk-block"]').first.click(); page.wait_for_selector('#sheet-root .checkline')
         rows = page.evaluate("[...document.querySelectorAll('#sheet-root .checkline')].map((l) => { const i = l.querySelector('input').getBoundingClientRect(), t = l.querySelector('span').getBoundingClientRect(); return [Math.round((i.top + i.bottom) / 2 - (t.top + t.bottom) / 2), Math.round(i.width), Math.round(i.height), Math.round(t.left - i.right)]; })")
         check(len(rows) >= 3, 'a block’s editor has its tick boxes (%d)' % len(rows))

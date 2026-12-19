@@ -19,13 +19,14 @@ import * as maps from './views/maps.js';
 import * as card from './views/card.js';
 import * as side from './views/side.js';
 import * as pack from './views/pack.js';
+import * as mode from './mode.js';
 
-app.version = '1.16.0';
+app.version = '1.17.0';
 const VIEWS = { now, book, count, lead, more, quick };
 const TABS = [['now', 'Now', ICON.now], ['book', 'Book', ICON.book], ['count', 'Count', ICON.count], ['lead', 'Lead', ICON.lead], ['more', 'More', ICON.more]];
 const INV_TABS = ['count', 'more'];
 const tabsNow = () => (appMode() === 'inv' ? TABS.filter((t) => INV_TABS.includes(t[0])) : TABS);
-[now, book, count, lead, more, quick, cards, shift, msgs, print, maps, card, side, pack].forEach((m) => app.register(m));
+[now, book, count, lead, more, quick, cards, shift, msgs, print, maps, card, side, pack, mode].forEach((m) => app.register(m));
 
 let booted = false;
 /* ---------- routing ---------- */
@@ -57,6 +58,14 @@ function renderHeader() {
   const d = new Date();
   t.innerHTML = '<div class="brand"><span class="brand-name">The Sheet</span><span class="brand-sub mono">' + esc(d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })) + '</span></div>' + statusChip();
 }
+/* Setup mode's bar, under the header while it's on (mode.js). Drawn only when it changes, so Done keeps focus. */
+let barOn = null;
+function renderBar() {
+  const r = $('#setup-root'); if (!r) return;
+  const want = mode.setupOn();
+  if (want === barOn) return;
+  barOn = want; r.innerHTML = want ? mode.barHTML() : '';
+}
 function leadDot() {
   try { return lead.staleCount() > 0 || S.floor.people.some((p) => /overdue/.test(lead.floorSummary())); } catch (e) { return false; }
 }
@@ -80,10 +89,10 @@ app.renderView = () => {
   document.title = name + ' · The Sheet';
   try { v.innerHTML = '<h1 class="sr" id="screen-h" tabindex="-1">' + esc(name) + '</h1>' + mod.render(app.route); }
   catch (e) { console.error(e); v.innerHTML = '<p class="empty">Something went wrong drawing this screen: ' + esc(e.message) + '. Your data is safe. <button class="link inline" data-act="tab" data-id="now">Go to Now</button></p>'; }
-  document.body.classList.toggle('editing', !!app.ui.editing);
+  document.body.classList.toggle('setup', mode.setupOn());
   document.body.classList.toggle('quick', app.route.tab === 'quick');
 };
-app.render = () => { renderHeader(); renderNav(); app.renderView(); };
+app.render = () => { renderHeader(); renderBar(); renderNav(); app.renderView(); };
 app.applyTheme = () => {
   const t = S.settings.theme;
   if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme');
@@ -99,7 +108,7 @@ function route() {
   if (app.route.tab === 'now' && !app.route.sub && S.settings.quick !== false && smallScreen() && !app.ui.leftQuick && appMode() === 'full') app.route = { tab: 'quick', sub: '', id: '' };
   if (prev.tab !== app.route.tab || prev.sub !== app.route.sub) side.leave();
   if (prev.tab !== app.route.tab || prev.sub !== app.route.sub || prev.id !== app.route.id) pack.leave();
-  if (prev.tab !== app.route.tab) { app.ui.editing = app.route.tab === 'book' ? app.ui.editing : false; if (app.route.tab === 'now') now.resetNow(); }
+  if (prev.tab !== app.route.tab && app.route.tab === 'now') now.resetNow();
   if (isSheetOpen()) closeSheet(true);
   app.render();
   if (prev.tab !== app.route.tab || prev.sub !== app.route.sub || prev.id !== app.route.id) {

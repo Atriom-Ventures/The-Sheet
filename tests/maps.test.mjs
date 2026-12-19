@@ -26,12 +26,13 @@ async function phone(name, mem) {
   const app = (await import(path.join(dir, 'js/app.js'))).app;
   const maps = await import(path.join(dir, 'js/views/maps.js'));
   const print = await import(path.join(dir, 'js/print.js'));
+  const mode = await import(path.join(dir, 'js/mode.js')); // setup mode: changing the maps needs it on
   app.register(maps);
   app.go = (h) => { const [tab, sub, ...rest] = h.replace(/^#/, '').split('/'); app.route = { tab, sub: sub || '', id: rest.join('/') }; };
   await st.load();
   const fake = (data, value) => ({ dataset: data, value, disabled: false, innerHTML: '', textContent: '', classList: { add() {}, remove() {} }, setAttribute() {}, removeAttribute() {}, getAttribute: () => null });
   return {
-    st, S: st.S, app, maps, print,
+    st, S: st.S, app, maps, print, mode,
     act: (a, data = {}) => app.acts[a](fake(data, '')),
     sure: (a, data = {}) => app.acts[a](fake(Object.assign({ armed: '1' }, data), '')), // the second tap of a tap-twice button
     at: (h) => app.go(h)
@@ -53,10 +54,10 @@ bad.versions.push(null, 'junk', { id: 7 });
 const X = await phone('MapX', Object.assign(fullPhone({ clash: false }), { plans: { base: null, local: bad, sha: null } }));
 X.at('#book/maps');
 let html = X.maps.mapsView() + X.maps.roomView('v-now/r-main');
-X.app.ui.editing = true; X.at('#book/map/v-now/r-main'); X.act('map-sel', { id: r0.items[0].id });
+X.mode.setSetup(true); X.at('#book/map/v-now/r-main'); X.act('map-sel', { id: r0.items[0].id });
 html += X.maps.roomView('v-now/r-main');
 X.act('map-walls'); X.act('map-corner', { id: '1' }); html += X.maps.roomView('v-now/r-main'); X.act('map-walls');
-X.app.ui.editing = false;
+X.mode.setSetup(false);
 html += X.maps.printHTML('v-now', () => '');
 check(!/<(img|script|i|u|b)[ >]/i.test(html.replace(/<b class="warn-t">/g, '')) && !/<svg onload/i.test(html), 'no markup from the file gets into the page');
 check(/&lt;img src=x onerror=alert\(1\)&gt;Layout/.test(html) && /&lt;svg onload=alert\(3\)&gt;/.test(html) && /&amp;&lt;&gt;&quot;&#39;/.test(html), 'names and labels show as plain text');
@@ -65,6 +66,9 @@ check(!/viewBox="[^"]*e\+/.test(html), 'a huge room size is capped');
 
 console.log('\n2. Starting the floor plans, adding and moving tables');
 const A = await phone('MapA', Object.assign(fullPhone({ clash: false }), { plans: { base: null, local: null, sha: null } }));
+A.act('map-start');
+check(!A.S.plans.local, 'in daily mode, nothing starts');
+A.mode.setSetup(true);
 A.act('map-start');
 const vA = A.S.plans.local.live, rA = A.S.plans.local.versions[0].rooms[0].id;
 check(!!vA && A.app.route.sub === 'map' && A.app.route.id === vA + '/' + rA, 'starts a layout in use with one room, and opens it');
@@ -103,11 +107,11 @@ console.log('\n4. View only');
 const V = await phone('MapV', Object.assign(fullPhone({ clash: false }), {}));
 V.S.settings.perm = Object.assign({}, V.S.settings.perm, { train: { push: false } });
 const before = JSON.stringify(V.S.plans.local);
-V.app.ui.editing = true; V.at('#book/map/v-now/r-main');
+V.mode.setSetup(true); V.at('#book/map/v-now/r-main');
 V.act('map-add', { kind: 'table' }); V.act('map-draft', { id: 'v-now' }); V.sure('map-live', { id: 'v-next' });
 check(JSON.stringify(V.S.plans.local) === before, 'with view-only access nothing changes');
 const vh = V.maps.roomView('v-now/r-main') + V.maps.mapsView();
-check(!/data-act="map-(add|edit|draft|live|nudge)"/.test(vh) && /View only/.test(vh), 'and no editing buttons show');
+check(!/data-act="map-(add|edit|draft|live|nudge)"/.test(vh) && /View only/.test(vh), 'and no editing buttons show, even in setup mode');
 
 console.log('\n5. Printing');
 const P = await phone('MapP', fullPhone({ clash: false }));

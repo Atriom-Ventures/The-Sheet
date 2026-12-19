@@ -1,12 +1,13 @@
-// More: setup mode, sync with the private repo, backups, imports, phone settings, links, and erase.
+// More: setup mode, sync with the three connections, the printed-copies log, backups, imports, phone settings, links, and erase.
 
 import { app } from '../app.js';
-import { S, B, save, flush, eraseAll, dirty, anyDirty, hasBook, hasInv, SYNCED, migrateHistory, whoAmI } from '../state.js';
-import { esc, ago, todayKey, downloadFile, shareFile, pickFile, clone, $ } from '../util.js';
+import { S, B, L, save, flush, eraseAll, dirty, anyDirty, hasBook, hasInv, SYNCED, migrateHistory, whoAmI } from '../state.js';
+import { esc, ago, todayKey, fmtShort, fmtRev, downloadFile, shareFile, pickFile, clone, $ } from '../util.js';
 import { ICON, empty, toast, armed, field, input, opts } from '../ui.js';
 import { syncAll, testConnection, configured, isSyncing, FILES, conn, bookConfigured, invConfigured, connConfigured, SETTING, repoLabel, appMode, iosBrowserTab, perm, canWrite } from '../sync.js';
 import { persist, persisted } from '../db.js';
 import { isCard } from '../card3.js';
+import { isStale } from '../print.js';
 import { readPlan, replacePlan, KINDS as SIDE_KINDS } from '../sidework.js';
 import { readPacket, replacePacket, isPacket, cards as packetCards } from '../packet.js';
 import { setupOn, canSetup } from '../mode.js';
@@ -14,7 +15,9 @@ import { nowRoles } from '../today.js';
 
 let lastResult = null, persistState = null, showConn = null, setupKind = null;
 const NAMES = { book: 'Book', state: 'Follow-ups and logs', inv: 'Inventory items', counts: 'Saved counts and orders', plans: 'Floor plans', menu: 'Allergen card', side: 'Sidework', packet: 'Training packet' };
-const CONN_LABEL = { book: 'Book', inv: 'Inventory', train: 'Training (floor plans, allergen card, sidework, training packet)' };
+// The three connections, by the names the team uses, each with a line on what it holds.
+const CONN_LABEL = { book: 'Floor', inv: 'Inventory', train: 'Training' };
+const CONN_HOLDS = { book: 'Checklists, cards, the day', inv: 'Items, counts, orders', train: 'Floor plans, sidework, the packet, the allergen card' };
 
 /* Setup mode's switch (mode.js). Off whenever the app opens; the bar's Done or this panel turns it off. */
 function modeCard() {
@@ -39,11 +42,11 @@ function connRow(which) {
   let v;
   if (on) v = '<span class="mono">' + esc(repoLabel(c)) + '</span>' + access;
   else if (keyless) v = '<span class="mono">' + esc(repoLabel(c)) + '</span> · <b class="warn-t">needs its key</b>';
-  else if (which === 'inv' && bookConfigured() && !S.settings.invShared) v = 'Using the book repo. Connect a shared repo so others can count and order with you.';
+  else if (which === 'inv' && bookConfigured() && !S.settings.invShared) v = 'Using the Floor repo. Connect a shared repo so others can count and order with you.';
   else if (which === 'train') v = 'Not connected. Floor plans, the allergen card, sidework and the training packet stay on this phone until it is.';
   else v = 'Not connected';
   const btnLabel = on ? 'Change' : keyless ? 'Add key' : (which === 'book' ? 'Connect' : which === 'inv' ? 'Connect shared repo' : 'Connect team repo');
-  return '<div class="conn-row"><div><b>' + label + '</b><div class="hint">' + v + '</div></div><button class="btn small ghost" data-act="conn-toggle" data-which="' + which + '">' + ICON.key + ' ' + btnLabel + '</button></div>';
+  return '<div class="conn-row"><div><b>' + label + '</b><div class="hint">' + CONN_HOLDS[which] + '</div><div class="hint">' + v + '</div></div><button class="btn small ghost" data-act="conn-toggle" data-which="' + which + '">' + ICON.key + ' ' + btnLabel + '</button></div>';
 }
 
 function setupCard() {
@@ -52,7 +55,7 @@ function setupCard() {
     '<button class="chip" data-act="setup-kind" data-id="inv" aria-pressed="' + (setupKind === 'inv') + '">Counting and ordering</button>' +
     '<button class="chip" data-act="setup-kind" data-id="book" aria-pressed="' + (setupKind === 'book') + '">My full book</button></div>';
   if (setupKind === 'inv') h += '<p class="hint">You’ll get the Count tab: the order sheet, saved counts and order status, shared with everyone else who orders. Ask whoever set it up for the repo name.</p>' + connForm('inv', true) + keyHelp('inv');
-  else if (setupKind === 'book') h += '<p class="hint">Connect your private book repo to load the book and inventory, and to back up your edits.</p>' + connForm('book', true) + keyHelp('book');
+  else if (setupKind === 'book') h += '<p class="hint">Connect your private Floor repo to load the book and inventory, and to back up your edits.</p>' + connForm('book', true) + keyHelp('book');
   return h + '</section>';
 }
 
@@ -84,7 +87,7 @@ function syncCard() {
 function connForm(which, first) {
   const c = conn(which), inv = which === 'inv';
   const repoVal = c.owner && c.repo ? c.owner + '/' + c.repo : '';
-  const REPO = { book: ['Book repo', 'Your username or organization, a slash, and the repo name. Must be private.'], inv: ['Inventory repo', 'Like team-name/inventory. A github.com link works too.'], train: ['Training repo', 'Like team-name/training. Holds the floor plans, the allergen card, sidework and the training packet. Must be private.'] }[which];
+  const REPO = { book: ['Floor repo', 'Your username or organization, a slash, and the repo name. Must be private.'], inv: ['Inventory repo', 'Like team-name/inventory. A github.com link works too.'], train: ['Training repo', 'Like team-name/training. Holds the floor plans, the allergen card, sidework and the training packet. Must be private.'] }[which];
   let h = '<div class="form conn" data-which="' + which + '">';
   h += field('cf-repo-' + which, REPO[0], input('cf-repo-' + which, repoVal, 'autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="owner/repo-name"'), REPO[1]);
   h += field('cf-token-' + which, 'Key (fine-grained token)', '<input id="cf-token-' + which + '" type="password" autocomplete="off" spellcheck="false" placeholder="' + (c.token ? 'Saved. Paste a new one to replace it.' : 'github_pat_…') + '">', 'Stays on this phone. It’s left out of backups.');
@@ -105,15 +108,30 @@ function keyHelp(which) {
   if (which === 'train') return keyHelpTeam();
   const inv = which === 'inv';
   return '<details class="todo-list"><summary>How to make the key</summary>' +
-    (inv ? '' : '<p class="hint">Book repo in an organization you own? Use the key you already have there: open it on the page in step 1, add the book repo under <b>Only select repositories</b>, save, and paste it above. Otherwise:</p>') +
+    (inv ? '' : '<p class="hint">Floor repo in an organization you own? Use the key you already have there: open it on the page in step 1, add the Floor repo under <b>Only select repositories</b>, save, and paste it above. Otherwise:</p>') +
     '<ol class="help-steps">' +
     '<li>On github.com, open your picture → <b>Settings → Developer settings → Personal access tokens → Fine-grained tokens</b>, and tap <b>Generate new token</b>.</li>' +
     '<li>Name it “The Sheet phone”. Set an expiration you’re comfortable with (a year is fine; you’ll paste a new one when it runs out).</li>' +
     (inv ? '<li><b>Resource owner:</b> pick the organization that owns the inventory repo, not your own account. If it isn’t listed, ask to be added to the organization first.</li>' : '') +
     (inv ? '<li><b>Repository access:</b> All repositories. The key only reaches what the organization has given you, and if you’re given more later, the same key covers it.</li>'
-      : '<li><b>Repository access:</b> Only select repositories → your book repo. Nothing else.</li>') +
+      : '<li><b>Repository access:</b> Only select repositories → your Floor repo. Nothing else.</li>') +
     '<li><b>Permissions → Repository permissions → Contents:</b> Read and write. Leave everything else as it is.</li>' +
     '<li>Generate, copy the token, and paste it above.</li></ol><p class="hint">' + (inv ? 'The key can only reach what the organization gives you, and only its files. If the organization asks for approval, its owner approves the key before it works.' : 'That key can only touch the one repo.') + ' If the phone is ever lost, delete the token on GitHub and it stops working.</p></details>';
+}
+
+/* Every printout that was logged, newest first: whether the book has changed since, a reprint when it has, and
+   Remove. Out-of-date copies also show at the top of Lead → Follow-ups. */
+function printedCard() {
+  if (appMode() !== 'full' || !hasBook()) return '';
+  const P = (L().printed || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  let h = '<section class="panel" id="printed-copies" tabindex="-1" aria-labelledby="printed-h"><div class="row-h"><h2 class="sec-h" id="printed-h">' + ICON.print + ' Printed copies</h2></div>' +
+    '<p class="hint">Every copy you’ve logged when printing, and whether the book has changed since. Out-of-date copies are worth swapping.</p>';
+  h += P.length ? '<ul class="asks">' + P.map((p) => {
+    const st = isStale(p);
+    return '<li class="ask' + (st.stale ? ' stale' : '') + '"><div class="ask-main"><div class="ask-meta mono">' + (st.gone ? '<span class="pill">Gone</span> ' : st.stale ? '<span class="pill late">Out of date</span> ' : '<span class="pill ok">Current</span> ') + 'Printed ' + esc(fmtShort(p.date)) + ' · rev ' + esc(fmtRev(p.rev)) + (st.stale ? ' → now ' + esc(fmtRev(st.rev)) : '') + '</div><div class="ask-t">' + esc(p.label) + '</div><div class="ask-a">' + esc(p.where) + '</div></div>' +
+      '<div class="ask-acts">' + (st.stale ? '<button class="btn small" data-act="printed-reprint" data-id="' + esc(p.id) + '" aria-label="Reprint ' + esc(p.label) + '">' + ICON.print + ' Reprint</button>' : '') + '<button class="icon-b" data-act="printed-del" data-id="' + esc(p.id) + '" aria-label="Remove ' + esc(p.label) + ' from the log">' + ICON.trash + '</button></div></li>';
+  }).join('') + '</ul>' : empty('Nothing logged yet. When you print, say where it’s going and it shows up here.', true);
+  return h + '</section>';
 }
 
 function backupCard() {
@@ -154,15 +172,15 @@ function linksCard() {
 function aboutCard() {
   const full = appMode() !== 'inv';
   return '<section class="panel"><div class="row-h"><h2 class="sec-h">About</h2></div>' +
-    '<p>The Sheet ' + esc(app.version) + '. The app itself holds no work content. ' + (full ? 'The book comes from your private repo, and inventory from the shared inventory repo (or the book repo if there isn’t one); everything else stays on this phone.' : 'The inventory comes from the shared inventory repo; everything else stays on this phone.') + '</p>' +
-    (full ? '<ul class="plain-list"><li><b>Synced to the book repo:</b> book, follow-ups, wins, printed log.</li><li><b>Synced to the inventory repo:</b> inventory items, saved counts, order status.</li><li><b>Synced to the training repo:</b> floor plans, the allergen card, sidework, the training packet.</li><li><b>Phone only:</b> today’s ticks, shift notes, floor board, trainees, message drafts, staffing plan, the count in progress, the keys.</li></ul>'
+    '<p>The Sheet ' + esc(app.version) + '. The app itself holds no work content. ' + (full ? 'The book comes from your private repo, and inventory from the shared inventory repo (or the Floor repo if there isn’t one); everything else stays on this phone.' : 'The inventory comes from the shared inventory repo; everything else stays on this phone.') + '</p>' +
+    (full ? '<ul class="plain-list"><li><b>Synced to the Floor repo:</b> book, follow-ups, wins, printed log.</li><li><b>Synced to the Inventory repo:</b> inventory items, saved counts, order status.</li><li><b>Synced to the Training repo:</b> floor plans, the allergen card, sidework, the training packet.</li><li><b>Phone only:</b> today’s ticks, shift notes, floor board, trainees, message drafts, staffing plan, the count in progress, the keys.</li></ul>'
       : '<ul class="plain-list"><li><b>Shared:</b> inventory items, saved counts, order status, with your initials.</li><li><b>Phone only:</b> the count in progress and the key.</li></ul>') +
     '<div class="row-actions"><button class="btn small ghost" data-act="check-update">Check for an app update</button><button class="btn small danger" data-act="erase">' + ICON.trash + ' Erase this phone’s data</button></div></section>';
 }
 
 export function render() {
   if (persistState == null) persisted().then((v) => { persistState = !!v; if (app.route.tab === 'more') app.renderView(); });
-  return modeCard() + syncCard() + backupCard() + phoneCard() + linksCard() + aboutCard();
+  return modeCard() + syncCard() + printedCard() + backupCard() + phoneCard() + linksCard() + aboutCard();
 }
 
 /* ---------- backup and import ---------- */

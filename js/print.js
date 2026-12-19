@@ -63,7 +63,7 @@ export function printWhat(t) {
       (SW.includes(t.kind) ? side.printNote(t) : '') +
       (t.kind === 'pcard' || t.kind === 'packet' ? pack.printNote(t) : '') +
       (t.kind === 'book' || SW.includes(t.kind) ? '<label class="checkline"><input type="checkbox" id="pr-drafts"' + (t.drafts ? ' checked' : '') + '><span>Include drafts, marked DRAFT (for a review copy, not the floor)</span></label>' : '') +
-      '<div class="form" style="margin-top:12px">' + field('pr-where', 'Where will it go?', input('pr-where', '', 'list="pr-places" placeholder="Wall, binder, manager…" autocomplete="off"'), 'Optional. Logged in Lead → Printed so you know when it’s out of date.') + '</div>' +
+      '<div class="form" style="margin-top:12px">' + field('pr-where', 'Where will it go?', input('pr-where', '', 'list="pr-places" placeholder="Wall, binder, manager…" autocomplete="off"'), 'Optional. Logged in More → Printed copies so you know when it’s out of date.') + '</div>' +
       '<datalist id="pr-places">' + places.map((p) => '<option value="' + esc(p) + '">').join('') + '</datalist>' +
       '<p class="hint">On Android, choose <b>Save as PDF</b> in the print screen to make a PDF you can share.</p>',
     foot: '<button class="btn primary" data-act="print-go" data-kind="' + esc(t.kind) + '" data-id="' + esc(t.id || '') + '">' + ICON.print + ' Print</button>'
@@ -115,7 +115,7 @@ function go(t) {
     if (run !== printRun || !printing) return;
     try { window.print(); } catch (e) { toast('This browser can’t print from here.'); endPrint(); return; }
     window.addEventListener('pointerdown', endPrint, true); window.addEventListener('keydown', endPrint, true);
-    app.render(); // e.g. Lead → Printed, if the copy was logged. The printout isn't on screen, so this doesn't touch it.
+    app.render(); // e.g. More → Printed copies, if the copy was logged. The printout isn't on screen, so this doesn't touch it.
     if (where) toast('Logged: ' + info.label + ' → ' + where);
   })));
 }

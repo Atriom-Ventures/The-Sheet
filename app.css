@@ -131,8 +131,10 @@ html:has(body.setup){scroll-padding-top:130px}
 .view-top .seg-c{flex-wrap:wrap}
 .view-top .seg-c button{flex:1 1 auto;padding:0 10px}
 .view-acts{display:flex;gap:6px}
-.scroll-seg .seg-c{overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}
-.scroll-seg .seg-c button{flex:0 0 auto;padding:0 12px}
+.book-top .seg-c{flex:1 1 100%}
+.book-top .seg-c button{flex:1 1 auto;min-width:0;padding:0 5px}
+.lead-top .seg-c{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);flex:1 1 100%}
+.lead-top .seg-c button{min-width:0;padding:0 6px}
 .seg-c{display:flex;gap:4px;background:var(--sunk);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:12px}
 .seg-c button{flex:1;min-height:40px;border:1px solid transparent;border-radius:9px;background:none;font-weight:700;color:var(--muted);font-size:14.5px;white-space:nowrap}
 .seg-c button[aria-pressed="true"]{background:var(--surface);border-color:var(--field-line);color:var(--ink);box-shadow:inset 0 -3px 0 var(--lamp)}
@@ -658,6 +660,7 @@ body.quick .view{padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
 .sw-mv{display:flex;gap:4px;flex:none}
 .sw-mv .icon-b{border-color:var(--field-line);color:var(--ink)}
 .sw-grp{margin-bottom:6px}
+.sw-who{flex:none;max-width:42%;align-self:center;font-size:14px;color:var(--muted);text-align:right;overflow-wrap:anywhere}
 .sw-grp .sec-h .badge{font-family:var(--f-mono)}
 .sw-pcs{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
 .sw-pc{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}

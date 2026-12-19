@@ -23,7 +23,7 @@ PAIRS = [
  ('muted','bg',4.5,'hints on page'), ('muted','surface',4.5,'hints in panels'), ('muted','sunk',4.5,'placeholders/sunk'),
  ('lamp','surface',4.5,'lamp text / links?'), ('lamp','lamp-soft',4.5,'Low pill, notes'), ('on-lamp','lamp',4.5,'buttons on lamp'),
  ('go','go-soft',4.5,'OK pill / placed tag'), ('go','surface',4.5,'go text'), ('surface','go',4.5,'pill.ok'),
- ('stop','stop-soft',4.5,'Out pill'), ('stop','surface',4.5,'warn-t text'), ('stop','bg',4.5,'warn-t on page'), ('surface','stop',4.5,'pill.late'),
+ ('stop','stop-soft',4.5,'Out pill'), ('ink','stop-soft',4.5,'an out-of-date copy’s name (Follow-ups, More)'), ('muted','stop-soft',4.5,'an out-of-date copy’s dates and place'), ('stop','surface',4.5,'warn-t text'), ('stop','bg',4.5,'warn-t on page'), ('surface','stop',4.5,'pill.late'),
  ('plenty','plenty-soft',4.5,'Plenty pill'), ('none','none-soft',4.5,'tags'), ('band-ink','band',4.5,'blue bands'), ('band-ink','band-2',4.5,'grey bands'),
  ('marker','marker-soft',4.5,'clash panel'), ('ink','marker-soft',4.5,'clash text'), ('muted','marker-soft',4.5,'clash hint'), ('muted','lamp-soft',4.5,'hint in note'),
  ('ink','lamp-soft',4.5,'note text'), ('stop','lamp-soft',4.5,'warning in a note: access lost, order list changed since copied'), ('ink','go-soft',4.5,'text on go-soft'),

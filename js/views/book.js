@@ -1,4 +1,5 @@
-// The Book: checklists, how-to cards, the assignment sheet and the shape of the day. Editable in place in setup mode (mode.js).
+// The Book: the day (its blocks and the assignment sheet's jobs), Sidework with the checklists its procedures leave
+// over, How-to cards, floor plans and the packet. Editable in place in setup mode (mode.js).
 
 import { app } from '../app.js';
 import { S, B, save, tasksOf, blocks, isTicked, card, allCards, catName, roleName, hasBook, revOf } from '../state.js';
@@ -14,10 +15,12 @@ import { setupOn } from '../mode.js';
 
 let q = '', cat = 'all', sheetShift = 'am';
 
-const SUBS = [['lists', 'Checklists'], ['cards', 'Cards'], ['sheet', 'Sheet'], ['day', 'Day'], ['sidework', 'Sidework'], ['maps', 'Maps'], ['packet', 'Packet']];
+// Five sections, on one row. Checklists live in Sidework (the leftovers at its end; a tab of their own in setup
+// mode), the old Cards are How-to, and the old Sheet is Day → Jobs. Old links land there (MOVED in main.js).
+const SUBS = [['day', 'Day'], ['sidework', 'Sidework'], ['howto', 'How-to'], ['maps', 'Maps'], ['packet', 'Packet']];
 
 function topBar(sub) {
-  return '<div class="view-top">' + seg('go-sub', SUBS, sub === 'allergens' ? 'packet' : sub) +
+  return '<div class="view-top book-top">' + seg('go-sub', SUBS, sub === 'allergens' ? 'packet' : sub) +
     '<div class="view-acts"><button class="pill-b" data-act="print-menu">' + ICON.print + ' Print</button></div></div>';
 }
 export function whenText(l) {
@@ -27,29 +30,39 @@ export function whenText(l) {
 }
 
 /* ---------- checklists ---------- */
-function listsView() {
-  const ls = B().lists;
+/* The book's checklists by role. Daily: after the sidework, the lists the procedures leave over, without drafts
+   (the lists the procedures replaced are retired as drafts). Setup mode's Checklists tab: every list, drafts marked.
+   `lvl` is the role headings' level, so the page's headings never skip one. */
+export function listsView(daily) {
+  const ls = B().lists.filter((l) => !daily || !l.draft), lvl = daily ? 3 : 2;
   let h = '';
   B().roles.forEach((r) => {
     const mine = ls.filter((l) => l.role === r.id);
     if (!mine.length) return;
-    h += '<h2 class="sec-h">' + esc(r.name) + '</h2><ul class="card-list">' + mine.map((l) => {
+    h += '<h' + lvl + ' class="sec-h">' + esc(r.name) + '</h' + lvl + '><ul class="card-list">' + mine.map((l) => {
       const its = tasksOf(l.id), done = its.filter((t) => isTicked(t.id)).length;
-      return '<li><button class="card-row" data-act="go" data-id="#book/list/' + esc(l.id) + '"><span class="cat">' + esc(l.byBlock ? 'By time' : whenText(l)) + (l.draft ? ' · Draft' : '') + '</span><span class="c-title">' + esc(l.name) + '</span>' +
+      return '<li><button class="card-row" data-act="go" data-id="#book/list/' + esc(l.id) + '"><span class="cat">' + esc(l.byBlock ? 'By time' : whenText(l)) + (l.draft && !daily ? ' · Draft' : '') + '</span><span class="c-title">' + esc(l.name) + '</span>' +
         '<span class="c-why">' + (l.standards ? its.length + ' standards' : its.length + ' items' + (done ? ' · ' + done + ' done today' : '')) + '</span></button></li>';
     }).join('') + '</ul>';
   });
   const orphan = ls.filter((l) => !B().roles.some((r) => r.id === l.role));
-  if (orphan.length) h += '<h2 class="sec-h">Other</h2><ul class="card-list">' + orphan.map((l) => '<li><button class="card-row" data-act="go" data-id="#book/list/' + esc(l.id) + '"><span class="c-title">' + esc(l.name) + '</span></button></li>').join('') + '</ul>';
-  if (!ls.length) h += empty('No checklists yet.');
-  if (setupOn()) h += '<div class="edit-row"><button class="btn small" data-act="list-new">' + ICON.plus + ' New checklist</button></div>';
+  if (orphan.length) h += '<h' + lvl + ' class="sec-h">Other</h' + lvl + '><ul class="card-list">' + orphan.map((l) => '<li><button class="card-row" data-act="go" data-id="#book/list/' + esc(l.id) + '"><span class="c-title">' + esc(l.name) + '</span></button></li>').join('') + '</ul>';
+  if (!ls.length && !daily) h += empty('No checklists yet.');
+  if (setupOn() && !daily) h += '<div class="edit-row"><button class="btn small" data-act="list-new">' + ICON.plus + ' New checklist</button></div>';
   return h;
 }
+/* Daily Sidework's last part: the lists the procedures leave over, or nothing when there are none. */
+export function leftoverLists() {
+  const h = listsView(true);
+  return h ? '<h2 class="sec-h" id="sw-checklists" tabindex="-1">Checklists</h2><p class="hint">Lists the procedures don’t cover. Ticks reset daily.</p>' + h : '';
+}
+/* Where the lists are listed: Sidework's Checklists tab in setup mode, the end of Sidework otherwise. */
+const listsHome = () => (setupOn() ? '#book/sidework/checklists' : '#book/sidework');
 function listView(id) {
   const l = B().lists.find((x) => x.id === id);
-  if (!l) return empty('That checklist isn’t in the book anymore. <button class="link inline" data-act="go" data-id="#book/lists">All checklists</button>');
+  if (!l) return empty('That checklist isn’t in the book anymore. <button class="link inline" data-act="go" data-id="' + listsHome() + '">All checklists</button>');
   const its = tasksOf(l.id), done = its.filter((t) => isTicked(t.id)).length;
-  let h = '<button class="back" data-act="go" data-id="#book/lists">' + ICON.chevL + ' Checklists</button>';
+  let h = '<button class="back" data-act="go" data-id="' + listsHome() + '">' + ICON.chevL + (setupOn() ? ' Checklists' : ' Sidework') + '</button>';
   h += '<h2 class="list-h">' + esc(l.name) + (l.draft ? ' <span class="badge">Draft</span>' : '') + '</h2><p class="when-line">' + esc(whenText(l)) + ' · ' + esc(roleName(l.role)) + '</p>';
   if (l.note) h += '<p class="note">' + withBlanks(l.note) + '</p>';
   if (!l.standards) {
@@ -101,18 +114,23 @@ function cardRows() {
   return cs.map((c) => '<li><button class="card-row" data-act="open-card" data-id="' + esc(c.id) + '"><span class="cat">' + esc(catName(c.cat)) + (c.draft ? ' · Draft' : '') + (c.private ? ' · Phone only' : '') + ([c.why].concat(c.steps || []).some(hasBlank) ? ' · Has blanks' : '') + '</span><span class="c-title">' + esc(c.title) + '</span>' + (c.why ? '<span class="c-why">' + esc(c.why) + '</span>' : '') + '</button></li>').join('');
 }
 
-/* ---------- assignment sheet ---------- */
-function sheetView() {
+/* ---------- assignment sheet (Day → Jobs) ---------- */
+function jobsView() {
   const items = B().assignments.filter((a) => a.shift === sheetShift), ed = setupOn();
-  let h = '<p class="muted">The jobs on the daily assignment sheet. Pick yours on the Now screen, or print a blank sheet for the lead to fill in.</p>';
+  let h = '<p class="muted">The jobs on the daily assignment sheet. Print a blank one for the lead to fill in.</p>';
   h += seg('sheet-shift', [['am', 'AM'], ['pm', 'PM'], ['all', 'Everyone']], sheetShift);
   h += items.length ? '<ul class="tasks">' + items.map((a) => '<li class="task"><span class="stdrow"><span class="std-mark"></span><span class="t-text">' + withBlanks(a.text) + (a.time ? '<span class="t-meta"><span class="when mono">' + (a.by ? 'by ' : '') + fmt12(toMin(a.time)) + '</span></span>' : '') + '</span></span>' + howBtn(a.card) + (ed ? '<button class="icon-b" data-act="asg-edit" data-id="' + esc(a.id) + '" aria-label="Edit">' + ICON.pencil + '</button>' : '') + '</li>').join('') + '</ul>' : empty('No jobs here yet.', true);
-  h += '<div class="row-actions">' + (ed ? '<button class="btn small" data-act="asg-new" data-shift="' + sheetShift + '">' + ICON.plus + ' Add job</button>' : '') + (S.settings.showJobs ? '<button class="btn small ghost" data-act="pick">Pick my jobs</button>' : '') + '<button class="btn small ghost" data-act="print" data-kind="sheet">' + ICON.print + ' Blank sheet</button></div>';
+  h += '<div class="row-actions">' + (ed ? '<button class="btn small" data-act="asg-new" data-shift="' + sheetShift + '">' + ICON.plus + ' Add job</button>' : '') + '<button class="btn small ghost" data-act="print" data-kind="sheet">' + ICON.print + ' Blank sheet</button></div>';
   return h;
 }
 
 /* ---------- the day ---------- */
-function dayView() {
+function dayView(id) {
+  const jobs = id === 'jobs';
+  let h = seg('go-dsub', [['blocks', 'Blocks'], ['jobs', 'Jobs']], jobs ? 'jobs' : 'blocks');
+  return h + (jobs ? jobsView() : blocksView());
+}
+function blocksView() {
   const bl = blocks();
   let h = '<p class="muted">The shape of the day. The Now screen follows it.</p>';
   h += bl.length ? '<ol class="day-list">' + bl.map((b) => '<li><span class="mono day-t">' + fmt12(b.s) + '</span><div><b>' + esc(b.name) + '</b>' + (b.focus ? '<p>' + esc(b.focus) + '</p>' : '') + '</div></li>').join('') + '</ol>' : empty('No time blocks yet.');
@@ -123,19 +141,17 @@ function dayView() {
 
 export function render(route) {
   if (!hasBook()) return empty('No book loaded yet. <button class="link inline" data-act="tab" data-id="more">Set up</button>');
-  const sub = route.sub || 'lists';
+  const sub = route.sub || 'day';
   if (sub === 'list') return listView(route.id);
   if (sub === 'map') return maps.roomView(route.id);
   let h = topBar(sub);
   if (sub === 'maps') return h + maps.mapsView();
-  if (sub === 'sidework') return h + side.bookView(route.id);
+  if (sub === 'sidework') return h + side.bookView(route.id, { lists: listsView, leftover: leftoverLists });
   if (sub === 'packet') return pack.render(route, h);
   // The allergen card is Card 3 of the packet: its own screens stay where they were, with Packet lit above them.
   if (sub === 'allergens') return route.id === 'preview' ? '<button class="back" data-act="go" data-id="#book/packet">' + ICON.chevL + ' Packet</button>' + c3.previewView() : h + c3.cardView();
-  if (sub === 'cards') h += cardsView();
-  else if (sub === 'sheet') h += sheetView();
-  else if (sub === 'day') h += dayView();
-  else h += listsView();
+  if (sub === 'howto') h += cardsView();
+  else h += dayView(route.id);
   h += '<p class="foot-note mono">' + esc(B().title || 'Book') + ' · rev ' + esc(fmtRev(revOf(B().cards.concat(B().tasks, B().lists, B().assignments)))) + '</p>';
   return h;
 }
@@ -159,6 +175,7 @@ function printMenu() {
 
 export const acts = {
   'go-sub': (el) => app.go('#book/' + el.dataset.id),
+  'go-dsub': (el) => app.go('#book/day' + (el.dataset.id === 'jobs' ? '/jobs' : '')),
   'card-cat': (el) => { cat = el.dataset.id; app.renderView(); },
   'sheet-shift': (el) => { sheetShift = el.dataset.id; app.renderView(); },
   'print-menu': () => printMenu(),

@@ -1,5 +1,6 @@
-// Lead tools: messages, follow-ups (incl. blanks in the book), the floor board with breaks,
-// training sign-offs, a wins log and the printed-copies log.
+// Lead tools: follow-ups (incl. blanks in the book and printed copies that have gone out of date), the crew board
+// with breaks and each person's sidework list, messages, training sign-offs and a wins log. The printed-copies
+// log itself is in More (more.js).
 
 import { app } from '../app.js';
 import { S, B, L, save, edit, card, allCards, sign, signName, hasBook } from '../state.js';
@@ -12,7 +13,7 @@ import { blanks as packetBlanks } from '../packet.js';
 import { floorPanel, posOptions, posLabel, hasPositions } from './side.js';
 import { setupOn, setSetup } from '../mode.js';
 
-const SUBS = [['asks', 'Follow-ups'], ['floor', 'Floor'], ['msgs', 'Messages'], ['train', 'Training'], ['wins', 'Wins'], ['printed', 'Printed']];
+const SUBS = [['asks', 'Follow-ups'], ['crew', 'Crew'], ['msgs', 'Messages'], ['signoffs', 'Sign-offs'], ['wins', 'Wins']];
 const people = () => (B().people || []);
 
 /* ---------- follow-ups ---------- */
@@ -44,6 +45,7 @@ function asksView() {
   let h = '<div class="ask-add"><label class="sr" for="ask-text">New follow-up</label><textarea id="ask-text" rows="2" placeholder="Something you asked, flagged or need an answer on"></textarea>' +
     '<div class="ask-add-row"><label class="sr" for="ask-to">To</label><input id="ask-to" list="ask-people" placeholder="To whom" value="' + esc(people()[0] || '') + '" autocomplete="off"><datalist id="ask-people">' + toList.map((p) => '<option value="' + esc(p) + '">').join('') + '</datalist>' +
     '<label class="check small"><input type="checkbox" id="ask-flag"> Flag</label><button class="btn primary" data-act="ask-add">Add</button></div></div>';
+  h += staleView();
   if (!open.length) h += empty('Nothing waiting on anyone.', true);
   else {
     const groups = {};
@@ -133,14 +135,14 @@ function floorView() {
 export function floorSummary() {
   if (!hasBook()) return '';
   const ppl = S.floor.people;
-  if (!ppl.length) return '<button class="glance-b" data-act="go" data-id="#lead/floor"><span class="g-k">' + ICON.people + ' Floor</span><span class="g-v">Add who’s on</span></button>';
+  if (!ppl.length) return '<button class="glance-b" data-act="go" data-id="#lead/crew"><span class="g-k">' + ICON.people + ' Crew</span><span class="g-v">Add who’s on</span></button>';
   const st = ppl.map((p) => ({ p, s: personStatus(p) }));
   const onB = st.filter((x) => x.s.onBreak).length, late = st.filter((x) => x.s.cls === 'late'), soon = st.filter((x) => x.s.cls === 'soon');
   const working = st.filter((x) => x.s.cls !== 'off').length;
   let v = working + ' on' + (onB ? ' · ' + onB + ' on break' : '');
   if (late.length) v += ' · <b class="warn-t">' + esc(late[0].p.name) + ' break overdue</b>';
   else if (soon.length) v += ' · ' + esc(soon[0].p.name) + ' due soon';
-  return '<button class="glance-b" data-act="go" data-id="#lead/floor"><span class="g-k">' + ICON.people + ' Floor</span><span class="g-v">' + v + '</span></button>';
+  return '<button class="glance-b" data-act="go" data-id="#lead/crew"><span class="g-k">' + ICON.people + ' Crew</span><span class="g-v">' + v + '</span></button>';
 }
 function floorText() {
   const out = ['Floor · ' + fmt12(nowMin())];
@@ -187,7 +189,7 @@ function trSkills(p) {
 function openTrainee(id) {
   const p = S.trainees.find((x) => x.id === id); if (!p) return;
   const [d, n] = trProgress(p);
-  openSheet({ eyebrow: 'Training · ' + d + '/' + n, title: p.name, body: '<div id="tr-skills">' + trSkills(p) + '</div><div class="form" style="margin-top:14px">' + field('tr-note', 'Notes', textarea('tr-note', p.note || '', 2, 'data-trnote="' + esc(p.id) + '"'), 'Phone only') + '</div>',
+  openSheet({ eyebrow: 'Sign-offs · ' + d + '/' + n, title: p.name, body: '<div id="tr-skills">' + trSkills(p) + '</div><div class="form" style="margin-top:14px">' + field('tr-note', 'Notes', textarea('tr-note', p.note || '', 2, 'data-trnote="' + esc(p.id) + '"'), 'Phone only') + '</div>',
     foot: '<button class="btn danger" data-act="tr-del" data-id="' + esc(id) + '" aria-label="Delete trainee">' + ICON.trash + '</button><button class="btn ghost" data-act="tr-copy" data-id="' + esc(id) + '">' + ICON.copy + ' Progress</button><button class="btn primary" data-act="sheet-close">Done</button>', keep: true, onClose: () => app.renderView() });
 }
 function trText(p) {
@@ -210,27 +212,26 @@ function winsView() {
 
 /* ---------- printed copies ---------- */
 export const staleCount = () => (L().printed || []).filter((p) => isStale(p).stale).length;
-function printedView() {
-  const P = (L().printed || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  let h = '<p class="muted">Every copy you’ve logged when printing, and whether the book has changed since. Out-of-date copies are worth swapping.</p>';
-  h += P.length ? '<ul class="asks">' + P.map((p) => {
-    const st = isStale(p);
-    return '<li class="ask' + (st.stale ? ' stale' : '') + '"><div class="ask-main"><div class="ask-meta mono">' + (st.gone ? '<span class="pill">Gone</span> ' : st.stale ? '<span class="pill late">Out of date</span> ' : '<span class="pill ok">Current</span> ') + 'Printed ' + esc(fmtShort(p.date)) + ' · rev ' + esc(fmtRev(p.rev)) + (st.stale ? ' → now ' + esc(fmtRev(st.rev)) : '') + '</div><div class="ask-t">' + esc(p.label) + '</div><div class="ask-a">' + esc(p.where) + '</div></div>' +
-      '<div class="ask-acts">' + (st.stale ? '<button class="btn small" data-act="printed-reprint" data-id="' + esc(p.id) + '" aria-label="Print a fresh copy">' + ICON.print + '</button>' : '') + '<button class="icon-b" data-act="printed-del" data-id="' + esc(p.id) + '" aria-label="Remove">' + ICON.trash + '</button></div></li>';
-  }).join('') + '</ul>' : empty('Nothing logged yet. When you print, say where it’s going and it shows up here.', true);
-  return h;
+/* Copies on paper that are older than what they print, at the top of Follow-ups: a reprint is one tap. The full
+   log, with Remove, is More → Printed copies. */
+function staleView() {
+  const old = (L().printed || []).filter((p) => isStale(p).stale).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  if (!old.length) return '';
+  return '<div class="row-h"><h2 class="sec-h">Out of date on paper <span class="mono small">' + old.length + '</span></h2></div><p class="hint">Printed copies older than what they print. Reprint and swap them. The full log is in <button class="link inline" data-act="go" data-id="#more/printed">More</button>.</p><ul class="asks stale-list">' +
+    old.map((p) => '<li class="ask stale"><div class="ask-main"><div class="ask-meta mono"><span class="pill late">Out of date</span> Printed ' + esc(fmtShort(p.date)) + ' · rev ' + esc(fmtRev(p.rev)) + ' → now ' + esc(fmtRev(isStale(p).rev)) + '</div><div class="ask-t">' + esc(p.label) + '</div>' + (p.where ? '<div class="ask-a">' + esc(p.where) + '</div>' : '') + '</div>' +
+      '<div class="ask-acts"><button class="btn small" data-act="printed-reprint" data-id="' + esc(p.id) + '" aria-label="Print a fresh copy of ' + esc(p.label) + '">' + ICON.print + '</button></div></li>').join('') + '</ul>';
 }
 
 export function render(route) {
   const sub = route.sub || 'asks';
-  const nStale = staleCount(), nOpen = openAsks().length;
-  const labels = SUBS.map(([k, l]) => [k, k === 'asks' && nOpen ? l + ' (' + nOpen + ')' : k === 'printed' && nStale ? l + ' (' + nStale + ')' : l]);
-  let h = '<div class="view-top scroll-seg">' + seg('go-lsub', labels, sub) + '</div>';
-  if (sub === 'floor') h += floorView();
+  // Follow-ups' number: open asks, plus each printed copy that's out of date, once.
+  const n = openAsks().length + staleCount();
+  const labels = SUBS.map(([k, l]) => [k, k === 'asks' && n ? l + ' (' + n + ')' : l]);
+  let h = '<div class="view-top lead-top">' + seg('go-lsub', labels, sub) + '</div>';
+  if (sub === 'crew') h += floorView();
   else if (sub === 'msgs') h += tmplList() + '<p class="hint">Every message is plain text. Copy it, then paste it into any chat.</p>';
-  else if (sub === 'train') h += trainView();
+  else if (sub === 'signoffs') h += trainView();
   else if (sub === 'wins') h += winsView();
-  else if (sub === 'printed') h += printedView();
   else h += asksView();
   return h;
 }

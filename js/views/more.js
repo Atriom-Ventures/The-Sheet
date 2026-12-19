@@ -10,6 +10,7 @@ import { isCard } from '../card3.js';
 import { readPlan, replacePlan, KINDS as SIDE_KINDS } from '../sidework.js';
 import { readPacket, replacePacket, isPacket, cards as packetCards } from '../packet.js';
 import { setupOn, canSetup } from '../mode.js';
+import { nowRoles } from '../today.js';
 
 let lastResult = null, persistState = null, showConn = null, setupKind = null;
 const NAMES = { book: 'Book', state: 'Follow-ups and logs', inv: 'Inventory items', counts: 'Saved counts and orders', plans: 'Floor plans', menu: 'Allergen card', side: 'Sidework', packet: 'Training packet' };
@@ -124,6 +125,12 @@ function backupCard() {
     '<div class="row-actions"><button class="btn" data-act="backup-share">' + ICON.share + ' Save backup</button><button class="btn ghost" data-act="import">' + ICON.upload + ' Import a file</button></div>' +
     (inv ? '' : '<p class="hint">Import takes a backup file, the phone-only staffing plan file, a book or inventory file, a sidework plan (the sidework planner’s backup, or sidework.json), or a training packet (packet.json).</p>') + '</section>';
 }
+/* The phone's role: its list shows on Now with the sidework, item by item in its time blocks. Picked once
+   here. None: Now shows the sidework only. */
+function roleField(cur) {
+  const rs = nowRoles(), on = rs.some((r) => r.id === cur) ? cur : '';
+  return field('st-role', 'Your role', '<select id="st-role" data-setting="role">' + opts([['', 'None: sidework only']].concat(rs.map((r) => [r.id, r.name])), on) + '</select>', 'Its list shows on Now with the sidework', 'half');
+}
 function phoneCard() {
   const s = S.settings, full = appMode() === 'full';
   const iosApp = /iPad|iPhone|iPod/.test(navigator.userAgent || '') && !iosBrowserTab();
@@ -133,7 +140,7 @@ function phoneCard() {
     field('st-init', 'Initials', input('st-init', s.initials || '', 'data-setting="initials" autocomplete="off" autocapitalize="characters" maxlength="3" placeholder="' + esc(whoAmI() || 'AB') + '"'), 'On counts and item changes', 'half') +
     field('st-theme', 'Look', '<select id="st-theme" data-setting="theme">' + opts([['auto', 'Match the phone'], ['light', 'Light'], ['dark', 'Dark']], s.theme) + '</select>', '', 'half') +
     (full ? field('st-quick', 'Small screens', '<select id="st-quick" data-setting="quick">' + opts([['true', 'Open to the quick view'], ['false', 'Normal view']], String(s.quick !== false)) + '</select>', 'Like the Flip’s cover screen', 'half') : '') +
-    (full ? field('st-jobs', 'My jobs on Now', '<select id="st-jobs" data-setting="showJobs">' + opts([['false', 'Hidden'], ['true', 'Shown']], String(!!s.showJobs)) + '</select>', 'Pick your jobs from the assignment sheet', 'half') : '') +
+    (full && hasBook() ? roleField(s.role) : '') +
     '</div><p class="hint">Storage: ' + esc(ps) + '</p>' + (full ? '<div class="row-actions"><button class="btn small ghost" data-act="go" data-id="#quick">' + ICON.grid + ' Open quick view</button></div>' : '') + '</section>';
 }
 /* A link in the book opens only if it's a web address. Anything else in that field (the file can be
@@ -307,7 +314,6 @@ export function onInput(el, ev) {
   if (!el.dataset.setting) return false;
   const k = el.dataset.setting;
   if (k === 'quick') S.settings.quick = el.value === 'true';
-  else if (k === 'showJobs') S.settings.showJobs = el.value === 'true';
   else if (k === 'initials') { S.settings.initials = el.value.replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 3); if (el.value !== S.settings.initials && ev.type === 'change') el.value = S.settings.initials; }
   else S.settings[k] = el.value;
   save('settings');

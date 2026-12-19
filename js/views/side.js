@@ -1,18 +1,18 @@
-// Sidework screens: your list on Now, who covers what on Lead → Floor, the plan in Book → Sidework with
-// its editors, and the printed procedure cards and day sheet. Every rule lives in sidework.js (the
-// Contract); this file only draws what it returns and writes edits field by field. The editors, the filters
-// and Plan a day are setup mode's (mode.js).
+// Sidework screens: who covers what on Lead → Floor, the plan in Book → Sidework with its editors, the How
+// sheet, and the printed procedure cards and day sheet. Now's checklist is today.js and views/now.js. Every
+// rule lives in sidework.js (the Contract); this file only draws what it returns and writes edits field by
+// field. The editors, the filters and Plan a day are setup mode's (mode.js).
 //
 // The plan names positions, never people. People come from today's Floor board, stay on this phone and
-// clear overnight with it. Your own position for the day is kept with today's ticks (S.day.pos).
+// clear overnight with it.
 // Everything read from sidework.json goes through esc(): the file can be edited by hand.
 
 import { app } from '../app.js';
-import { S, B, W, edit, save, whoAmI, isTicked, sign } from '../state.js';
+import { S, B, W, edit, whoAmI, sign } from '../state.js';
 import { esc, fmt12, todayKey, uid, clone, same, withBlanks, copyText, dayLabel, fmtRev, $ } from '../util.js';
 import { ICON, chip, seg, empty, openSheet, closeSheet, setSheetBody, toast, armed, announce, field, input, textarea, opts } from '../ui.js';
 import { canWrite, connOf } from '../sync.js';
-import { PRIOS, FREQS, KINDS, hm, weekday, daysOf, positions, procedures, lineups, tasksOf, tasksForDay, lineupOn, fromBoard, coverage, dueState, removeItem } from '../sidework.js';
+import { PRIOS, FREQS, KINDS, hm, weekday, daysOf, positions, procedures, lineups, tasksOf, lineupOn, fromBoard, coverage, removeItem } from '../sidework.js';
 import { setupOn, setSetup } from '../mode.js';
 
 /* ---------- words ---------- */
@@ -154,78 +154,6 @@ function coverageText(cov, who, title, times) {
   });
   if (cov.gaps.length) { out.push('', 'Needs someone'); cov.gaps.forEach((x) => out.push('- ' + nm(x.task) + ' (' + nm(x.proc) + ', by ' + fmt12(x.due) + ')')); }
   sign(out); return out.join('\n');
-}
-
-/* ---------- Now ---------- */
-const myPos = () => { const id = S.day && typeof S.day.pos === 'string' ? S.day.pos : ''; return id && posMap().has(id) ? id : ''; };
-/* The procedures that touch a block. Live, from now on, so the first block also picks up a procedure
-   that runs before it starts (opening before the doors). */
-function blockProcs(b, live, t) {
-  const lo = live ? Math.min(t, b.s) : b.s;
-  return procedures().filter((p) => { const s = hm(p.start), e = hm(p.end); return s != null && e != null && s < b.e && e > lo; });
-}
-/* Today's coverage: from the Floor board when anyone on it has a position, otherwise the plan as written
-   (every position on). Your own position always counts as on. */
-function todayCov(mine) {
-  const board = fromBoard(S.floor && S.floor.people);
-  const fromB = board.on.length > 0;
-  const on = fromB ? board.on.slice() : positions().map((p) => p.id);
-  if (mine && !on.includes(mine)) on.push(mine);
-  return { cov: coverage(todayKey(), on, { times: board.times }), fromB, times: board.times };
-}
-/* The block's sidework for Now: null when no procedure with tasks today touches it. `replaces`: you have
-   tasks in the block's own procedures, and they stand in for its checklists (which stay one tap away).
-   Live, a job of yours coming due within half an hour (or past due) also brings its procedure in until the
-   procedure ends, though it belongs to the next block: a station reset done on the way out, due as shift
-   change starts, would otherwise never show before it's due. That heads-up doesn't fold the checklists. */
-export function nowBlock(b, live, t) {
-  if (!b || !positions().length) return null;
-  const me = myPos(), here = new Set(blockProcs(b, live, t).map((p) => p.id)), tc = me ? todayCov(me) : null;
-  const soon = new Set(live && tc ? (tc.cov.by[me] || []).filter((x) => x.proc && !here.has(x.proc.id) && !isTicked('sw:' + x.task.id) && x.due - t <= 30 && hm(x.proc.end) != null && t < hm(x.proc.end)).map((x) => x.proc.id) : []);
-  const procs = procedures().filter((p) => here.has(p.id) || soon.has(p.id)), ids = new Set(procs.map((p) => p.id));
-  if (!procs.length) return null;
-  const todays = tasksForDay(todayKey()).tasks.filter((x) => ids.has(x.proc));
-  if (!todays.length) return null;
-  const pm = posMap(), multi = procs.length > 1;
-  const names = procs.map((p) => nm(p)).join(' · ');
-  let h = '<section class="block sw-now" id="sw-now"><div class="row-h"><h3 class="sec-h">Sidework <span class="sw-pn">' + esc(names) + '</span>' + (procs.some(isDraft) ? ' <span class="badge">Draft</span>' : '') + '</h3>';
-  const rot = todays.filter((x) => timed(x.freq));
-  const rotHTML = rot.length ? '<p class="sw-rot"><span class="lbl">On the rotation today</span>' + rot.map((x) => withBlanks(nm(x)) + (pm.has(x.pos) ? ' <span class="muted">(' + esc(nm(pm.get(x.pos))) + ')</span>' : '')).join('<br>') + '</p>' : '';
-  if (!me) {
-    h += '</div><p class="hint">Pick your position today to see your own sidework here.</p><div class="chips" role="group" aria-label="Your position today">' +
-      positions().map((p) => chip('sw-pos', p.id, nm(p), false)).join('') + '</div>' + rotHTML;
-    return { html: h + '</section>', replaces: false };
-  }
-  const { cov, fromB, times } = tc;
-  const mine = (cov.by[me] || []).filter((x) => x.proc && ids.has(x.proc.id));
-  mine.sort((a, c) => (prioOf(a.task) === 'always' ? 0 : 1) - (prioOf(c.task) === 'always' ? 0 : 1)); // Always first; otherwise as the plan runs
-  const done = mine.filter((x) => isTicked('sw:' + x.task.id)).length;
-  h += (mine.length ? '<span class="mono cnt" data-swcnt="1">' + done + '/' + mine.length + '</span>' : '') + '</div>';
-  const p = pm.get(me), tt = times[me] || {};
-  h += '<p class="sw-as">As <b>' + esc(nm(p)) + '</b> <span class="mono">' + esc(span(tt.start || p.start, tt.end || p.end)) + '</span> <button class="link inline" data-act="sw-pos-pick">Change</button></p>';
-  h += '<p class="hint">' + (fromB ? 'From today’s Floor board, so it includes anything moved to you.' : 'As planned, with every position on. Give people positions on <button class="link inline" data-act="go" data-id="#lead/floor">Lead → Floor</button> to see who covers whom.') + '</p>';
-  h += mine.length ? '<ul class="tasks">' + mine.map((x) => nowRow(x, live, t, multi, pm)).join('') + '</ul>' : empty('Nothing for ' + esc(nm(p)) + ' here today.', true);
-  const gaps = cov.gaps.filter((x) => x.proc && ids.has(x.proc.id)).length;
-  if (gaps) h += '<button class="link warn-t" data-act="go" data-id="#lead/floor">' + (gaps === 1 ? '1 must-do has' : gaps + ' must-dos have') + ' nobody on. See Lead → Floor.</button>';
-  h += rotHTML;
-  return { html: h + '</section>', replaces: mine.some((x) => here.has(x.proc.id)) }; // nothing of yours in the block's own procedures: the checklist stays as it is
-}
-function nowRow(x, live, t, multi, pm) {
-  const id = 'sw:' + x.task.id, done = isTicked(id);
-  const st = live && !done ? dueState(x.task, t) : '';
-  const pill = st === 'late' ? '<span class="pill late">Late</span>' : st === 'soon' ? '<span class="pill soon">Soon</span>' : st === 'due' ? '<span class="pill soon">Now</span>' : '';
-  const bits = [];
-  if (multi) bits.push(esc(nm(x.proc)));
-  bits.push('by ' + fmt12(x.due));
-  if (x.how === 'backup' || x.how === 'runs' || x.how === 'checks') bits.push(pm.has(x.task.pos) ? 'for ' + esc(nm(pm.get(x.task.pos))) : 'no owner');
-  if (x.how === 'late') bits.push('you’re in after it’s due');
-  return '<li class="task' + (done ? ' done' : '') + '"><button class="tick" data-act="tick" data-id="' + esc(id) + '" aria-pressed="' + done + '"><span class="box" aria-hidden="true"></span><span class="t-text">' + tag(x.task) + ' ' + withBlanks(nm(x.task)) +
-    '<span class="t-meta"><span class="when mono' + (st === 'late' ? ' late' : st ? ' soon' : '') + '">' + bits.join(' · ') + '</span>' + pill + '</span></span></button>' + howBtn(x.task) + '</li>';
-}
-function posPicker() {
-  const me = myPos();
-  return '<ul class="tasks">' + positions().map((p) => '<li class="task' + (p.id === me ? ' on' : '') + '"><button class="tick" data-act="sw-pos" data-id="' + esc(p.id) + '" aria-pressed="' + (p.id === me) + '"><span class="box" aria-hidden="true"></span><span class="t-text">' + esc(nm(p)) + '<span class="t-meta"><span class="when mono">' + esc(span(p.start, p.end)) + '</span></span></span></button></li>').join('') +
-    '<li class="task' + (me ? '' : ' on') + '"><button class="tick" data-act="sw-pos" data-id="" aria-pressed="' + !me + '"><span class="box" aria-hidden="true"></span><span class="t-text">Not today</span></button></li></ul>';
 }
 
 /* The How sheet: what a task is, how it's done, and who covers it. */
@@ -656,8 +584,6 @@ function openBlank(what, id) {
 /* ---------- actions ---------- */
 const refocus = (sel2) => requestAnimationFrame(() => { const el = document.querySelector(sel2); if (el && el.focus) { try { el.focus({ preventScroll: true }); } catch (e) { /* ignore */ } } });
 export const acts = {
-  'sw-pos': (el) => { S.day.pos = el.dataset.id || ''; if (!S.day.pos) delete S.day.pos; save('day'); closeSheet(); app.renderView(); },
-  'sw-pos-pick': () => openSheet({ eyebrow: 'Sidework', title: 'Your position today', body: '<p class="muted" style="margin-top:0">Kept for today only, on this phone.</p>' + posPicker() }),
   'sw-how': (el) => openHow(el.dataset.id),
   'sw-floor-copy': async () => {
     const { board } = boardDay(); if (!board.on.length) return;

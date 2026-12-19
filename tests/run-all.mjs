@@ -22,13 +22,14 @@ function step(label, cmd, args, opts = {}) {
 }
 
 const node = process.execPath;
-// Sync, the order log, sidework, the training packet and its screens run in three time zones, including the two furthest from UTC, to catch date bugs.
+// Sync, the order log, sidework, Now, the training packet and its screens run in three time zones, including the two furthest from UTC, to catch date bugs.
 const ZONES = ['UTC', 'Pacific/Kiritimati', 'Pacific/Pago_Pago'];
 for (const tz of ZONES) step('Sync, ' + tz, node, [path.join(HERE, 'sync.test.mjs')], { env: { TZ: tz } });
 step('Count: order amounts, units, A to Z', node, [path.join(HERE, 'count.test.mjs')]);
 for (const tz of ZONES) step('Order log, ' + tz, node, [path.join(HERE, 'orderlog.test.mjs')], { env: { TZ: tz } });
 for (const tz of ZONES) step('Sidework, ' + tz, node, [path.join(HERE, 'sidework.test.mjs')], { env: { TZ: tz } });
 for (const tz of ZONES) step('Sidework screens, ' + tz, node, [path.join(HERE, 'sidework-screens.test.mjs')], { env: { TZ: tz } });
+for (const tz of ZONES) step('Now: today’s sidework, ' + tz, node, [path.join(HERE, 'today.test.mjs')], { env: { TZ: tz } });
 for (const tz of ZONES) step('Training packet, ' + tz, node, [path.join(HERE, 'packet.test.mjs')], { env: { TZ: tz } });
 for (const tz of ZONES) step('Packet screens, ' + tz, node, [path.join(HERE, 'packet-screens.test.mjs')], { env: { TZ: tz } });
 step('Shift notes: held, never blocked', node, [path.join(HERE, 'notes.test.mjs')]);

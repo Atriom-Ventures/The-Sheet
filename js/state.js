@@ -47,7 +47,7 @@ const defaults = () => ({
   trainees: [],
   priv: { staffPlan: null, cards: [] },
   msgs: {},
-  settings: { owner: '', repo: '', branch: 'main', token: '', invOwner: '', invRepo: '', invBranch: 'main', invToken: '', trainOwner: '', trainRepo: '', trainBranch: 'main', trainToken: '', name: '', initials: '', lastSyncError: '', invShared: false, perm: {}, role: 'floor', theme: 'auto', quick: true, showJobs: false, lastExport: null, lastSync: null, setupDone: false, created: new Date().toISOString() },
+  settings: { owner: '', repo: '', branch: 'main', token: '', invOwner: '', invRepo: '', invBranch: 'main', invToken: '', trainOwner: '', trainRepo: '', trainBranch: 'main', trainToken: '', name: '', initials: '', lastSyncError: '', invShared: false, perm: {}, role: '', theme: 'auto', quick: true, showJobs: false, lastExport: null, lastSync: null, setupDone: false, created: new Date().toISOString() },
   conflicts: []
 });
 
@@ -181,8 +181,6 @@ export function listItemsFor(l, blockId) {
 /* ---------- today's ticks ---------- */
 export const isTicked = (id) => S.day.ticks.indexOf(id) >= 0;
 export function toggleTick(id) { const i = S.day.ticks.indexOf(id); if (i >= 0) S.day.ticks.splice(i, 1); else S.day.ticks.push(id); save('day'); return i < 0; }
-export const isMine = (id) => S.day.mine.indexOf(id) >= 0;
-export function toggleMine(id) { const i = S.day.mine.indexOf(id); if (i >= 0) S.day.mine.splice(i, 1); else S.day.mine.push(id); save('day'); }
 
 export const signName = () => String(S.settings.name || '').trim();
 /* Short initials for "counted by" and "changed by". Set on the More tab, or taken from the name. */

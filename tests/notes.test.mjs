@@ -57,7 +57,7 @@ console.log('\n1. Notes from an earlier shift that were never sent don’t block
   check(P.S.shift.notes.length === 1 && P.S.shift.notes[0].text === 'Patio umbrellas up', 'and a new note goes in right away (it used to say “send or clear last shift’s notes first”)');
   const card = P.shift.notesCard();
   check(/1 earlier shift not sent/.test(card), 'the Now card says an earlier shift is waiting: ' + (/(\d+ earlier[^<]*)/.exec(card) || [])[1]);
-  check(/Saved on this phone · report not sent yet/.test(card), 'and says this shift’s notes are saved on the phone and not sent');
+  check(/<p class="hint nc-line">1 note · report not sent yet<\/p>/.test(card), 'and, in one line, how many notes this shift has and that the report isn’t sent');
   const r = P.shift.reportText(P.S.shift.held[0]);
   check(/Ice machine slow/.test(r) && /Low on lids/.test(r) && /^Shift report · PM/.test(r), 'the earlier shift has its own report with its own notes');
   check(!/Checklists:/.test(r), 'without today’s checklist status in it');
@@ -84,7 +84,7 @@ console.log('\n3. A note added after the report went out counts as not sent');
   const P = await phone('After', null);
   P.shift.addNote('First thing', 'next');
   P.S.shift.sentAt = '12:00'; P.S.shift.sentHow = 'shared';
-  check(/Report shared at 12:00p/.test(P.shift.notesCard()), 'the card says when the report was shared');
+  check(/1 note · report shared at 12:00p/.test(P.shift.notesCard()), 'Now’s notes line says when the report was shared');
   P.shift.addNote('Second thing', 'order');
   check(P.S.shift.sentAt == null, 'adding a note afterwards marks the report not sent');
   P.S.shift.key = yesterday; P.st.rollDay();

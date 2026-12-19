@@ -64,6 +64,9 @@ for (const h of ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#c
 }
 if (mode === 'inv') T.check(!/data-id="(now|book|lead)"/.test(mk('nav-in').innerHTML), 'count-only phone never shows Now, Book or Lead');
 if (mode === 'full') {
+  location.hash = '#lead'; location.hash = '#now'; await new Promise((r) => setTimeout(r, 10));
+  const nv = mk('view').innerHTML;
+  T.check(/<h2 class="sec-h">Today’s sidework<\/h2>/.test(nv) && /data-act="now-fold"/.test(nv) && /id="notes-card"/.test(nv) && !/class="hero"|data-act="blk"/.test(nv), '#now draws today’s sidework as one checklist, with the shift-notes line (since 1.18)');
   for (const [h, want] of [['#book/packet', /data-act="pk-open" data-id="k-when"/], ['#book/packet/k-when', /data-panel="4"/], ['#book/packet/k-when/pages', /class="pk-frame/], ['#book/packet/not-a-card', /data-act="go" data-id="#book\/packet"/]]) {
     location.hash = h; await new Promise((r) => setTimeout(r, 10));
     T.check(mk('view').innerHTML.includes('>Book: Packet</h1>') && want.test(mk('view').innerHTML) && / · The Sheet$/.test(document.title) && document.title.startsWith('Book: Packet'), h.padEnd(30) + ' draws the packet, under its own heading');

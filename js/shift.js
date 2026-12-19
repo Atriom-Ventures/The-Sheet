@@ -184,12 +184,13 @@ export function addNote(text, tag) {
 }
 function markSent(rec, how) { rec.sentAt = hhmmNow(); rec.sentHow = how; save('shift'); }
 
+/* Now's shift-notes line: Note and Report, how many notes and whether the report went out, and any earlier
+   shift still waiting to be sent. */
 export function notesCard() {
-  const rec = S.shift, n = rec.notes.length, last = rec.notes[n - 1], k = unsentHeld().length;
+  const rec = S.shift, n = rec.notes.length, k = unsentHeld().length;
   let h = '<div class="row-h"><h2 class="sec-h">Shift notes</h2><div class="row-acts"><button class="btn small ghost" data-act="notes" data-seg="report">Report</button><button class="btn small" data-act="notes">' + ICON.plus + ' Note</button></div></div>';
-  if (n) h += '<button class="nc-last" data-act="notes"><span class="mono">' + n + (n === 1 ? ' note' : ' notes') + ' · last at ' + fmt12(toMin(last.t)) + '</span><span class="nc-text"><span class="n-tag mono">' + esc(tagName(last.tag)) + '</span>' + esc(last.text) + '</span>' +
-    '<span class="nc-state' + (rec.sentAt ? ' sent' : '') + '">' + (rec.sentAt ? ICON.check + esc(sentLine(rec)) : ICON.note + 'Saved on this phone · report not sent yet') + '</span></button>';
-  else h += '<p class="empty small">Jot things down as they happen: 86s, equipment, follow-ups, wins. They save on this phone and become your end-of-shift report.</p>';
+  const sent = rec.sentAt ? sentLine(rec).replace(/^R/, 'r') : 'report not sent yet';
+  h += '<p class="hint nc-line">' + esc(n ? n + (n === 1 ? ' note' : ' notes') + ' · ' + sent : 'No notes yet this shift.') + '</p>';
   if (k) h += '<button class="nc-held" data-act="notes" data-seg="earlier">' + k + ' earlier ' + (k === 1 ? 'shift' : 'shifts') + ' not sent (' + esc(keyLabel(unsentHeld()[k - 1].key)) + (k > 1 ? ' and more' : '') + '). Send or delete.</button>';
   return h;
 }

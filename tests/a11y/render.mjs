@@ -125,8 +125,7 @@ save('sheet-notes-sent', act('notes', {}));
 location.hash = '#count/order'; S.msgs['order-sent'] = { __daily: true, __day: 'x', lines: { 'ln-tea': [1, 'box', 'Tea, assorted'], 'ln-soap': [1, 'each', 'Dish soap'] } }; app.renderView(); save('count-order-changed', mk('view').innerHTML); delete S.msgs['order-sent'];
 // The Order tab with nothing on it (the sample has one line flagged; Remove takes it off).
 location.hash = '#count/order'; app.acts['ord-remove']({ dataset: { line: 'ln-tea' } }); app.renderView(); save('count-order-empty', mk('view').innerHTML);
-// Sidework: Book → Sidework while editing (and reordering), Plan a day, its editors and sheets, and Now's
-// block with and without a position picked.
+// Sidework: Book → Sidework while editing (and reordering), Plan a day, its editors and sheets.
 setSetup(true);
 for (const id of ['', '/setup', '/plan']) { location.hash = '#book/sidework' + id; save('sidework' + id.replace('/', '-') + '-edit', mk('view').innerHTML); }
 location.hash = '#book/sidework'; app.acts['sw-reorder']({ dataset: { id: 'pr-open' } }); app.renderView(); save('sidework-reorder', mk('view').innerHTML); app.acts['sw-reorder']({ dataset: { id: 'pr-open' } });
@@ -137,14 +136,16 @@ save('sheet-sw-proc', act('sw-proc', { id: 'pr-open' }));
 save('sheet-sw-pos', act('sw-pos-edit', { id: 'p-open-a' }));
 save('sheet-sw-lineup', act('sw-lu', { id: 'l-usual' }));
 save('sheet-sw-how', act('sw-how', { id: 't-brew' }));
-save('sheet-sw-pos-pick', act('sw-pos-pick', {}));
 save('sheet-sw-print', act('print', { kind: 'swcards' }));
 setSetup(false);
+// Now: the Lead role's list, no role (sidework only), a group folded by hand and one unfolded, and an empty day.
 {
-  const side = await import(path.join(dir, 'js/views/side.js'));
-  S.day.pos = 'p-open-a'; save('now-sidework', '<h1>Now</h1><h2>Block</h2>' + side.nowBlock({ s: 0, e: 1440, name: 'Day' }, true, 400).html);
-  S.day.pos = ''; save('now-sidework-pick', '<h1>Now</h1><h2>Block</h2>' + side.nowBlock({ s: 0, e: 1440, name: 'Day' }, true, 400).html);
-  S.day.pos = 'p-server-am';
+  const show = (name) => { location.hash = '#lead'; location.hash = '#now'; save(name, mk('view').innerHTML); };
+  S.settings.role = 'lead'; show('now-lead');
+  S.settings.role = ''; show('now-sidework-only');
+  app.acts['now-fold']({ dataset: { id: 'proc:pr-open' } }); app.acts['now-fold']({ dataset: { id: 'needed' } }); app.renderView(); save('now-folds', mk('view').innerHTML);
+  const side0 = S.side.local; S.side.local = null; show('now-empty'); S.side.local = side0;
+  S.settings.role = 'floor';
 }
 // The training packet: the list and a card while editing (each side), an approved card, a panel flagged as too long,
 // every kind's editor, the card's own editor, Add, Approve, and the print sheets.
@@ -168,7 +169,5 @@ setSetup(false);
   for (const h of ['#book/packet', '#book/packet/k-when', '#book/packet/k-start', '#book/packet/k-start/pages']) { location.hash = h; await new Promise((r) => setTimeout(r, 10)); save('packet-state-' + h.slice(14).replace(/\//g, '-'), mk('view').innerHTML); }
   mk('print-root').innerHTML = ''; mk('pr-blank').checked = true; act('print-go', { kind: 'packet' }); save('packet-printout', mk('print-root').innerHTML);
 }
-// My jobs, for anyone who turns it back on.
-S.settings.showJobs = true; location.hash = '#lead'; location.hash = '#now'; save('now-with-jobs', mk('view').innerHTML); S.settings.showJobs = false;
 console.log(out);
 process.exit(0);

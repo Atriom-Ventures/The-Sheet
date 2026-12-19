@@ -82,16 +82,13 @@ html:has(body.setup){scroll-padding-top:130px}
 
 .view{display:block;padding-top:14px;padding-bottom:calc(96px + env(safe-area-inset-bottom,0px));outline:none}
 
-/* hero */
+/* hero: the welcome screen on a phone with no book yet */
 .hero{position:relative;overflow:hidden;background:var(--hero-bg);color:var(--hero-ink);border-radius:16px;padding:18px 18px 16px}
 .hero::before{content:"";position:absolute;left:50%;top:-120px;width:420px;height:240px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(255,165,58,.26),rgba(255,165,58,0));pointer-events:none}
 .hero>*{position:relative}
 .eyebrow{font-family:var(--f-mono);font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--hero-lamp)}
 .block-name{font-family:var(--f-display);font-weight:800;text-transform:uppercase;font-size:clamp(44px,13vw,76px);line-height:.88;margin:8px 0;text-wrap:balance}
 .block-meta{font-size:13px;color:var(--hero-dim)}
-.lamp{height:6px;border-radius:3px;background:var(--hero-tint);margin:14px 0 6px;overflow:hidden}
-.lamp>span{display:block;height:100%;border-radius:3px;background:var(--hero-lamp);box-shadow:0 0 14px var(--hero-lamp)}
-.next{font-size:12.5px;color:var(--hero-dim)}
 .focus{margin:12px 0 0;font-size:16px;line-height:1.45;max-width:54ch}
 .blk-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:16px;flex-wrap:wrap}
 .blk-nav button{display:inline-flex;align-items:center;gap:4px;min-height:40px;max-width:46%;background:var(--hero-tint);border:1px solid var(--hero-line);color:var(--hero-ink);border-radius:999px;padding:6px 12px;font-size:13.5px}
@@ -104,9 +101,7 @@ html:has(body.setup){scroll-padding-top:130px}
 .banner.update{background:var(--ink);color:var(--bg);border-color:var(--ink);margin:10px 0 0}
 #banner-root:empty{display:none}
 
-/* glance row */
-.glance{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:12px}
-.glance:empty{display:none}
+/* glance tiles: Lead's and Count's summaries (the quick view reads their words) */
 .glance-b{display:grid;gap:2px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:58px}
 .g-k{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.02em;display:flex;gap:6px;align-items:center}
 .g-k svg.i{width:16px;height:16px}
@@ -192,12 +187,7 @@ html:has(body.setup){scroll-padding-top:130px}
 p.hint{margin:12px 2px 0}
 
 /* notes card */
-.nc-last{display:grid;gap:4px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
-.nc-last .mono{font-size:12px;color:var(--muted)}
-.nc-text{font-size:15px;line-height:1.4;overflow-wrap:anywhere}
-.nc-state{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--lamp)}
-.nc-state.sent{color:var(--go)}
-.nc-state .i,.save-state .i{width:16px;height:16px;flex:none}
+.save-state .i{width:16px;height:16px;flex:none}
 .nc-held{display:block;width:100%;text-align:left;margin-top:8px;background:none;border:1px dashed var(--line-strong);border-radius:12px;padding:10px 14px;min-height:44px;font-size:14px;color:var(--ink)}
 .save-state{display:flex;gap:8px;align-items:flex-start;margin:0 0 12px;padding:10px 12px;border-radius:10px;background:var(--sunk);border:1px solid var(--line);font-size:14px;line-height:1.4}
 .save-state .i{margin-top:2px;color:var(--muted)}
@@ -653,14 +643,6 @@ body.quick .view{padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
 .swtag.p-must{background:var(--ink);color:var(--bg)}
 .swtag.p-should{border:1.5px solid var(--ink);color:var(--ink);padding:2.5px 4.5px}
 .swtag.p-time{border:1.5px dashed var(--muted);color:var(--muted);padding:2.5px 4.5px}
-.sw-now .sec-h{flex-wrap:wrap}
-.sw-pn{font-family:var(--f-body);font-size:14px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--muted)}
-.sw-as{margin:0 2px 2px;font-size:15px}
-.sw-now>.hint{margin:0 2px 10px}
-.sw-rot{margin:12px 0 0;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;line-height:1.5}
-.sw-old{margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:0 12px}
-.sw-old>summary{cursor:pointer;font-weight:700;padding:12px 2px;min-height:44px}
-.sw-old[open]{padding-bottom:12px}
 .sw-sum{display:grid;gap:3px;background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--go);border-radius:12px;padding:12px 14px;margin:8px 0 4px}
 .sw-sum b{font-family:var(--f-display);font-weight:800;font-size:26px;line-height:1;text-transform:uppercase}
 .sw-sum span{color:var(--muted);font-size:14px}
@@ -1092,3 +1074,20 @@ body.quick .view{padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
   .pk-page:last-child{break-after:auto}
   .pk-fold{display:none}
 }
+
+/* ---------- 1.18: Now, today's sidework as one checklist ---------- */
+.grps{margin-bottom:8px}
+.grp{margin:0 0 4px}
+.grp-h{margin:0;font:inherit}
+.grp-b{display:flex;align-items:center;gap:8px;width:100%;min-height:52px;background:none;border:0;padding:10px 2px 8px;text-align:left;color:var(--ink)}
+.grp-b>svg.i{width:18px;height:18px;color:var(--muted);transition:transform .15s}
+.grp-b[aria-expanded="true"]>svg.i{transform:rotate(90deg)}
+.g-head{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.g-name{font-family:var(--f-display);font-weight:700;font-size:21px;letter-spacing:.02em;text-transform:uppercase;line-height:1.05;overflow-wrap:anywhere}
+.g-now{font-family:var(--f-mono);font-size:11.5px;font-weight:600;line-height:1;letter-spacing:.08em;color:var(--lamp);margin-left:8px;vertical-align:3px}
+.g-time,.g-cnt{font-size:12.5px;color:var(--muted)}
+.g-cnt{flex:none;white-space:nowrap}
+.grp .tasks{margin-bottom:10px}
+.t-who{flex:none;max-width:40%;margin-left:auto;padding-left:6px;font-size:13px;line-height:1.35;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nc-line{margin:0 2px}
+@media (prefers-reduced-motion:reduce){.grp-b>svg.i{transition:none}}

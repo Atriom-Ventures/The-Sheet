@@ -1,7 +1,9 @@
 # Setup mode in a real browser, at a phone's width. The bar's Done has to be what a finger lands on while a
 # sheet is open: if the sheet's backdrop were on top, the tap would close the editor and lose the typing.
 # So: Done is tapped over an open editor, what was typed is saved, the sheet keeps clear of the bar, and a
-# real reload opens in daily mode. Needs Chrome and Playwright for Python; exits 2 (skipped) when they
+# real reload opens in daily mode. Closing an editor in setup mode (a tap outside it, Android's Back) keeps what
+# was typed too, Done sits inside the sheet's dialog where screen readers reach it, and focus lands on the
+# screen's heading after it. Needs Chrome and Playwright for Python; exits 2 (skipped) when they
 # aren't there. Made-up data only.
 import json, os, subprocess, sys, socket, time
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -29,6 +31,12 @@ OVER = """(() => { const d = document.querySelector('.setup-over [data-act="setu
   const r = d.getBoundingClientRect(), o = d.closest('.setup-over').getBoundingClientRect(), b = bar.getBoundingClientRect(), s = sh.getBoundingClientRect();
   const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
   return { lands: hit === d || d.contains(hit), over: Math.abs(o.top - b.top) < 1.5 && Math.abs(o.left - b.left) < 1.5 && Math.abs(o.width - b.width) < 1.5, clear: s.top >= o.bottom - 0.5, tall: s.height > 400 }; })()"""
+# A spot on the dimmed background that nothing covers: between the bar's copy and the top of the sheet.
+OUTSIDE = """(() => { const o = document.querySelector('.setup-over'), sh = document.querySelector('#sheet-root .sheet');
+  if (!o || !sh) return null;
+  const a = o.getBoundingClientRect().bottom, z = sh.getBoundingClientRect().top, x = window.innerWidth / 2, y = (a + z) / 2;
+  const hit = document.elementFromPoint(x, y);
+  return { x, y, backdrop: z - a > 40 && !!hit && hit.classList.contains('backdrop') }; })()"""
 try:
     for _ in range(50):
         try: socket.create_connection(('127.0.0.1', port), timeout=0.2).close(); break
@@ -79,6 +87,58 @@ try:
         page.goto(base + 'index.html#book/allergens'); page.wait_for_selector('[data-act="c3-row"]')
         page.click('[data-act="c3-row"][data-id="%s"]' % row); page.wait_for_selector('#sheet-root .sheet')
         check('Typed, then Done' in page.inner_text('#sheet-root'), 'and what was saved in setup mode is still there')
+        page.keyboard.press('Escape'); page.wait_for_selector('#sheet-root .sheet', state='detached')
+
+        print('\n4. Closing an editor in setup mode keeps what was typed, as Done does')
+        page.goto(base + 'index.html#more'); page.click('[data-act="setup-on"]'); page.wait_for_selector('#setup-bar')
+        page.goto(base + 'index.html#count/items'); page.wait_for_selector('[data-act="cat-new"]')
+        page.click('[data-act="cat-new"]'); page.wait_for_selector('#cat-name')
+        page.fill('#cat-name', 'Kept by a tap outside')
+        spot = page.evaluate(OUTSIDE)
+        check(spot is not None and spot['backdrop'], 'a spot on the dimmed background, between the bar and the sheet, is the backdrop')
+        page.mouse.click(spot['x'], spot['y'])
+        page.wait_for_selector('#sheet-root .sheet', state='detached')
+        check('Kept by a tap outside' in page.inner_text('#view') and page.is_visible('#setup-bar'), 'a tap there closes the sheet, the new section is kept, and setup mode stays on')
+        page.goto(base + 'index.html#book/howto'); page.wait_for_selector('[data-act="card-new"]')
+        page.click('[data-act="open-card"] >> nth=0'); page.wait_for_selector('#sheet-root [data-act="card-edit"]')
+        page.click('#sheet-root [data-act="card-edit"]'); page.wait_for_selector('#ce-title')
+        page.fill('#ce-title', 'Kept by Back')
+        page.evaluate('history.back()'); page.wait_for_selector('#sheet-root .sheet', state='detached')
+        page.wait_for_timeout(200)
+        check(page.evaluate('location.hash') == '#book/howto' and 'Kept by Back' in page.inner_text('#view'), 'Android’s Back closes the editor and keeps the new title, staying on the same screen')
+        page.click('[data-act="card-new"]'); page.wait_for_selector('#ce-why')
+        page.fill('#ce-why', 'A reason, but no title yet')
+        page.evaluate('history.back()'); page.wait_for_timeout(400)
+        check(page.is_visible('#ce-why') and page.input_value('#ce-why') == 'A reason, but no title yet' and page.evaluate('location.hash') == '#book/howto', 'with no title, Back leaves the new card open with what was typed (it can’t be saved yet)')
+        page.evaluate('history.back()'); page.wait_for_timeout(400)
+        check(page.is_visible('#ce-why') and page.evaluate('location.hash') == '#book/howto', '…and so does the next Back: the screen behind isn’t left')
+        if page.is_visible('#ce-title'):
+            page.fill('#ce-title', 'Titled, then Back')
+            page.evaluate('history.back()'); page.wait_for_selector('#sheet-root .sheet', state='detached')
+            page.wait_for_timeout(200)
+        check(page.evaluate('location.hash') == '#book/howto' and 'Titled, then Back' in page.inner_text('#view'), 'with a title, Back saves it and closes')
+        if page.evaluate('location.hash') != '#book/howto': page.goto(base + 'index.html#book/howto'); page.wait_for_selector('[data-act="open-card"]')
+
+        print('\n5. Screen readers: Done is inside the open sheet’s dialog')
+        page.click('[data-act="open-card"] >> nth=0'); page.wait_for_selector('#sheet-root [data-act="card-edit"]')
+        page.click('#sheet-root [data-act="card-edit"]'); page.wait_for_selector('#ce-title')
+        cdp = ctx.new_cdp_session(page)
+        nodes = cdp.send('Accessibility.getFullAXTree')['nodes']
+        by = {n['nodeId']: n for n in nodes}
+        val = lambda n, k: (n.get(k) or {}).get('value')
+        def in_dialog(n):
+            while n is not None:
+                if val(n, 'role') == 'dialog' and any(pp.get('name') == 'modal' and (pp.get('value') or {}).get('value') for pp in n.get('properties', [])): return True
+                n = by.get(n.get('parentId'))
+            return False
+        dones = [n for n in nodes if val(n, 'role') == 'button' and val(n, 'name') == 'Done' and not n.get('ignored')]
+        check(len(dones) == 1 and in_dialog(dones[0]), 'in Chrome’s accessibility tree, Done is a button inside the modal dialog, where TalkBack and VoiceOver can reach it')
+        title = [n for n in nodes if val(n, 'role') == 'textbox' and not n.get('ignored') and in_dialog(n)]
+        check(len(title) >= 1, '…along with the editor’s own fields')
+        page.fill('#ce-title', 'Saved by Done from the dialog')
+        page.focus('.setup-over [data-act="setup-done"]'); page.keyboard.press('Enter')
+        page.wait_for_selector('#sheet-root .sheet', state='detached')
+        check(page.evaluate('document.activeElement && document.activeElement.id') == 'screen-h' and 'Saved by Done from the dialog' in page.inner_text('#view'), 'after Done, focus is on the screen’s heading, not lost to the page, and the title was saved')
         check(not errors, 'no errors on the page' + ((': ' + ' | '.join(errors[:3])) if errors else ''))
         b.close()
 finally:

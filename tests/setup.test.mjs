@@ -19,6 +19,7 @@ const STEPS = [
   ['sweep', 'Every screen and sheet, in daily mode and in setup mode'],
   ['inv', 'A count-only phone'],
   ['done', 'Done keeps what was typed'],
+  ['close', 'Closing a sheet in setup mode keeps what was typed, as Done does'],
   ['blanks', 'A [bracket] blank turns setup mode on'],
   ['viewonly', 'A view-only key, in setup mode'],
   ['reload1', 'Setup mode on, with an edit, then the app closes'],
@@ -458,6 +459,172 @@ if (MODE === 'done') {
   type('note-text', 'A note not added yet');
   act('setup-done'); await wait();
   check(S.shift.notes.length === n0 + 1 && !ui.isSheetOpen() && !M.setupOn(), 'shift notes: an unfinished note is added, as closing the sheet always does');
+
+  console.log('\n9. A change made with the sheet’s own buttons, and nothing typed, is kept too');
+  // These sheets show the change as a list of names with buttons beside them: no field holds it.
+  const posIds = W().positions.map((p) => p.id);
+  const tb = W().tasks.find((t) => Array.isArray(t.backups) && t.backups.length && posIds.some((p) => p !== t.pos && !t.backups.includes(p)));
+  const addBk = posIds.find((p) => p !== tb.pos && !tb.backups.includes(p)), bk0 = tb.backups.slice();
+  M.setSetup(true);
+  await go('#book/sidework'); act('sw-task', { id: tb.id }); await wait();
+  type('sw-t-bk', addBk); await wait();
+  act('setup-done'); await wait();
+  const tb1 = W().tasks.find((t) => t.id === tb.id);
+  check(JSON.stringify(tb1.backups) === JSON.stringify(bk0.concat([addBk])) && !ui.isSheetOpen() && !M.setupOn(), 'a sidework task: a backup added, then Done, keeps it (' + tb1.backups.join(', ') + ')');
+  M.setSetup(true);
+  await go('#book/sidework'); act('sw-task', { id: tb.id }); await wait();
+  act('sw-bk', { i: '0', d: '0' }); await wait();
+  act('setup-done'); await wait();
+  const tb2 = W().tasks.find((t) => t.id === tb.id);
+  check(JSON.stringify(tb2.backups) === JSON.stringify(bk0.slice(1).concat([addBk])) && !ui.isSheetOpen(), '…and a backup taken off, then Done, stays off (' + tb2.backups.join(', ') + ')');
+  const rowsNow = () => Mn().rows;
+  const plainRow = rowsNow().find((r) => r.kind !== 'extra' && !(Array.isArray(r.with) && r.with.length));
+  const extra = rowsNow().find((r) => r.kind === 'extra' && r.id !== plainRow.id);
+  M.setSetup(true);
+  await go('#book/allergens'); act('c3-row', { id: plainRow.id }); await wait();
+  type('c3-with-pick', extra.id); act('c3-ref-add', { key: 'with' }); await wait();
+  check(ui.isSheetOpen() && sheet().includes('>' + extra.name), 'an allergen row: a row added under “Goes out with” shows in its editor');
+  act('setup-done'); await wait();
+  const pr1 = rowsNow().find((r) => r.id === plainRow.id);
+  check(Array.isArray(pr1.with) && pr1.with.some((x) => x && x.ref === extra.id) && !ui.isSheetOpen() && !M.setupOn(), '…and Done keeps it, so its allergens go out with the row on the card');
+  const withTwo = rowsNow().find((r) => Array.isArray(r.with) && r.with.length > 1), n2 = withTwo.with.length, gone = JSON.stringify(withTwo.with[n2 - 1]);
+  M.setSetup(true);
+  await go('#book/allergens'); act('c3-row', { id: withTwo.id }); await wait();
+  act('c3-ref-del', { key: 'with', id: String(n2 - 1) }); await wait();
+  act('setup-done'); await wait();
+  const pr2 = rowsNow().find((r) => r.id === withTwo.id);
+  check(pr2.with.length === n2 - 1 && !pr2.with.some((x) => JSON.stringify(x) === gone) && !ui.isSheetOpen(), '…and one taken off, then Done, stays off');
+
+  console.log('\n10. Screen readers reach Done inside the open sheet, and focus lands somewhere after it');
+  // The element with role="dialog" and aria-modal holds everything a screen reader can reach while a sheet is
+  // open (TalkBack and VoiceOver skip what's outside it). Its markup: from its tag to the end of its element.
+  const dialogOf = (html) => {
+    const m = /<(\w+)\b[^>]*\brole="dialog"[^>]*>/.exec(html); if (!m) return '';
+    let depth = 0; const re = new RegExp('<(/?)' + m[1] + '\\b[^>]*>', 'g'); re.lastIndex = m.index;
+    for (let t; (t = re.exec(html));) { depth += t[1] ? -1 : 1; if (!depth) return html.slice(m.index, re.lastIndex); }
+    return html.slice(m.index);
+  };
+  M.setSetup(true);
+  await go('#book/howto'); act('card-edit', { id: books().cards[0].id }); await wait();
+  let dlg = dialogOf(sheet());
+  check((sheet().match(/role="dialog"/g) || []).length === 1 && /aria-modal="true"/.test(dlg.slice(0, dlg.indexOf('>'))) && /aria-labelledby="sheet-title"/.test(dlg.slice(0, dlg.indexOf('>'))), 'an editor in setup mode is one modal dialog, named by its title');
+  check(/class="setup-bar setup-over"/.test(dlg) && hasAct(dlg, 'setup-done') && /id="sheet-title"/.test(dlg) && hasAct(dlg, 'card-save'), 'the bar’s Done is inside it, with the sheet’s title and its fields');
+  check(sheet().indexOf('setup-over') > sheet().indexOf('class="backdrop"') && sheet().indexOf('setup-over') < sheet().search(/class="sheet[\s"]/), 'the bar comes first in reading order, after the backdrop (hidden from screen readers) and before the sheet');
+  let focused = '';
+  mk('screen-h').focus = () => { focused = 'screen-h'; };
+  type('ce-title', 'Saved, then focus moves');
+  act('setup-done'); await wait();
+  check(!ui.isSheetOpen() && !M.setupOn() && focused === 'screen-h', 'after Done, focus moves to the screen’s heading instead of falling to the page');
+  M.setSetup(true); await go('#book/howto'); focused = '';
+  act('setup-done'); await wait();
+  check(!M.setupOn() && focused === 'screen-h', '…with no sheet open too: the bar it was on is gone');
+  M.setSetup(false); await go('#book/howto'); act('open-card', { id: books().cards[0].id }); await wait();
+  dlg = dialogOf(sheet());
+  check((sheet().match(/role="dialog"/g) || []).length === 1 && /^<div class="sheet\b/.test(dlg) && !/setup-over/.test(sheet()), 'in daily mode a sheet is the dialog, as before, with no bar over it');
+  await shut();
+  check(errors.filter((e) => !/offline|clipboard|getBoundingClientRect/i.test(e)).length === 0, 'no errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
+}
+
+/* ======================================================================== */
+if (MODE === 'close') {
+  // Closing by hand, the ways a phone does it: a tap on the dimmed background or the sheet's close button (both
+  // data-act="sheet-close", through the page's own click handler), Escape, and Android's Back (popstate).
+  const tap = (a) => { const el = { dataset: { act: a }, disabled: false }; (handlers['doc:click'] || []).forEach((f) => f({ target: { closest: (s) => (s === '[data-act]' ? el : null) }, preventDefault() {} })); };
+  const pushes = [];
+  history.pushState = (s) => { pushes.push(s); };
+  const back = () => (handlers['win:popstate'] || []).forEach((f) => f({ state: null }));
+  const escKey = () => (handlers['doc:keydown'] || []).forEach((f) => f({ key: 'Escape', target: {}, preventDefault() {} }));
+  const card0 = books().cards[0], card1 = books().cards[1];
+
+  console.log('\n1. A sheet that edits a copy (a card), closed three ways in setup mode: each keeps what was typed');
+  for (const [how, close] of [['a tap on the dimmed background', () => tap('sheet-close')], ['Escape', escKey], ['Android’s Back', back]]) {
+    M.setSetup(true);
+    await go('#book/howto'); act('card-edit', { id: card0.id }); await wait();
+    type('ce-title', 'Kept by ' + how);
+    pushes.length = 0;
+    close(); await wait();
+    const c = books().cards.find((x) => x.id === card0.id);
+    check(c.title === 'Kept by ' + how && !ui.isSheetOpen(), how + ': saved the way its Save does, and closed (' + c.title + ')');
+    check(M.setupOn() && hasAct(bar(), 'setup-done'), '   …setup mode stays on: closing a sheet isn’t Done');
+    if (how === 'Android’s Back') check(pushes.length === 0, '   …and Back leaves no extra step in the history');
+  }
+  M.setSetup(true);
+  const before = JSON.stringify(S.book.local);
+  await go('#book/howto'); act('card-edit', { id: card1.id }); await wait();
+  tap('sheet-close'); await wait();
+  check(!ui.isSheetOpen() && JSON.stringify(S.book.local) === before, 'nothing typed: it just closes, and writes nothing');
+
+  console.log('\n2. What’s typed can’t be saved as it is: the sheet stays open, with its message, and nothing is lost');
+  await go('#book/howto'); act('card-new'); await wait();
+  type('ce-why', 'A reason, but no title yet');
+  tap('sheet-close'); await wait();
+  check(ui.isSheetOpen() && fieldsById.get('ce-why').value === 'A reason, but no title yet' && /title/i.test(toast()), 'a tap outside: still open, the typing still there, and the card says what’s missing (' + toast() + ')');
+  pushes.length = 0; back(); await wait();
+  check(ui.isSheetOpen() && pushes.length === 1 && pushes[0] && pushes[0].sheet === true, 'Back: still open, and its step goes back into the history, so the next Back works too');
+  pushes.length = 0; back(); await wait();
+  check(ui.isSheetOpen() && pushes.length === 1, '…and the next Back says the same again');
+  type('ce-title', 'Titled after two Backs');
+  back(); await wait();
+  check(!ui.isSheetOpen() && books().cards.some((c) => c.title === 'Titled after two Backs' && c.why === 'A reason, but no title yet'), 'with a title added, Back saves it and closes');
+
+  console.log('\n3. The allergen card: a kept change goes through the card’s own Save (the merge, and Kitchen checked)');
+  const c3 = await import(path.join(dir, 'js/card3.js'));
+  const row0 = Mn().rows.find((r) => Array.isArray(r.allergens) && r.allergens.length && !r.allergens.some((e) => e.a === 'sesame'));
+  const had = row0.allergens.map((e) => e.a);
+  c3.setStamp(Mn(), 'Chef', S.day.date, 'AA');
+  check(c3.isChecked(Mn()), 'the card starts checked by the kitchen');
+  await go('#book/allergens'); act('c3-row', { id: row0.id }); await wait();
+  type('c3-check', 'Ask about the sauce');
+  tap('sheet-close'); await wait();
+  check(!ui.isSheetOpen() && Mn().rows.find((r) => r.id === row0.id).check === 'Ask about the sauce' && !c3.isChecked(Mn()), 'a tap outside keeps what was typed, and Kitchen checked is cleared, as any change to a row clears it');
+  c3.setStamp(Mn(), 'Chef', S.day.date, 'AA');
+  await go('#book/allergens'); act('c3-row', { id: row0.id }); await wait();
+  type('c3-desc', 'Typed while another phone added an allergen');
+  // Meanwhile a sync brings in another phone's change to the same row: an allergen added there.
+  Mn().rows.find((r) => r.id === row0.id).allergens.push({ a: 'sesame', s: 'in', from: 'seeds' });
+  back(); await wait();
+  const row1 = Mn().rows.find((r) => r.id === row0.id);
+  check(!ui.isSheetOpen() && row1.desc === 'Typed while another phone added an allergen' && row1.allergens.some((e) => e.a === 'sesame') && had.every((a) => row1.allergens.some((x) => x.a === a)),
+    'Back keeps what was typed, merged with what synced in meanwhile: no allergen is dropped (' + row1.allergens.map((e) => e.a).join(', ') + ')');
+
+  console.log('\n4. Sheets that save as you type, decide something, or offer Cancel');
+  const ln = S.inv.local.lines[0];
+  await go('#count/items'); act('item-open', { id: ln.id }); await wait();
+  type('ie-note-' + ln.id, 'Typed, then closed');
+  tap('sheet-close'); await wait();
+  check(S.inv.local.lines.find((l) => l.id === ln.id).note === 'Typed, then closed' && !ui.isSheetOpen(), 'an item’s panel (saves as you type): kept, and closed');
+  const pkm = await import(path.join(dir, 'js/packet.js')), pc = K().cards[0];
+  await go('#book/packet/' + pc.id); act('pk-approve', { id: pc.id }); await wait();
+  type('pk-ap-name', 'Sam');
+  tap('sheet-close'); await wait();
+  check(!ui.isSheetOpen() && !pkm.isApproved(pc.id), 'an approval with a name typed in: it closes, as always, and nothing is approved');
+  const cats0 = S.inv.local.cats.length;
+  await go('#count/items'); act('cat-new'); await wait();
+  check(hasAct(sheet(), 'sheet-cancel') && !/data-act="sheet-close">Cancel</.test(sheet()), 'a new section’s Cancel is a Cancel of its own');
+  type('cat-name', 'Typed, then Cancel');
+  tap('sheet-cancel'); await wait();
+  check(!ui.isSheetOpen() && S.inv.local.cats.length === cats0, 'Cancel still throws the typing away');
+  act('cat-new'); await wait();
+  type('cat-name', 'Typed, then closed');
+  tap('sheet-close'); await wait();
+  check(!ui.isSheetOpen() && S.inv.local.cats.some((c) => c.name === 'Typed, then closed'), '…while a tap outside keeps it');
+  const f0 = S.state.local.follow[0];
+  await go('#lead'); act('ask-edit', { id: f0.id }); await wait();
+  type('ae2-text', 'Reworded in setup mode');
+  tap('sheet-close'); await wait();
+  check(S.state.local.follow.find((f) => f.id === f0.id).text === 'Reworded in setup mode' && !ui.isSheetOpen(), 'a follow-up being edited keeps it too, as Done does in setup mode');
+
+  console.log('\n5. Daily mode: closing is as it always was');
+  M.setSetup(false);
+  const was = S.state.local.follow.find((f) => f.id === f0.id).text;
+  await go('#lead'); act('ask-edit', { id: f0.id }); await wait();
+  type('ae2-text', 'Typed in daily mode, then closed');
+  tap('sheet-close'); await wait();
+  check(!ui.isSheetOpen() && S.state.local.follow.find((f) => f.id === f0.id).text === was, 'a tap outside closes it without saving');
+  await go('#lead'); act('ask-edit', { id: f0.id }); await wait();
+  type('ae2-text', 'Typed in daily mode, then Back');
+  pushes.length = 0; back(); await wait();
+  check(!ui.isSheetOpen() && pushes.length === 0 && S.state.local.follow.find((f) => f.id === f0.id).text === was, 'Back closes it without saving');
   check(errors.filter((e) => !/offline|clipboard|getBoundingClientRect/i.test(e)).length === 0, 'no errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
 }
 

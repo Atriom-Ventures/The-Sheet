@@ -7,7 +7,7 @@ import { ICON, empty, toast, armed, field, input, opts } from '../ui.js';
 import { syncAll, testConnection, configured, isSyncing, FILES, conn, bookConfigured, invConfigured, connConfigured, SETTING, repoLabel, appMode, iosBrowserTab, perm, canWrite } from '../sync.js';
 import { persist, persisted } from '../db.js';
 import { isCard } from '../card3.js';
-import { isStale } from '../print.js';
+import { isStale, replacedBy } from '../print.js';
 import { readPlan, replacePlan, KINDS as SIDE_KINDS } from '../sidework.js';
 import { readPacket, replacePacket, isPacket, cards as packetCards } from '../packet.js';
 import { setupOn, canSetup } from '../mode.js';
@@ -120,15 +120,16 @@ function keyHelp(which) {
 }
 
 /* Every printout that was logged, newest first: whether the book has changed since, a reprint when it has, and
-   Remove. Out-of-date copies also show at the top of Lead → Follow-ups. */
+   Remove. Out-of-date copies also show at the top of Lead → Follow-ups. A copy that a newer print of the same
+   thing to the same place has replaced says so, with no Reprint (replacedBy in print.js). */
 function printedCard() {
   if (appMode() !== 'full' || !hasBook()) return '';
   const P = (L().printed || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
   let h = '<section class="panel" id="printed-copies" tabindex="-1" aria-labelledby="printed-h"><div class="row-h"><h2 class="sec-h" id="printed-h">' + ICON.print + ' Printed copies</h2></div>' +
     '<p class="hint">Every copy you’ve logged when printing, and whether the book has changed since. Out-of-date copies are worth swapping.</p>';
   h += P.length ? '<ul class="asks">' + P.map((p) => {
-    const st = isStale(p);
-    return '<li class="ask' + (st.stale ? ' stale' : '') + '"><div class="ask-main"><div class="ask-meta mono">' + (st.gone ? '<span class="pill">Gone</span> ' : st.stale ? '<span class="pill late">Out of date</span> ' : '<span class="pill ok">Current</span> ') + 'Printed ' + esc(fmtShort(p.date)) + ' · rev ' + esc(fmtRev(p.rev)) + (st.stale ? ' → now ' + esc(fmtRev(st.rev)) : '') + '</div><div class="ask-t">' + esc(p.label) + '</div><div class="ask-a">' + esc(p.where) + '</div></div>' +
+    const st0 = isStale(p), by = !st0.gone && replacedBy(p), st = by ? { replaced: true } : st0;
+    return '<li class="ask' + (st.stale ? ' stale' : '') + '"><div class="ask-main"><div class="ask-meta mono">' + (st.gone ? '<span class="pill">Gone</span> ' : st.replaced ? '<span class="pill">Replaced</span> ' : st.stale ? '<span class="pill late">Out of date</span> ' : '<span class="pill ok">Current</span> ') + 'Printed ' + esc(fmtShort(p.date)) + ' · rev ' + esc(fmtRev(p.rev)) + (st.stale ? ' → now ' + esc(fmtRev(st.rev)) : st.replaced ? ' · a newer copy went up ' + esc(fmtShort(by.date)) : '') + '</div><div class="ask-t">' + esc(p.label) + '</div><div class="ask-a">' + esc(p.where) + '</div></div>' +
       '<div class="ask-acts">' + (st.stale ? '<button class="btn small" data-act="printed-reprint" data-id="' + esc(p.id) + '" aria-label="Reprint ' + esc(p.label) + '">' + ICON.print + ' Reprint</button>' : '') + '<button class="icon-b" data-act="printed-del" data-id="' + esc(p.id) + '" aria-label="Remove ' + esc(p.label) + ' from the log">' + ICON.trash + '</button></div></li>';
   }).join('') + '</ul>' : empty('Nothing logged yet. When you print, say where it’s going and it shows up here.', true);
   return h + '</section>';
@@ -138,7 +139,7 @@ function backupCard() {
   const inv = appMode() === 'inv';
   return '<section class="panel"><div class="row-h"><h2 class="sec-h">' + ICON.download + ' Backup</h2></div>' +
     (inv ? '<p>Saved counts and items are already kept in the shared repo. A backup file also holds the count in progress. The GitHub key is left out.</p>'
-      : '<p>A backup file holds the book, inventory, saved counts and settings. It never holds the GitHub keys, shift notes, the floor board, message drafts, clash notes or the staffing plan: those are daily, can name people, or have their own file.</p><p class="hint">It does hold trainees as plain text. Keep backup files somewhere private, and delete old ones. On a new phone, import the staffing plan file separately.</p>') +
+      : '<p>A backup file holds the book, inventory, saved counts and settings. It never holds the GitHub keys, shift notes, the Crew board, message drafts, clash notes or the staffing plan: those are daily, can name people, or have their own file.</p><p class="hint">It does hold trainees as plain text. Keep backup files somewhere private, and delete old ones. On a new phone, import the staffing plan file separately.</p>') +
     '<p class="hint">Last backup file: ' + esc(S.settings.lastExport ? ago(S.settings.lastExport) : 'never') + '.</p>' +
     '<div class="row-actions"><button class="btn" data-act="backup-share">' + ICON.share + ' Save backup</button><button class="btn ghost" data-act="import">' + ICON.upload + ' Import a file</button></div>' +
     (inv ? '' : '<p class="hint">Import takes a backup file, the phone-only staffing plan file, a book or inventory file, a sidework plan (the sidework planner’s backup, or sidework.json), or a training packet (packet.json).</p>') + '</section>';
@@ -173,7 +174,7 @@ function aboutCard() {
   const full = appMode() !== 'inv';
   return '<section class="panel"><div class="row-h"><h2 class="sec-h">About</h2></div>' +
     '<p>The Sheet ' + esc(app.version) + '. The app itself holds no work content. ' + (full ? 'The book comes from your private repo, and inventory from the shared inventory repo (or the Floor repo if there isn’t one); everything else stays on this phone.' : 'The inventory comes from the shared inventory repo; everything else stays on this phone.') + '</p>' +
-    (full ? '<ul class="plain-list"><li><b>Synced to the Floor repo:</b> book, follow-ups, wins, printed log.</li><li><b>Synced to the Inventory repo:</b> inventory items, saved counts, order status.</li><li><b>Synced to the Training repo:</b> floor plans, the allergen card, sidework, the training packet.</li><li><b>Phone only:</b> today’s ticks, shift notes, floor board, trainees, message drafts, staffing plan, the count in progress, the keys.</li></ul>'
+    (full ? '<ul class="plain-list"><li><b>Synced to the Floor repo:</b> book, follow-ups, wins, printed log.</li><li><b>Synced to the Inventory repo:</b> inventory items, saved counts, order status.</li><li><b>Synced to the Training repo:</b> floor plans, the allergen card, sidework, the training packet.</li><li><b>Phone only:</b> today’s ticks, shift notes, the Crew board, trainees, message drafts, staffing plan, the count in progress, the keys.</li></ul>'
       : '<ul class="plain-list"><li><b>Shared:</b> inventory items, saved counts, order status, with your initials.</li><li><b>Phone only:</b> the count in progress and the key.</li></ul>') +
     '<div class="row-actions"><button class="btn small ghost" data-act="check-update">Check for an app update</button><button class="btn small danger" data-act="erase">' + ICON.trash + ' Erase this phone’s data</button></div></section>';
 }
@@ -185,7 +186,7 @@ export function render() {
 
 /* ---------- backup and import ---------- */
 /* What a backup file holds. Left out on purpose: today's shift notes (their resident section is keyed
-   by room or table), the floor board and break times, remembered staff names, message drafts
+   by room or table), the Crew board and break times, remembered staff names, message drafts
    (incident notes included) and clash notes (copies of both sides' values). They're daily, and they
    can name people; a backup file goes to Downloads or wherever it's shared. Keys never go in. */
 const BACKUP_KEYS = ['book', 'inv', 'state', 'counts', 'plans', 'menu', 'side', 'packet', 'count', 'day', 'trainees', 'settings'];

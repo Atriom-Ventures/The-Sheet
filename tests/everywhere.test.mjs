@@ -54,6 +54,9 @@ if (!MODE) {
   // A printed copy that is out of date (its kind and revision are real, so the screens draw it in full): the soak would
   // otherwise change its kind, and it would read as gone. Follow-ups and More both list it.
   for (const d of [mem.state.local, mem.state.base]) d.printed.push({ id: 'pr-old', what: 'book', label: 'Old copy' + MARK, where: 'Wall' + MARK, date: '2026-01-02', rev: '2000-01-01', updated: '2026-01-02' });
+  // And one that a newer copy to the same place replaced: More says so, with the newer copy's date.
+  for (const d of [mem.state.local, mem.state.base]) d.printed.push({ id: 'pr-was', what: 'cards', label: 'Replaced copy' + MARK, where: 'Binder' + MARK, date: '2026-01-02', rev: '2000-01-01', updated: '2026-01-02' },
+    { id: 'pr-now', what: 'cards', label: 'Newer copy' + MARK, where: 'Binder' + MARK, date: '2026-01-03' + (all ? MARK : ''), rev: '2000-01-01', updated: '2026-01-03' });
   if (!all) mem.book.local.links = [{ label: 'Supplier site' + MARK, url: 'https://example.com/order' }, { label: 'Not a link' + MARK, url: 'javascript:alert(1)' }, { label: 'Nor this' + MARK, url: ' data:text/html,<b>x</b>' }];
   const at = new Date().toISOString();
   mem.conflicts = [

@@ -3,7 +3,7 @@
 import { app } from './app.js';
 import { S, load, rollDay, onChange, anyDirty, hasBook, isTicked, dirty, flush } from './state.js';
 import { $, esc, ago, debounce } from './util.js';
-import { ICON, closeSheet, isSheetOpen, toast } from './ui.js';
+import { ICON, closeSheet, dismissSheet, isSheetOpen, toast } from './ui.js';
 import { configured, appMode, autoSync, onAutoSync, isSyncing, iosBrowserTab } from './sync.js';
 import * as now from './views/now.js';
 import * as book from './views/book.js';
@@ -21,7 +21,7 @@ import * as side from './views/side.js';
 import * as pack from './views/pack.js';
 import * as mode from './mode.js';
 
-app.version = '1.19.0';
+app.version = '1.19.2';
 const VIEWS = { now, book, count, lead, more, quick };
 const TABS = [['now', 'Now', ICON.now], ['book', 'Book', ICON.book], ['count', 'Count', ICON.count], ['lead', 'Lead', ICON.lead], ['more', 'More', ICON.more]];
 const INV_TABS = ['count', 'more'];
@@ -118,7 +118,8 @@ function route() {
   if (prev.tab !== app.route.tab && app.route.tab === 'now') now.resetNow();
   if (isSheetOpen()) closeSheet(true);
   app.render();
-  if (prev.tab !== app.route.tab || prev.sub !== app.route.sub || prev.id !== app.route.id) {
+  // A new screen starts at the top, or where its link lands. So does the first one, when the app opens on a link.
+  if (!booted || prev.tab !== app.route.tab || prev.sub !== app.route.sub || prev.id !== app.route.id) {
     window.scrollTo(0, 0);
     const lid = LANDS[[app.route.tab, app.route.sub, app.route.id].filter(Boolean).join('/')], land = lid && $('#' + lid);
     if (land && land.scrollIntoView) land.scrollIntoView();
@@ -139,7 +140,9 @@ document.addEventListener('click', (ev) => {
     if (isSheetOpen()) closeSheet().then(nav); else nav();
     return;
   }
-  if (act === 'sheet-close') { closeSheet(); return; }
+  // Closing a sheet: in setup mode, its typing is kept first, as Done does (dismissSheet). Cancel throws it away.
+  if (act === 'sheet-close') { dismissSheet(); return; }
+  if (act === 'sheet-cancel') { closeSheet(); return; }
   if (act === 'quick-note') { shift.openNotes('notes'); return; }
   if (act === 'update-reload') { applyUpdate(); return; }
   const fn = app.acts[act];
@@ -159,7 +162,7 @@ document.addEventListener('change', onField);
 document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Enter' && !ev.shiftKey && ev.target && ev.target.id === 'note-text') { ev.preventDefault(); app.acts['note-add'](); }
   if (ev.key === 'Enter' && ev.target && ev.target.classList && ev.target.classList.contains('qty')) { ev.target.blur(); }
-  if (ev.key === 'Escape' && isSheetOpen()) closeSheet();
+  if (ev.key === 'Escape' && isSheetOpen()) dismissSheet();
 });
 window.addEventListener('hashchange', route);
 window.addEventListener('resize', debounce(() => {
@@ -174,7 +177,8 @@ setInterval(() => {
   const m = new Date().getMinutes(); if (m === lastMin) return; lastMin = m;
   rollDay();
   const typing = document.activeElement && document.activeElement.matches && document.activeElement.matches('input,textarea,select');
-  if ((app.route.tab === 'now' || app.route.tab === 'quick' || (app.route.tab === 'lead' && app.route.sub === 'floor')) && !isSheetOpen() && !typing) app.renderView();
+  // Now, the quick view and Lead → Crew (its breaks) change with the clock.
+  if ((app.route.tab === 'now' || app.route.tab === 'quick' || (app.route.tab === 'lead' && app.route.sub === 'crew')) && !isSheetOpen() && !typing) app.renderView();
   renderHeader();
 }, 15000);
 /* Going to the background (another app, a locked screen) or closing: save anything still waiting,

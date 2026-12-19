@@ -3,7 +3,7 @@
 // rule lives in sidework.js (the Contract); this file only draws what it returns and writes edits field by
 // field. The editors, the filters and Plan a day are setup mode's (mode.js).
 //
-// The plan names positions, never people. People come from today's Floor board, stay on this phone and
+// The plan names positions, never people. People come from today's Crew board, stay on this phone and
 // clear overnight with it.
 // Everything read from sidework.json goes through esc(): the file can be edited by hand.
 
@@ -328,7 +328,7 @@ function planView() {
   ensurePlan();
   const L = lineups(), cur = L.find((l) => l.id === plan.lineup) || null, today = weekday();
   const changedL = !!cur && !same(lineupOn(cur.id).slice().sort(), plan.on.slice().sort());
-  let h = '<p class="hint">Try a day before it happens: pick the day and who’s on. Nothing here changes today’s Floor board.</p>';
+  let h = '<p class="hint">Try a day before it happens: pick the day and who’s on. Nothing here changes today’s Crew board.</p>';
   h += '<div class="form">' + field('sw-pday', 'Day', '<select id="sw-pday" data-swplan="day">' + opts(DAYS.map((d, i) => [i, d + (i === today ? ' (today)' : '')]), plan.day) + '</select>', '', 'half') +
     field('sw-plu', 'Lineup', '<select id="sw-plu" data-swplan="lineup">' + opts(L.map((l) => [l.id, nm(l) + (l === cur && changedL ? ' (changed)' : '')]), cur ? cur.id : '') + '<option value=""' + (cur ? '' : ' selected') + '>Custom</option></select>', '', 'half') + '</div>';
   h += '<p class="lbl" id="sw-on-l">On shift. Tap a position to take it off.</p><div class="chips" role="group" aria-labelledby="sw-on-l">' + positions().map((p) => chip('sw-ptog', p.id, nm(p) + ' · ' + span(p.start, p.end), plan.on.includes(p.id))).join('') + '</div>';

@@ -1,5 +1,5 @@
 // The Now screen: today's sidework as one checklist (today.js works out what's on it), then the shift notes.
-// No editors here, in daily mode or setup mode. Every name comes from a synced file or the Floor board, so
+// No editors here, in daily mode or setup mode. Every name comes from a synced file or the Crew board, so
 // every one goes through esc() (withBlanks escapes too).
 
 import { app } from '../app.js';
@@ -29,13 +29,16 @@ export function countText(items) { const done = items.filter((t) => isTicked(t.i
 /* ---------- which groups are open ----------
    Each group keeps how it was last drawn, or how the person left it, for as long as its state (past, now,
    next, later) stays the same: a tick, a sync or the minute's redraw never folds or opens a group. When time
-   moves a group on, today.js decides again. Opening Now from another tab drops what the person didn't do
-   themselves, so a group finished meanwhile folds; a new day drops everything. Kept in memory only. */
+   moves a group on, today.js decides again. A group that runs is one stretch, whether it's the Now group or
+   running beside it ('running', as a procedure starts inside its block), so a fold made on it lasts until it
+   ends. Opening Now from another tab drops what the person didn't do themselves, so a group finished meanwhile
+   folds; a new day drops everything. Kept in memory only. */
 let shown = { date: '', by: Object.create(null) };
+const phase = (s) => (s === 'running' ? 'now' : s);
 function openOf(g, date) {
   if (shown.date !== date) shown = { date, by: Object.create(null) };
   const was = shown.by[g.id];
-  if (was && was.state === g.state) return was.open;
+  if (was && phase(was.state) === phase(g.state)) return was.open;
   shown.by[g.id] = { state: g.state, open: g.open, mine: false };
   return g.open;
 }

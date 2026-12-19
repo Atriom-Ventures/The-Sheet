@@ -48,8 +48,10 @@ export function toast(msg, ms = 2400) {
 /* ---------- bottom sheet ---------- */
 /* `keep` says how setup mode's Done keeps what's typed before it closes the sheet (see keepSheet): the sheet's
    own save, for one that edits a copy and writes it back on Save; true, for one that saves as you type or as
-   it closes. A sheet without it is closed by Done only when nothing in it has changed since it opened. */
-let sheetOnClose = null, sheetKeep = null, sheetSnap = '', sheetSeq = 0, lastFocus = null, sheetOpen = false, topFn = null;
+   it closes. A sheet without it is closed by Done only when nothing in it has changed since it opened. A sheet
+   with a save that has drawn its own body again since it opened (setSheetBody: a backup added, a row taken off)
+   counts as changed even when its fields read as before, so Done runs its save. */
+let sheetOnClose = null, sheetKeep = null, sheetSnap = '', sheetSeq = 0, lastFocus = null, sheetOpen = false, topFn = null, sheetRedrawn = false;
 /* Something drawn over the backdrop, beside the sheet: setup mode's bar (mode.js). `fn` returns
    { html, bottom } or null; the sheet keeps clear of everything above `bottom`. */
 export function sheetTop(fn) { topFn = fn; }
@@ -73,7 +75,7 @@ export function openSheet({ eyebrow = '', title = '', body = '', foot = '', onMo
   const sh = wrap.querySelector('.sheet');
   try { sh.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
   if (onMount) onMount(sh);
-  sheetSnap = formState();
+  sheetSnap = formState(); sheetRedrawn = false;
   if (!replacing) history.pushState({ sheet: true }, '');
 }
 /* What the sheet's fields and toggles hold now, to tell whether anything was typed since it opened. */
@@ -88,7 +90,8 @@ function formState() {
    can't be kept: its save said no (and says why), or it has typing and no `keep` (it decides something, like
    an approval, which Done never does for anyone). Then the sheet stays as it is. */
 export function keepSheet() {
-  if (!sheetOpen || sheetKeep === true || formState() === sheetSnap) return true;
+  if (!sheetOpen || sheetKeep === true) return true;
+  if (formState() === sheetSnap && !(sheetRedrawn && typeof sheetKeep === 'function')) return true;
   if (typeof sheetKeep !== 'function') { toast('Finish what’s open first, or close it.'); return false; }
   const seq = sheetSeq;
   try { sheetKeep(); } catch (e) { console.error(e); return false; }
@@ -122,7 +125,8 @@ window.addEventListener('popstate', () => {
   if (pendingBack) { const r = pendingBack; pendingBack = null; r(); return; }
   if (sheetOpen) closeSheet(true);
 });
-export function setSheetBody(html) { const b = $('#sheet-b'); if (b) b.innerHTML = html; }
+/* A sheet drawing its own body again, after a change to what it edits. Done then keeps it (see keepSheet). */
+export function setSheetBody(html) { const b = $('#sheet-b'); if (b) b.innerHTML = html; if (sheetOpen) sheetRedrawn = true; }
 export function setSheetTitle(t) { const h = $('#sheet-title'); if (h) h.textContent = t; }
 
 /* ---------- two-tap confirm for anything destructive ---------- */

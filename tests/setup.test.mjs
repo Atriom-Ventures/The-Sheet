@@ -458,6 +458,41 @@ if (MODE === 'done') {
   type('note-text', 'A note not added yet');
   act('setup-done'); await wait();
   check(S.shift.notes.length === n0 + 1 && !ui.isSheetOpen() && !M.setupOn(), 'shift notes: an unfinished note is added, as closing the sheet always does');
+
+  console.log('\n9. A change made with the sheet’s own buttons, and nothing typed, is kept too');
+  // These sheets show the change as a list of names with buttons beside them: no field holds it.
+  const posIds = W().positions.map((p) => p.id);
+  const tb = W().tasks.find((t) => Array.isArray(t.backups) && t.backups.length && posIds.some((p) => p !== t.pos && !t.backups.includes(p)));
+  const addBk = posIds.find((p) => p !== tb.pos && !tb.backups.includes(p)), bk0 = tb.backups.slice();
+  M.setSetup(true);
+  await go('#book/sidework'); act('sw-task', { id: tb.id }); await wait();
+  type('sw-t-bk', addBk); await wait();
+  act('setup-done'); await wait();
+  const tb1 = W().tasks.find((t) => t.id === tb.id);
+  check(JSON.stringify(tb1.backups) === JSON.stringify(bk0.concat([addBk])) && !ui.isSheetOpen() && !M.setupOn(), 'a sidework task: a backup added, then Done, keeps it (' + tb1.backups.join(', ') + ')');
+  M.setSetup(true);
+  await go('#book/sidework'); act('sw-task', { id: tb.id }); await wait();
+  act('sw-bk', { i: '0', d: '0' }); await wait();
+  act('setup-done'); await wait();
+  const tb2 = W().tasks.find((t) => t.id === tb.id);
+  check(JSON.stringify(tb2.backups) === JSON.stringify(bk0.slice(1).concat([addBk])) && !ui.isSheetOpen(), '…and a backup taken off, then Done, stays off (' + tb2.backups.join(', ') + ')');
+  const rowsNow = () => Mn().rows;
+  const plainRow = rowsNow().find((r) => r.kind !== 'extra' && !(Array.isArray(r.with) && r.with.length));
+  const extra = rowsNow().find((r) => r.kind === 'extra' && r.id !== plainRow.id);
+  M.setSetup(true);
+  await go('#book/allergens'); act('c3-row', { id: plainRow.id }); await wait();
+  type('c3-with-pick', extra.id); act('c3-ref-add', { key: 'with' }); await wait();
+  check(ui.isSheetOpen() && sheet().includes('>' + extra.name), 'an allergen row: a row added under “Goes out with” shows in its editor');
+  act('setup-done'); await wait();
+  const pr1 = rowsNow().find((r) => r.id === plainRow.id);
+  check(Array.isArray(pr1.with) && pr1.with.some((x) => x && x.ref === extra.id) && !ui.isSheetOpen() && !M.setupOn(), '…and Done keeps it, so its allergens go out with the row on the card');
+  const withTwo = rowsNow().find((r) => Array.isArray(r.with) && r.with.length > 1), n2 = withTwo.with.length, gone = JSON.stringify(withTwo.with[n2 - 1]);
+  M.setSetup(true);
+  await go('#book/allergens'); act('c3-row', { id: withTwo.id }); await wait();
+  act('c3-ref-del', { key: 'with', id: String(n2 - 1) }); await wait();
+  act('setup-done'); await wait();
+  const pr2 = rowsNow().find((r) => r.id === withTwo.id);
+  check(pr2.with.length === n2 - 1 && !pr2.with.some((x) => JSON.stringify(x) === gone) && !ui.isSheetOpen(), '…and one taken off, then Done, stays off');
   check(errors.filter((e) => !/offline|clipboard|getBoundingClientRect/i.test(e)).length === 0, 'no errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
 }
 

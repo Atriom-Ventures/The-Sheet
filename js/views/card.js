@@ -6,7 +6,7 @@
 import { app } from '../app.js';
 import { M, S, edit, save, whoAmI, signName } from '../state.js';
 import { esc, uid, todayKey, clone, same, fmtRev, $, $$ } from '../util.js';
-import { ICON, empty, openSheet, closeSheet, toast, armed, field, input, textarea, opts, chip } from '../ui.js';
+import { ICON, empty, openSheet, closeSheet, setSheetBody, toast, armed, field, input, textarea, opts, chip } from '../ui.js';
 import { canWrite, connOf, trimNotes } from '../sync.js';
 import { mergeDoc } from '../merge.js';
 import { ALLERGENS, STATUS, MEALS, MEAL_NAME, KINDS, MARKS, PAGES, rowsOf, kitchenOf, notesOf, stampOf, isChecked, setStamp, dropStaleStamp, fingerprint, issues, blocking, openCount, emptyCard, MERGE } from '../card3.js';
@@ -258,7 +258,7 @@ function openRow(r, fresh) {
   }
   openSheet({ eyebrow: fresh ? 'New row' : 'Row', title: str(r.name) || 'New row', wide: true, body: rowBody(), foot: '<button class="btn primary" data-act="c3-row-save">Save</button>', keep: () => saveRow(), onClose: () => { draft = null; draftBase = null; } });
 }
-const reSheet = () => { const b = $('#sheet-b'); if (b) b.innerHTML = rowBody(); };
+const reSheet = () => setSheetBody(rowBody()); // the row's copy changed: Done keeps it (keepSheet in ui.js)
 
 /* ---------- shared equipment, notes, the kitchen's check ---------- */
 let kitBase = null, noteBase;

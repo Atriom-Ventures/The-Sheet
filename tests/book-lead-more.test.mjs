@@ -31,6 +31,11 @@ let copied = '';
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: 'test', platform: 'Linux', maxTouchPoints: 0, onLine: false, storage: null, clipboard: { writeText: async (t) => { copied = t; } } } });
 globalThis.fetch = async () => { throw new TypeError('offline'); };
 
+// The app's every-15-seconds check for a new minute, kept here to run by hand (section 10).
+const minuteTicks = [];
+const realSetInterval = globalThis.setInterval;
+globalThis.setInterval = (fn, ms, ...rest) => { if (ms === 15000) { minuteTicks.push(fn); return 0; } return realSetInterval(fn, ms, ...rest); };
+
 const seed = fullPhone({ clash: false });
 globalThis.__mem_Blm = seed;
 const dir = makePhone('Blm', outDir());
@@ -219,5 +224,18 @@ console.log('\n9. Words');
 v = await go('#lead');
 check(/Sign-offs/.test(v) && !/>Training</.test(v) && !/>Floor</.test(v) && /Crew/.test(v), 'Lead’s sections use Crew and Sign-offs, not Floor or Training');
 check(lead.floorSummary().includes('Crew') && lead.floorSummary().includes('#lead/crew'), 'the quick view’s tile text and link say Crew');
+
+console.log('\n10. Crew keeps time, as Floor did: its breaks are drawn again every minute');
+closeSheet(true);
+NOW = new RealDate(2026, 0, 19, 9, 55).getTime();
+const pp = S.floor.people[0];
+pp.in = '07:00'; pp.out = '15:00'; pp.breaks = [];
+const keepRest = S.floor.people.slice(1); S.floor.people.length = 1;
+await go('#lead/crew');
+check(/class="fp soon"/.test(mk('view').innerHTML) && !/class="fp late"/.test(mk('view').innerHTML), 'at 9:55, a rest break due by 10:00 shows as due soon');
+NOW = new RealDate(2026, 0, 19, 10, 5).getTime();
+minuteTicks.forEach((f) => f());
+check(minuteTicks.length > 0 && /class="fp late"/.test(mk('view').innerHTML), 'at 10:05, with nothing tapped, the minute’s redraw shows it overdue');
+S.floor.people.push(...keepRest);
 check(errors.length === 0, 'no errors in the console' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
 T.done();

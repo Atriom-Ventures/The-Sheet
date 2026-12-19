@@ -1,5 +1,6 @@
 // Boots the whole app (js/main.js) with a fake page, then visits every screen and checks each one
-// draws without an error. Runs three phones: full app, count-only, and not set up.
+// draws without an error. Runs three phones: full app, count-only, and not set up. Then a full phone opened
+// straight from an old link, twice (#lead/printed and #book/lists): it lands where the link points.
 import path from 'node:path';
 import { makePhone, outDir, checker } from './lib/phone.mjs';
 import { fullPhone, invPhone } from './lib/fixtures.mjs';
@@ -12,7 +13,7 @@ const ME = fileURLToPath(import.meta.url);
 if (!process.argv[2]) {
   const out = outDir();
   let bad = 0;
-  for (const mode of ['full', 'inv', 'none']) {
+  for (const mode of ['full', 'inv', 'none', 'printed', 'lists']) {
     console.log('\n== ' + mode);
     const r = spawnSync(process.execPath, [ME, mode], { stdio: 'inherit', env: Object.assign({}, process.env, { THE_SHEET_TEST_OUT: out }) });
     if (r.status !== 0) bad++;
@@ -23,7 +24,7 @@ if (!process.argv[2]) {
 const mode = process.argv[2];
 const T = checker();
 const els = {};
-const mk = (id) => (els[id] = els[id] || { id, innerHTML: '', textContent: '', classList: { s: new Set(), toggle(c, on) { if (on === false) this.s.delete(c); else this.s.add(c); }, add(c) { this.s.add(c); }, remove(c) { this.s.delete(c); } }, setAttribute() {}, removeAttribute() {}, focus() {}, querySelector: () => null });
+const mk = (id) => (els[id] = els[id] || { id, innerHTML: '', textContent: '', classList: { s: new Set(), toggle(c, on) { if (on === false) this.s.delete(c); else this.s.add(c); }, add(c) { this.s.add(c); }, remove(c) { this.s.delete(c); } }, setAttribute() {}, removeAttribute() {}, focus() {}, scrollIntoView() { this.scrolled = (this.scrolled || 0) + 1; }, querySelector: () => null });
 const handlers = {};
 globalThis.window = globalThis;
 globalThis.document = {
@@ -41,15 +42,26 @@ globalThis.history = { replaceState: (a, b, h) => { hash = h; }, pushState() {},
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: 'test', platform: 'Linux', maxTouchPoints: 0, onLine: false, storage: null } });
 globalThis.fetch = async () => { throw new TypeError('offline'); };
 
-const name = { full: 'F', inv: 'I', none: 'N' }[mode];
+const name = { full: 'F', inv: 'I', none: 'N', printed: 'LinkP', lists: 'LinkL' }[mode];
 const dir = makePhone(name, outDir());
-globalThis['__mem_' + name] = mode === 'full' ? fullPhone() : mode === 'inv' ? invPhone() : {};
+// An old link the app is opened with: a bookmark, a link in a note, or a link tapped in another app.
+const LINK = { printed: ['#lead/printed', '#more/printed', 'printed-copies', 'More’s Printed copies'], lists: ['#book/lists', '#book/sidework/checklists', 'sw-checklists', 'the checklists at the end of Sidework'] }[mode];
+globalThis['__mem_' + name] = mode === 'full' || LINK ? fullPhone() : mode === 'inv' ? invPhone() : {};
+if (LINK) hash = LINK[0];
 
 const errors = [];
 const origErr = console.error; console.error = (...a) => { errors.push(a.map(String).join(' ')); };
 await import(path.join(dir, 'js/main.js'));
 await new Promise((r) => setTimeout(r, 300));
 const { appMode } = await import(path.join(dir, 'js/sync.js'));
+if (LINK) {
+  const v = mk('view').innerHTML;
+  T.check(location.hash === LINK[1] && v.includes('id="' + LINK[2] + '"') && !/Something went wrong/.test(v), 'opened at ' + LINK[0] + ': the address is now ' + location.hash + ', and the screen has ' + LINK[3]);
+  T.check(mk(LINK[2]).scrolled >= 1, '…and it scrolls there, as it does when the link is tapped in the app');
+  console.error = origErr;
+  T.check(!errors.length, 'no console errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
+  T.done();
+}
 T.check(appMode() === mode, 'mode is ' + appMode());
 const tabs = (mk('nav-in').innerHTML.match(/data-id="(\w+)"/g) || []).map((x) => x.slice(9, -1));
 T.check(mode === 'inv' ? tabs.join() === 'count,more' : tabs.length === 5, 'tabs: ' + tabs.join(', '));

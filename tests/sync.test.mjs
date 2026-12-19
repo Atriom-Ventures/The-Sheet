@@ -84,10 +84,11 @@ async function boot(name, preload) {
   const stock = await import(path.join(dir, 'js/stock.js'));
   const side = await import(path.join(dir, 'js/sidework.js'));
   const packet = await import(path.join(dir, 'js/packet.js'));
+  const mode = await import(path.join(dir, 'js/mode.js'));
   app.register(count); app.register(more);
   app.route = { tab: 'count', sub: '', id: '' };
   await st.load();
-  return { name, st, sy, app, count, more, stock, side, packet, S: st.S, act: (a, data = {}) => app.acts[a]({ dataset: data, disabled: false, innerHTML: '', classList: { add() {}, remove() {} }, setAttribute() {}, removeAttribute() {}, getAttribute: () => null }) };
+  return { name, st, sy, app, count, more, stock, side, packet, mode, S: st.S, act: (a, data = {}) => app.acts[a]({ dataset: data, disabled: false, innerHTML: '', classList: { add() {}, remove() {} }, setAttribute() {}, removeAttribute() {}, getAttribute: () => null }) };
 }
 const settle = () => new Promise((r) => setTimeout(r, 400));
 
@@ -278,7 +279,9 @@ check(!/data-act="inv-flag"/.test(L.count.render({ sub: 'count' })), 'no Order b
 check(!/data-act="count-save"|data-act="ord-inc"|data-oline=/.test(L.count.render({ sub: 'count' })) && !/data-act="inv-flag"/.test(L.count.render({ sub: 'totals' })), 'Count: no Save button or order steppers; Totals: no Order buttons');
 L.act('inv-flag', { line: L1.id });
 check(!L.S.inv.local.lines.some((l) => l.flag), 'flagging refuses');
-check(!/data-act="item-add"/.test(L.count.render({ sub: 'items' })) && !/hist-del/.test(L.count.render({ sub: 'history' })), 'no add-line or delete buttons');
+L.mode.setSetup(true);
+check(!/data-act="item-add"/.test(L.count.render({ sub: 'items' })) && !/hist-del/.test(L.count.render({ sub: 'history' })), 'no add-line or delete buttons, even in setup mode');
+L.mode.setSetup(false);
 L.S.count.counts[L1.products[0].id] = 3; L.act('count-save');
 check(!L.S.counts.local.history.some((h) => h.by === 'VV'), 'Save count refuses');
 L.st.edit('inv', (inv) => { inv.lines[0].note = 'viewer scribble'; });
@@ -427,6 +430,7 @@ const shared = () => readJSON(SHARED, 'counts.json');
 const oldCopy = JSON.parse(JSON.stringify(E.S.counts.local)); // what an old phone or an old backup still has
 const [X, Y, Z, W] = E.S.counts.local.history.slice(0, 4).map((h) => h.id);
 check(W && hasCount(F.S.counts.local, X), '(setup: both phones have the same saved counts)');
+E.mode.setSetup(true); F.mode.setSetup(true); // deleting saved counts is setup mode's (mode.js)
 E.act('hist-del', { id: X, armed: '1' });
 await wait(1000); await E.sy.syncAll(); await F.sy.syncAll();
 check(!hasCount(shared(), X) && !hasCount(F.S.counts.local, X), 'deleted on one phone → gone from GitHub and the other phone');

@@ -3,7 +3,7 @@
 // A draft goes into use only when someone says so. Rooms and tables keep their ids in every version,
 // so a table is the same table before and after it moves.
 // Synced to the Training repo as floorplans.json. Everything read from it is shown as text, and every
-// number is checked before it's drawn: the file can be edited by hand.
+// number is checked before it's drawn: the file can be edited by hand. Changing them is setup mode's (mode.js).
 
 import { app } from '../app.js';
 import { P, edit, whoAmI } from '../state.js';
@@ -11,6 +11,7 @@ import { esc, uid, todayKey, clone, fmtRev, $ } from '../util.js';
 import { ICON, empty, openSheet, closeSheet, toast, armed, field, input, textarea, opts } from '../ui.js';
 import { markGone } from '../merge.js';
 import { canWrite, connOf } from '../sync.js';
+import { setupOn } from '../mode.js';
 
 /* ---------- reading the file safely ---------- */
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -110,19 +111,19 @@ function versionChips(cur) {
   return '<div class="chips" role="group" aria-label="Versions of the floor">' + vs.map((v) => '<button class="chip" data-act="map-ver" data-id="' + esc(v.id) + '" aria-pressed="' + (v === cur) + '">' + esc(str(v.name) || 'Untitled') + ' · ' + STATUS[statusOf(v)] + '</button>').join('') + '</div>';
 }
 export function mapsView() {
-  const ro = !canWrite('plans'), ed = app.ui.editing && !ro;
+  const ro = !canWrite('plans'), ed = setupOn() && !ro;
   let h = '';
   if (!connOf('plans')) h += '<p class="note">Floor plans are kept on this phone only for now. Connect the Training repo in <button class="link inline" data-act="tab" data-id="more">More → Sync</button> to share them and keep them safe.</p>';
   else if (ro) h += '<p class="note">View only. Your access to the training repo can’t change the maps, but you can look and print.</p>';
   const v = curV();
-  if (!v) return h + empty('No floor plans yet.') + (ro ? '' : '<div class="row-actions"><button class="btn primary" data-act="map-start">' + ICON.plus + ' Start the floor plans</button></div>');
+  if (!v) return h + empty('No floor plans yet.' + (ed || ro ? '' : ' They’re drawn in setup mode (More → Setup mode).')) + (ed ? '<div class="row-actions"><button class="btn primary" data-act="map-start">' + ICON.plus + ' Start the floor plans</button></div>' : '');
   const st = statusOf(v);
   h += versionChips(v);
   h += '<h2 class="list-h">' + esc(str(v.name) || 'Untitled') + ' <span class="badge">' + STATUS[st] + '</span></h2><p class="when-line">' + esc(verLine(v)) + '</p>';
   if (str(v.note)) h += '<p class="note">' + esc(v.note) + '</p>';
   h += '<div class="row-actions"><button class="btn small ghost" data-act="print" data-kind="maps" data-id="' + esc(v.id) + '">' + ICON.print + ' Print</button>' +
-    (ro ? '' : '<button class="btn small ghost" data-act="map-draft" data-id="' + esc(v.id) + '">' + ICON.copy + ' New draft from this</button>') +
-    (!ro && st !== 'live' ? '<button class="btn small" data-act="map-live" data-id="' + esc(v.id) + '">' + ICON.check + (st === 'old' ? ' Use this one again' : ' Use this one now') + '</button>' : '') +
+    (ed ? '<button class="btn small ghost" data-act="map-draft" data-id="' + esc(v.id) + '">' + ICON.copy + ' New draft from this</button>' : '') +
+    (ed && st !== 'live' ? '<button class="btn small" data-act="map-live" data-id="' + esc(v.id) + '">' + ICON.check + (st === 'old' ? ' Use this one again' : ' Use this one now') + '</button>' : '') +
     (ed ? '<button class="btn small ghost" data-act="map-ver-edit" data-id="' + esc(v.id) + '">' + ICON.pencil + ' Name and note</button>' : '') +
     (ed && st !== 'live' ? '<button class="btn small danger" data-act="map-ver-del" data-id="' + esc(v.id) + '">' + ICON.trash + ' Delete this version</button>' : '') + '</div>';
   if (st === 'draft') h += '<p class="hint">A draft is for drawing the next layout ahead of time. Nothing changes for anyone until you tap “Use this one now”.</p>';
@@ -144,13 +145,12 @@ export function roomView(routeId) {
   if (routeId !== lastRoom) { sel = null; corner = null; wallMode = false; lastRoom = routeId; }
   let h = '<button class="back" data-act="go" data-id="#book/maps">' + ICON.chevL + ' Floor plans</button>';
   if (!r) return h + empty('That room isn’t in this version of the floor anymore.');
-  const st = statusOf(v), ro = !canWrite('plans'), ed = app.ui.editing && !ro;
+  const st = statusOf(v), ro = !canWrite('plans'), ed = setupOn() && !ro;
   if (sel && !itemsOf(r).some((it) => it.id === sel)) sel = null;
   h += '<h2 class="list-h">' + esc(str(r.name) || 'Room') + (r.closed ? ' <span class="badge">Closed for work</span>' : '') + '</h2>';
   h += '<p class="when-line">' + esc(str(v.name) || 'Untitled') + ' · ' + STATUS[st] + '</p>';
   if (r.closed && str(r.closedNote)) h += '<p class="note">' + esc(r.closedNote) + '</p>';
-  h += '<div class="row-actions">' + (ro ? '' : '<button class="btn small' + (ed ? '' : ' ghost') + '" data-act="map-edit" aria-pressed="' + ed + '">' + ICON.pencil + (ed ? ' Done' : ' Edit') + '</button>') +
-    '<button class="btn small ghost" data-act="print" data-kind="maps" data-id="' + esc(v.id) + '">' + ICON.print + ' Print</button></div>';
+  h += '<div class="row-actions"><button class="btn small ghost" data-act="print" data-kind="maps" data-id="' + esc(v.id) + '">' + ICON.print + ' Print</button></div>';
   if (ed && st === 'live') h += '<p class="note">You’re changing the layout in use. Copies printed before today will show as out of date. To plan a remodel, make a draft instead.</p>';
   if (ed && st === 'old') h += '<p class="note">This version isn’t in use anymore.</p>';
   h += '<div class="map-wrap">' + roomSVG(r, { edit: ed, sel, walls: ed && wallMode, corner }) + '</div>';
@@ -256,7 +256,8 @@ function versionSheet(v, isNew) {
     eyebrow: isNew ? 'New draft' : 'Floor plans', title: isNew ? 'Name the draft' : 'Name and note',
     body: '<div class="form">' + field('mv-name', 'Name', input('mv-name', str(v.name), 'autocomplete="off" maxlength="60"'), 'Like “Phase 1: patio closed” or “After the remodel”') +
       field('mv-note', 'Note', textarea('mv-note', str(v.note), 3), 'Optional. What changes, and when.') + '</div>',
-    foot: '<button class="btn primary" data-act="map-ver-save" data-id="' + esc(v.id) + '">Save</button>'
+    foot: '<button class="btn primary" data-act="map-ver-save" data-id="' + esc(v.id) + '">Save</button>',
+    keep: () => saveVersion(v.id)
   });
 }
 function roomSheet(r) {
@@ -269,8 +270,26 @@ function roomSheet(r) {
       '<label class="checkline"><input type="checkbox" id="mr-closed"' + (r.closed ? ' checked' : '') + '><span>Closed for work</span></label>' +
       '<div class="form">' + field('mr-cnote', 'About the closure', input('mr-cnote', str(r.closedNote), 'autocomplete="off" maxlength="120"'), 'Optional. Like “Until Nov 20. Seat patio guests in the main room.”') + '</div>' +
       '<div class="row-actions"><button class="btn small ghost" data-act="map-walls-reset">Make the walls a plain rectangle</button><button class="btn small danger" data-act="map-room-del">' + ICON.trash + ' Delete this room</button></div>',
-    foot: '<button class="btn primary" data-act="map-room-save">Save</button>'
+    foot: '<button class="btn primary" data-act="map-room-save">Save</button>',
+    keep: () => saveRoom()
   });
+}
+function saveVersion(vId) {
+  const name = ($('#mv-name').value || '').trim() || 'Untitled', note = ($('#mv-note').value || '').trim();
+  editV(vId, (v) => { v.name = name; v.note = note; });
+  closeSheet(); redraw();
+}
+function saveRoom() {
+  const name = ($('#mr-name').value || '').trim() || 'Room';
+  const w = num($('#mr-w').value, null, 4, 200), h = num($('#mr-h').value, null, 4, 200);
+  const closed = !!$('#mr-closed').checked, note = ($('#mr-cnote').value || '').trim();
+  editR((r) => {
+    const was = dims(r), plain = same4(wallsOf(r), was);
+    r.name = name; r.closed = closed; r.closedNote = note;
+    if (w != null) r.w = w; if (h != null) r.h = h;
+    if (plain) r.walls = rect(dims(r)); // plain rectangular walls follow the room's size
+  });
+  closeSheet(); redraw();
 }
 
 export const acts = {
@@ -278,7 +297,7 @@ export const acts = {
     if (ro()) return;
     let vId = '', rId = '';
     edit('plans', (d) => { const v = newVersion('Current layout'); const r = newRoom('Main room'); v.rooms.push(r); v.wentLive = todayKey(); if (!Array.isArray(d.versions)) d.versions = []; d.versions.push(v); d.live = v.id; vId = v.id; rId = r.id; });
-    app.ui.editing = true; app.go('#book/map/' + vId + '/' + rId); toast('Started. Name the room, then add tables.');
+    app.go('#book/map/' + vId + '/' + rId); toast('Started. Name the room, then add tables.');
   },
   'map-ver': (el) => { viewV = el.dataset.id; redraw(); },
   'map-draft': (el) => {
@@ -290,11 +309,7 @@ export const acts = {
     viewV = v.id; redraw(); versionSheet(v, true);
   },
   'map-ver-edit': (el) => { const v = findV(el.dataset.id); if (v) versionSheet(v, false); },
-  'map-ver-save': (el) => {
-    const name = ($('#mv-name').value || '').trim() || 'Untitled', note = ($('#mv-note').value || '').trim();
-    editV(el.dataset.id, (v) => { v.name = name; v.note = note; });
-    closeSheet(); redraw();
-  },
+  'map-ver-save': (el) => saveVersion(el.dataset.id),
   'map-live': (el) => {
     if (ro()) return;
     const v = findV(el.dataset.id); if (!v) return;
@@ -319,23 +334,11 @@ export const acts = {
     if (ro()) return;
     const r = newRoom('New room');
     editV(el.dataset.id, (v) => { if (!Array.isArray(v.rooms)) v.rooms = []; v.rooms.push(r); });
-    app.ui.editing = true; app.go('#book/map/' + el.dataset.id + '/' + r.id);
+    app.go('#book/map/' + el.dataset.id + '/' + r.id);
     setTimeout(() => { const cur = curRoom(); if (cur && cur.id === r.id) roomSheet(cur); }, 80);
   },
-  'map-edit': () => { if (ro()) return; app.ui.editing = !app.ui.editing; sel = null; corner = null; wallMode = false; redraw(); if (app.ui.editing) toast('Tap a table to change it, or drag it.'); },
   'map-room-edit': () => { const r = curRoom(); if (r) roomSheet(r); },
-  'map-room-save': () => {
-    const name = ($('#mr-name').value || '').trim() || 'Room';
-    const w = num($('#mr-w').value, null, 4, 200), h = num($('#mr-h').value, null, 4, 200);
-    const closed = !!$('#mr-closed').checked, note = ($('#mr-cnote').value || '').trim();
-    editR((r) => {
-      const was = dims(r), plain = same4(wallsOf(r), was);
-      r.name = name; r.closed = closed; r.closedNote = note;
-      if (w != null) r.w = w; if (h != null) r.h = h;
-      if (plain) r.walls = rect(dims(r)); // plain rectangular walls follow the room's size
-    });
-    closeSheet(); redraw();
-  },
+  'map-room-save': () => saveRoom(),
   'map-walls-reset': () => { editR((r) => { r.walls = rect(dims(r)); }); closeSheet(); redraw(); toast('Walls reset.'); },
   'map-room-del': (el) => {
     if (ro()) return;

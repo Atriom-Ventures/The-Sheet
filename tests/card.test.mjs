@@ -33,12 +33,14 @@ async function phone(name, mem) {
   const pages = await import(path.join(dir, 'js/card3pages.js'));
   const card = await import(path.join(dir, 'js/views/card.js'));
   const merge = await import(path.join(dir, 'js/merge.js'));
+  const mode = await import(path.join(dir, 'js/mode.js'));
   app.register(card);
   app.go = (h) => { const [tab, sub, ...rest] = h.replace(/^#/, '').split('/'); app.route = { tab, sub: sub || '', id: rest.join('/') }; };
   await st.load();
   app.route = { tab: 'book', sub: 'allergens', id: '' };
+  mode.setSetup(true); // these are the card's editors: setup mode is on for them (mode.js)
   const fake = (data) => ({ dataset: data, disabled: false, innerHTML: '', textContent: '', classList: { add() {}, remove() {} }, setAttribute() {}, removeAttribute() {}, getAttribute: () => null });
-  return { st, S: st.S, app, c3, pages, card, merge, doc: () => st.S.menu.local, act: (a, data = {}) => app.acts[a](fake(data)), sure: (a, data = {}) => app.acts[a](fake(Object.assign({ armed: '1' }, data))) };
+  return { st, S: st.S, app, c3, pages, card, merge, mode, doc: () => st.S.menu.local, act: (a, data = {}) => app.acts[a](fake(data)), sure: (a, data = {}) => app.acts[a](fake(Object.assign({ armed: '1' }, data))) };
 }
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const withCard = (doc, extra) => Object.assign(fullPhone({ clash: false }), { menu: { base: null, local: doc, sha: null } }, extra || {});
@@ -117,7 +119,6 @@ fields['cs-name'] = 'Pat'; fields['cs-date'] = '2026-01-12';
 A.act('c3-stamp-save'); check(!c3.isChecked(A.doc()), 'marking it checked takes a second tap');
 A.sure('c3-stamp-save'); check(c3.isChecked(A.doc()) && A.doc().stamp.name === 'Pat', 'second tap → Kitchen checked');
 check(/Kitchen checked<\/b>/.test(A.card.cardView()) && !/Draft: kitchen to check/.test(A.card.cardView()), 'the card screen says so');
-A.app.ui.editing = true;
 A.act('c3-row', { id: 'm-eggs' });
 Object.assign(fields, { 'c3-name': 'Two Eggs', 'c3-kind': 'dish', 'c3-m-B': true, 'c3-e0-a': 'egg', 'c3-e0-s': 'in', 'c3-e0-list': 'Eggs and omelets', 'c3-desc': 'any style' });
 A.act('c3-row-save');
@@ -177,13 +178,12 @@ bad.kitchen[0].carries = ['fish', X, 'gluten']; bad.kitchen[0].chip = X;
 bad.rows.push(null, 'junk', { id: 7 }, { id: X, name: X, kind: X, meals: [X, 'B'], allergens: [null, { a: X, s: 'in' }, { a: 'egg', s: X }, { a: 'egg', s: 'in', from: X, list: X, sub: X }], cross: [X], with: [X, { ref: X, t: Y }, null], parts: 'junk', veg: X, gf: 'D', df: 'L' });
 bad.stamp = { name: X, date: '2026-01-12', hash: c3.fingerprint(bad) };
 const Xp = await phone('CardX', withCard(bad));
-Xp.app.ui.editing = true;
 let html = ['front', 'back', 'B', 'LD'].map((p) => Xp.pages.pageHTML(Xp.doc(), p)).join('') + Xp.card.cardView() + Xp.card.previewView() + Xp.card.printNote();
 Xp.act('c3-row', { id: X }); html += els['sheet-root'].innerHTML;
 Xp.act('c3-kit', { id: 'fryer' }); html += els['sheet-root'].innerHTML;
 Xp.act('c3-note', { id: 'fish' }); html += els['sheet-root'].innerHTML;
 Xp.act('c3-stamp'); html += els['sheet-root'].innerHTML;
-Xp.app.ui.editing = false; Xp.act('c3-row', { id: X }); html += els['sheet-root'].innerHTML;
+Xp.mode.setSetup(false); Xp.act('c3-row', { id: X }); html += els['sheet-root'].innerHTML;
 check(html.length > 60000 && !/<img|<script/i.test(html), 'no markup from the file gets into the pages, the screens or the editors (' + Math.round(html.length / 1000) + ' KB checked)');
 check(/&lt;img src=x onerror=alert\(1\)&gt;/.test(html) && /&quot;&gt;&lt;script&gt;/.test(html), 'names, notes and chips show as plain text');
 check(!/undefined|NaN|\[object/.test(text(html)), 'junk rows and junk fields are skipped, not drawn');
@@ -192,7 +192,6 @@ check(c3.rowsOf(bad).length === fixture('card3.json').rows.length + 1 && c3.issu
 console.log('\n5. View-only access, and no card yet');
 const V = await phone('CardV', withCard(fixture('card3.json'), { settings: Object.assign(fullPhone().settings, { perm: { train: { push: false } } }) }));
 const before = JSON.stringify(V.doc());
-V.app.ui.editing = true;
 for (const a of ['c3-row-new', 'c3-kit-new', 'c3-stamp', 'c3-start']) V.act(a);
 V.act('c3-note', { id: 'fish' }); V.sure('c3-stamp-save'); V.sure('c3-stamp-clear'); V.sure('c3-row-del'); V.act('c3-row-save'); V.sure('c3-kit-del', { id: 'fryer' }); V.act('c3-note-save', { id: 'fish' });
 check(JSON.stringify(V.doc()) === before, 'with view-only access nothing changes');
@@ -216,7 +215,6 @@ console.log('\n6. A row saved over a newer copy, and lines the app can’t read'
   const row = (P, id) => P.doc().rows.find((r) => r.id === id);
   // The row sheet is open on this phone when a sync brings in the other phone's change to the same row.
   const R = await phone('CardR', withCard(clone(fixture('card3.json'))));
-  R.app.ui.editing = true;
   R.act('c3-row', { id: 'm-pasta' });
   fill(row(R, 'm-pasta')); fields['c3-desc'] = 'with parsley';                       // what this phone is changing
   row(R, 'm-pasta').allergens.push({ a: 'sesame', s: 'in', from: 'the oil' });      // arrives by sync while the sheet is open
@@ -265,7 +263,6 @@ console.log('\n6. A row saved over a newer copy, and lines the app can’t read'
   for (const k of Object.keys(fields)) delete fields[k];
   fields['cs-name'] = 'Pat'; fields['cs-date'] = '2026-01-12'; O.sure('c3-stamp-save');
   check(!O.c3.isChecked(O.doc()), 'a card with lines the app can’t read can’t be marked kitchen checked');
-  O.app.ui.editing = true;
   O.act('c3-row', { id: 'm-pasta' });
   check(!/<option value="dairy" selected/.test(els['sheet-root'].innerHTML.split('Allergen 2')[1].split('Allergen 3')[0]) && /treenuts/.test(els['sheet-root'].innerHTML), 'the editor shows what the file says and doesn’t quietly pick Dairy');
   fill(row(O, 'm-pasta')); fields['c3-e1-a'] = '';

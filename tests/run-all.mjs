@@ -41,9 +41,11 @@ step('Allergen card: pages from rows, kitchen check', node, [path.join(HERE, 'ca
 step('Allergen card fits Letter (real browser)', 'python3', [path.join(HERE, 'card-fit.py')]);
 step('Packet fits Letter (real browser)', 'python3', [path.join(HERE, 'packet-fit.py')]);
 step('Printing the way a phone does (real browser)', 'python3', [path.join(HERE, 'print-phone.py')]);
+step('Setup mode: Done over a sheet (real browser)', 'python3', [path.join(HERE, 'setup-mode.py')]);
 step('Every screen draws', node, [path.join(HERE, 'shell.test.mjs')]);
 step('Markup in every shared value, on every screen', node, [path.join(HERE, 'everywhere.test.mjs')]);
 step('Tap-twice confirm', node, [path.join(HERE, 'confirm.test.mjs')]);
+step('Daily mode and setup mode', node, [path.join(HERE, 'setup.test.mjs')]);
 const r = step('Draw screens for the markup check', node, [path.join(HERE, 'a11y', 'render.mjs')], { capture: true });
 const drawn = r && r.status === 0 ? r.stdout.trim().split('\n').pop() : null;
 if (drawn) step('Markup (labels, names, headings)', 'python3', [path.join(HERE, 'a11y', 'markup.py'), drawn]);

@@ -15,14 +15,15 @@ export function howBtn(cardId) {
   if (!cardId || !card(cardId)) return '';
   return '<button class="how" data-act="open-card" data-id="' + esc(cardId) + '" aria-label="How to do this">How</button>';
 }
-export function taskRow(t) {
+/* A checklist item. `edit`: its pencil, in setup mode on Book's checklist screen. Now passes nothing. */
+export function taskRow(t, edit) {
   const done = isTicked(t.id);
   return '<li class="task' + (done ? ' done' : '') + '" data-tid="' + esc(t.id) + '"><button class="tick" data-act="tick" data-id="' + esc(t.id) + '" aria-pressed="' + done + '"><span class="box" aria-hidden="true"></span><span class="t-text">' + withBlanks(t.text) + '</span></button>' + howBtn(t.card) +
-    (app.ui.editing ? '<button class="icon-b" data-act="task-edit" data-id="' + esc(t.id) + '" aria-label="Edit">' + ICON.pencil + '</button>' : '') + '</li>';
+    (edit === true ? '<button class="icon-b" data-act="task-edit" data-id="' + esc(t.id) + '" aria-label="Edit">' + ICON.pencil + '</button>' : '') + '</li>';
 }
-export function stdRow(t) {
+export function stdRow(t, edit) {
   return '<li class="task"><span class="stdrow"><span class="std-mark" aria-hidden="true"></span><span class="t-text">' + withBlanks(t.text) + '</span></span>' + howBtn(t.card) +
-    (app.ui.editing ? '<button class="icon-b" data-act="task-edit" data-id="' + esc(t.id) + '" aria-label="Edit">' + ICON.pencil + '</button>' : '') + '</li>';
+    (edit === true ? '<button class="icon-b" data-act="task-edit" data-id="' + esc(t.id) + '" aria-label="Edit">' + ICON.pencil + '</button>' : '') + '</li>';
 }
 export function countText(items) { const done = items.filter((t) => isTicked(t.id)).length; return done + '/' + items.length; }
 
@@ -136,10 +137,10 @@ export function render() {
     let any = false;
     B().lists.filter((l) => l.role === S.settings.role && !l.draft).forEach((l) => {
       const its = listItemsFor(l, b.id);
-      if (its == null || (!its.length && !app.ui.editing)) return;
+      if (its == null || !its.length) return;
       any = true;
       lists += '<div class="row-h"><h3 class="sec-h"><button class="sec-link" data-act="go" data-id="#book/list/' + esc(l.id) + '">' + esc(l.name) + '</button></h3><span class="mono cnt" data-cnt="' + esc(l.id) + '">' + (l.standards ? 'Every meal' : countText(its)) + '</span></div>';
-      if (its.length) lists += '<ul class="tasks">' + its.map(l.standards ? stdRow : taskRow).join('') + '</ul>';
+      if (its.length) lists += '<ul class="tasks">' + its.map((t) => (l.standards ? stdRow : taskRow)(t)).join('') + '</ul>';
     });
     if (sw && sw.replaces) { if (any) h += '<details class="sw-old"><summary>This block’s checklists</summary>' + lists + '</details>'; }
     else h += lists + (any ? '' : empty('Nothing on the ' + esc(roleName(S.settings.role)) + ' list during ' + esc(String(b.name).toLowerCase()) + '.'));
@@ -173,7 +174,7 @@ export const acts = {
   'blk-now': () => { nowIdx = null; app.renderView(); },
   'role': (el) => { S.settings.role = el.dataset.id; save('settings'); app.renderView(); },
   'tick': (el) => { toggleTick(el.dataset.id); tickInPlace(el.dataset.id); if (navigator.vibrate) try { navigator.vibrate(8); } catch (e) { /* ignore */ } },
-  'pick': () => { pickShift = nowMin() < pmStart() ? 'am' : 'pm'; openSheet({ eyebrow: 'Today’s assignment sheet', title: 'Pick your jobs', body: '<p class="muted" style="margin-top:0">Tap every job with your name on it. Kept for today only.</p><div id="pick-body">' + pickerHTML() + '</div>', foot: '<button class="btn primary" data-act="sheet-close">Done</button>', onClose: () => app.renderView() }); },
+  'pick': () => { pickShift = nowMin() < pmStart() ? 'am' : 'pm'; openSheet({ eyebrow: 'Today’s assignment sheet', title: 'Pick your jobs', body: '<p class="muted" style="margin-top:0">Tap every job with your name on it. Kept for today only.</p><div id="pick-body">' + pickerHTML() + '</div>', foot: '<button class="btn primary" data-act="sheet-close">Done</button>', keep: true, onClose: () => app.renderView() }); },
   'pick-shift': (el) => { pickShift = el.dataset.id; $('#pick-body').innerHTML = pickerHTML(); },
   'pick-toggle': (el) => { toggleMine(el.dataset.id); $('#pick-body').innerHTML = pickerHTML(); },
   'copy-mine': async () => { if (await copyText(mineText())) toast('Copied.'); }

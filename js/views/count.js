@@ -5,6 +5,7 @@ import { app } from '../app.js';
 import { S, I, C, save, edit, hasInv, signName, whoAmI } from '../state.js';
 import { UNITS, unitWord, fmtQty, perCaseOf, smallUnit, r6, factor, partsOf, fromParts, splitParts, fromSplit, fmtSplit, fmtHave, prefProduct, byName, PLACES, placeName, placeOf, FREQS, freqOf, freqName, roomNow, setRoom, inProgress, allInProgress, freshCount, forgetProduct, isOrder, savedVal, totals, flagOf, setFlag, setFlagAmount, dropFlag, orderList, placeOrder, unplaceOrder, saveCount, stampLine, setFreq } from '../stock.js';
 import { autoSync, canWrite, perm, connOf } from '../sync.js';
+import { setupOn } from '../mode.js';
 import { setAtPath, markGone } from '../merge.js';
 import { esc, fmtNum, parseQty, round2, fmtShort, dateOf, uid, slug, copyText, shareText, todayKey, $, cssEsc, debounce, ago, daysSince, clone } from '../util.js';
 import { ICON, seg, chip, empty, toast, armed, opts, field, openSheet, closeSheet, setSheetBody, setSheetTitle, isSheetOpen, announce } from '../ui.js';
@@ -152,6 +153,9 @@ export function countSummary() {
    What this phone may do with the shared inventory comes from GitHub (see sync.js). View only:
    counting and copying the order still work, but nothing is saved to the shared copy. */
 const ro = () => !canWrite('counts');
+/* Changing items (lines, how they're counted, products, sections, How often) and deleting saved counts is
+   setup mode's (mode.js). Counting, flagging, ordering and receiving stay in daily mode. */
+const ed = () => !ro() && setupOn();
 function accessNote() {
   const w = connOf('counts'); if (!w) return '';
   const p = perm(w) || {};
@@ -276,7 +280,7 @@ function quick(line, p) {
 }
 /* The unit beside a stepper. Tapping it opens how this line is counted (unit, step, per case). */
 function unitTag(line, word) {
-  if (ro()) return '<span class="unit">' + esc(word) + '</span>';
+  if (!ed()) return '<span class="unit">' + esc(word) + '</span>';
   return '<button class="unit unit-b" data-act="inv-how" data-line="' + esc(line.id) + '" aria-label="' + esc(word + ': change how ' + line.name + ' is counted') + '"><span>' + esc(word) + '</span>' + ICON.down + '</button>';
 }
 function stepper(act, pid, part, val, label, word, inputmode, inputAttr) {
@@ -608,7 +612,7 @@ function historyTab() {
       : '<b class="hroom">' + esc(placeName(room)) + '</b> count · ' + n + ' product' + (n === 1 ? '' : 's') + ' counted' + (e.orderCount ? ' · ' + esc(e.orderCount) + ' to order' : '');
     const who = [e.by ? (ord ? 'by ' : 'counted by ') + e.by : '', at].filter(Boolean).join(' · ');
     return '<details class="hist"><summary><span class="hdate">' + esc(dateOf(e.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })) + '</span><span class="hby">' + esc(who) + '</span><span class="hsum">' + what + '</span>' + (tags ? '<span class="htags">' + tags + '</span>' : '') + '</summary>' +
-      '<div class="hbody"><pre class="chit">' + esc(e.text || '') + '</pre>' + (st !== 'none' && st !== 'replaced' ? '<div class="row-actions">' + orderButtons(e, st, true) + '</div>' : '') + '<div class="row-actions"><button class="btn small" data-act="hist-copy" data-id="' + esc(e.id) + '">' + ICON.copy + ' Copy</button>' + (ro() ? '' : '<button class="btn small danger" data-act="hist-del" data-id="' + esc(e.id) + '" data-kind="' + (ord ? 'order' : 'count') + '">' + ICON.trash + ' Delete</button>') + '</div></div></details>';
+      '<div class="hbody"><pre class="chit">' + esc(e.text || '') + '</pre>' + (st !== 'none' && st !== 'replaced' ? '<div class="row-actions">' + orderButtons(e, st, true) + '</div>' : '') + '<div class="row-actions"><button class="btn small" data-act="hist-copy" data-id="' + esc(e.id) + '">' + ICON.copy + ' Copy</button>' + (ed() ? '<button class="btn small danger" data-act="hist-del" data-id="' + esc(e.id) + '" data-kind="' + (ord ? 'order' : 'count') + '">' + ICON.trash + ' Delete</button>' : '') + '</div></div></details>';
   }).join('');
 }
 
@@ -649,10 +653,10 @@ function ledgerRow(l, t) {
     : '<button class="lg-tick" id="IT-' + id + '" data-act="inv-flag" data-line="' + id + '" aria-pressed="' + (f ? 'true' : 'false') + '" aria-label="' + esc('Order ' + l.name) + '">' + box + '</button>';
   const name = '<button class="lg-name" id="IN-' + id + '" data-act="item-open" data-id="' + id + '" aria-haspopup="dialog"><span class="iname">' + esc(l.name) + '</span><span class="imeta">' + (on ? '' : stateTag(l.state) + ' ') + subLine(l, row) + '</span></button>';
   const sz = '<span class="sz-u">' + esc(z.top) + '</span><span class="sz-c">' + esc(z.bot) + '</span>';
-  const size = ro() ? '<span class="lg-size ro">' + sz + '</span>'
+  const size = !ed() ? '<span class="lg-size ro">' + sz + '</span>'
     : '<button class="lg-size" id="IZ-' + id + '" data-act="inv-how" data-line="' + id + '">' + sz + '<span class="sr">' + esc(': how ' + l.name + ' is counted. Tap to change.') + '</span></button>';
   const freq = !on ? '<span class="lg-none" aria-hidden="true"></span>'
-    : ro() ? '<span class="' + freqClass(l) + ' ro">' + esc(FREQ_SHORT[freqOf(l)]) + '</span>'
+    : !ed() ? '<span class="' + freqClass(l) + ' ro">' + esc(FREQ_SHORT[freqOf(l)]) + '</span>'
     : '<button class="' + freqClass(l) + '" id="IF-' + id + '" data-act="item-freq" data-line="' + id + '">' + freqInner(l) + '</button>';
   return '<li class="lrow' + (f ? ' flagged' : '') + (on ? '' : ' off') + '" id="I-' + id + '">' + tick + name + size + freq + '</li>';
 }
@@ -675,19 +679,19 @@ function ledgerGroups(t) {
 function sectionsHTML() {
   const rows = sections().map((c) => {
     const n = lines().filter((l) => inSection(l, c)).length;
-    const acts = ro() || c.missing ? '' : '<span class="isect-a"><button class="btn small ghost" data-act="item-add" data-cat="' + esc(c.id) + '" aria-label="' + esc('Add a line to ' + c.name) + '">' + ICON.plus + ' Add a line</button>' +
+    const acts = !ed() || c.missing ? '' : '<span class="isect-a"><button class="btn small ghost" data-act="item-add" data-cat="' + esc(c.id) + '" aria-label="' + esc('Add a line to ' + c.name) + '">' + ICON.plus + ' Add a line</button>' +
       '<button class="icon-b" data-act="cat-rename" data-id="' + esc(c.id) + '" aria-label="' + esc('Rename ' + c.name) + '">' + ICON.pencil + '</button>' +
       (n ? '' : '<button class="icon-b" data-act="cat-del" data-id="' + esc(c.id) + '" aria-label="' + esc('Delete the empty section ' + c.name) + '">' + ICON.trash + '</button>') + '</span>';
     return '<li class="isect"><span class="isect-t"><span class="isect-n">' + esc(c.name) + '</span><span class="isect-c">' + (n ? n + (n === 1 ? ' line' : ' lines') : 'empty') + '</span></span>' + acts + '</li>';
   }).join('');
   return '<section class="isects" aria-labelledby="isects-h"><h2 class="sub-title" id="isects-h">Sections</h2><ul class="isect-l">' + rows + '</ul>' +
-    (ro() ? '' : '<div class="row-actions"><button class="btn small" data-act="cat-new">' + ICON.plus + ' New section</button></div><p class="hint">To move a line to another section, tap its name and change it under More.</p>') + '</section>';
+    (ed() ? '<div class="row-actions"><button class="btn small" data-act="cat-new">' + ICON.plus + ' New section</button></div><p class="hint">To move a line to another section, tap its name and change it under More.</p>' : '') + '</section>';
 }
 function itemsTab() {
   const ls = lines(), t = totals({ live: true });
   let h = '<div class="istats"><span><b>' + activeOf(ls).length + '</b> on the order sheet</span><span><b id="istats-n">' + orderList().length + '</b> ticked to order</span><span><b>' + pickCount() + '</b> need one product picked</span></div>';
   h += '<div class="seg-c isort" role="group" aria-label="Sort">' + SORTS.map(([id, label]) => '<button data-act="item-sort" data-id="' + id + '" aria-pressed="' + (id === isort ? 'true' : 'false') + '">' + esc(label) + '</button>').join('') + '</div>';
-  h += '<p class="hint lg-hint">' + (ro() ? 'View only. Tap a name to see what’s on hand and what’s on the order.' : 'Tick to order. Tap a size or how often to change it; rows regroup when the sort changes. Tap a name for the rest.') + '</p>';
+  h += '<p class="hint lg-hint">' + (ro() ? 'View only. Tap a name to see what’s on hand and what’s on the order.' : ed() ? 'Tick to order. Tap a size or how often to change it; rows regroup when the sort changes. Tap a name for the rest.' : 'Tick to order. Tap a name to see what’s on hand. Items change in setup mode (More → Setup mode).') + '</p>';
   h += '<div class="lg-cols" aria-hidden="true"><span>Order</span><span>Item</span><span>Size</span><span>How often</span></div>';
   return h + '<div class="ledger" id="ledger">' + ledgerGroups(t) + '</div>' + sectionsHTML();
 }
@@ -720,7 +724,7 @@ function panelHave(l, t) {
 /* One case holds N: a stepper on the product's per-case number. Typing works too (saveField). */
 function caseRow(l, p, named) {
   const pid = esc(p.id), n = perCaseOf(p), small = unitWord(smallUnit(l), 2), who = p.name || l.name, label = (named ? who + ': ' : '') + 'one case holds';
-  if (ro()) return '<p class="ip-case">' + esc((named ? who + ': ' : '') + (n ? 'one case holds ' + fmtNum(n) + ' ' + small : 'no case size set')) + '</p>';
+  if (!ed()) return '<p class="ip-case">' + esc((named ? who + ': ' : '') + (n ? 'one case holds ' + fmtNum(n) + ' ' + small : 'no case size set')) + '</p>';
   return '<div class="ip-case"><label class="ip-l" for="ip-pc-' + pid + '">' + esc(label.charAt(0).toUpperCase() + label.slice(1)) + '</label><div class="pctl"><div class="stepper">' +
     '<button class="step" id="ip-pcm-' + pid + '" data-act="pc-step" data-pid="' + pid + '" data-d="-1" aria-label="' + esc('One less ' + unitWord(smallUnit(l), 1) + ' per case, ' + who) + '">−</button>' +
     '<input class="qty" id="ip-pc-' + pid + '" data-pe="perCase" data-pid="' + pid + '" inputmode="numeric" enterkeyhint="done" autocomplete="off" placeholder="–" value="' + (n ? esc(fmtNum(n)) : '') + '">' +
@@ -736,17 +740,17 @@ export function itemPanel(id, more) {
   let h = '<div class="ipanel"><section aria-labelledby="ip-have-h"><h3 class="ed-h" id="ip-have-h">On hand</h3>' + panelHave(l, t) + '</section>';
   h += '<section aria-labelledby="ip-case-h"><h3 class="ed-h" id="ip-case-h">Case size</h3>' + l.products.map((p) => caseRow(l, p, l.products.length > 1)).join('') + '</section>';
   h += '<section aria-labelledby="ip-ord-h"><h3 class="ed-h" id="ip-ord-h">Order this time</h3>';
-  if (!on) h += '<p class="hint">' + esc('Not on the order sheet, so it can’t go on an order.' + (ro() ? '' : ' Change its status under More.')) + '</p>';
+  if (!on) h += '<p class="hint">' + esc('Not on the order sheet, so it can’t go on an order.' + (ed() ? ' Change its status under More.' : '')) + '</p>';
   else h += flagRow(l) + (ro() && !f ? '<p class="hint">Not on the order list.</p>' : '');
   h += '</section>';
-  if (!ro()) h += '<details class="ip-more" id="ip-more"' + (more ? ' open' : '') + '><summary>More: name, section, status, unit, minimum, products</summary>' + itemEditor(l) + '</details>';
+  if (ed()) h += '<details class="ip-more" id="ip-more"' + (more ? ' open' : '') + '><summary>More: name, section, status, unit, minimum, products</summary>' + itemEditor(l) + '</details>';
   return h + '</div>';
 }
 function openPanel(id, more) {
   const l = lines().find((x) => x.id === id); if (!l) return;
   const c = I().cats.find((x) => x.id === l.cat);
   panelLine = id;
-  openSheet({ eyebrow: c ? c.name : 'Item', title: l.name, body: itemPanel(id, more), foot: '<button class="btn primary" data-act="sheet-close">Done</button>',
+  openSheet({ eyebrow: c ? c.name : 'Item', title: l.name, body: itemPanel(id, more), foot: '<button class="btn primary" data-act="sheet-close">Done</button>', keep: true,
     onClose: () => {
       saveItemField.flush(); panelLine = null; app.renderView();
       const b = document.getElementById('IN-' + id) || document.getElementById('screen-h'); if (b) try { b.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
@@ -759,8 +763,16 @@ function catSheet(id) {
     eyebrow: c ? 'Rename section' : 'New section', title: c ? c.name : 'New section',
     body: '<div class="form">' + field('cat-name', 'Section name', '<input id="cat-name" value="' + esc(c ? c.name : '') + '" autocomplete="off" enterkeyhint="done">', c ? 'Every line in it moves with it.' : 'Then add lines to it, or move lines into it.') + '</div>',
     foot: '<button class="btn ghost" data-act="sheet-close">Cancel</button><button class="btn primary" data-act="cat-save" data-id="' + esc(id || '') + '">Save</button>',
+    keep: () => saveCat(id || ''),
     onMount: () => { const x = $('#cat-name'); if (x) try { x.focus(); x.select(); } catch (e) { /* ignore */ } }
   });
+}
+function saveCat(id) {
+  if (ro()) return;
+  const inp = $('#cat-name'), name = inp ? inp.value.trim() : '';
+  if (!name) { toast('Type a name first.'); if (inp) inp.focus(); return; }
+  edit('inv', (inv) => { if (id) { const c = inv.cats.find((x) => x.id === id); if (c) c.name = name; } else inv.cats.push({ id: uid('cat'), name }); });
+  closeSheet(); app.renderView(); toast(id ? 'Renamed.' : 'Section added. It shows on Count once it has a line.');
 }
 /* Change the unit a line is counted in. Counts in progress and the minimum are converted with the
    per-case number when it says how (cases to their loose unit, or back); otherwise counts in
@@ -882,13 +894,7 @@ export const acts = {
   'inv-how': (el) => { if (ro()) { toast('View only: changing how it’s counted needs write access.'); return; } openHow(el.dataset.line); },
   'cat-new': () => { if (!ro()) catSheet(null); },
   'cat-rename': (el) => { if (!ro()) catSheet(el.dataset.id); },
-  'cat-save': (el) => {
-    if (ro()) return;
-    const inp = $('#cat-name'), name = inp ? inp.value.trim() : '', id = el.dataset.id;
-    if (!name) { toast('Type a name first.'); if (inp) inp.focus(); return; }
-    edit('inv', (inv) => { if (id) { const c = inv.cats.find((x) => x.id === id); if (c) c.name = name; } else inv.cats.push({ id: uid('cat'), name }); });
-    closeSheet(); app.renderView(); toast(id ? 'Renamed.' : 'Section added. It shows on Count once it has a line.');
-  },
+  'cat-save': (el) => saveCat(el.dataset.id),
   'cat-del': (el) => {
     if (ro()) return;
     const id = el.dataset.id;
@@ -1068,7 +1074,7 @@ function openHow(id) {
   howLine = id;
   // The screen is drawn again on close, so focus goes back to the same button by its id, if it has one.
   const from = document.activeElement && document.activeElement.id;
-  openSheet({ eyebrow: 'How it’s counted', title: l.name, body: howBody(id), foot: '<button class="btn primary" data-act="sheet-close">Done</button>',
+  openSheet({ eyebrow: 'How it’s counted', title: l.name, body: howBody(id), foot: '<button class="btn primary" data-act="sheet-close">Done</button>', keep: true,
     onClose: () => { saveItemField.flush(); howLine = null; app.renderView(); const b = from && document.getElementById(from); if (b) try { b.focus({ preventScroll: true }); } catch (e) { /* ignore */ } } });
 }
 

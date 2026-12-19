@@ -47,6 +47,7 @@ const { app } = await import(path.join(dir, 'js/app.js'));
 const { S, W, L } = await import(path.join(dir, 'js/state.js'));
 const { isStale } = await import(path.join(dir, 'js/print.js'));
 const { closeSheet } = await import(path.join(dir, 'js/ui.js'));
+const { setSetup } = await import(path.join(dir, 'js/mode.js'));
 
 const fake = (data, extra) => Object.assign({ dataset: data || {}, disabled: false, innerHTML: '', textContent: '', value: '', type: 'text', checked: false, id: '', classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, removeAttribute() {}, getAttribute: () => null, focus() {} }, extra || {});
 const act = (a, data) => app.acts[a](fake(data));
@@ -85,8 +86,11 @@ const brew2 = s.slice(s.lastIndexOf('<li', s.indexOf('data-id="sw:t-brew"')));
 check(/^<li class="task done"/.test(brew2) && !/pill late/.test(brew2.slice(0, brew2.indexOf('</li>'))) && /data-swcnt="1">1\/2/.test(s), 'a ticked task shows done, loses its Late flag, and the count moves');
 check(/data-act="sw-how" data-id="t-brew"/.test(s), 'a task with a how gets a How button');
 act('sw-how', { id: 't-brew' });
-check(/Two rounds/.test(sheetHTML()) && /If out: Second opener, then Morning server/.test(sheetHTML()) && /data-act="sw-task"/.test(sheetHTML()), 'How opens the task: how it’s done, who covers it, and Edit');
+check(/Two rounds/.test(sheetHTML()) && /If out: Second opener, then Morning server/.test(sheetHTML()) && !/data-act="sw-task"/.test(sheetHTML()), 'How opens the task: how it’s done and who covers it, with no Edit in daily mode');
 closeSheet(true);
+setSetup(true); act('sw-how', { id: 't-brew' });
+check(/data-act="sw-task"/.test(sheetHTML()), '…and with Edit in setup mode');
+closeSheet(true); setSetup(false);
 
 console.log('\n4. Today’s Floor board gives people positions');
 S.floor.people[0].pos = 'p-open-a'; S.floor.people[0].in = '06:00'; S.floor.people[0].out = '14:00';
@@ -119,11 +123,16 @@ v = view();
 check(/Nothing for Opener here today/.test(s) && !/class="sw-old"/.test(v), 'with nothing of yours in the block, its checklist stays as it is');
 at(6, 35);
 
-console.log('\n6. Book → Sidework: looking, and filters');
-app.ui.editing = false;
+console.log('\n6. Book → Sidework: looking, and in setup mode its filters and Plan a day');
+setSetup(false);
 v = await go('#book/sidework');
-check(/data-act="sw-how" data-id="t-brew"/.test(v) && !/data-act="sw-task"/.test(v) && !/data-act="sw-mv"/.test(v), 'without Edit, a task opens its How sheet; no editors, no reordering');
+check(/data-act="sw-how" data-id="t-brew"/.test(v) && !/data-act="sw-task"/.test(v) && !/data-act="sw-mv"/.test(v), 'in daily mode, a task opens its How sheet; no editors, no reordering');
 check(/12 tasks · 11 to confirm/.test(v) && /Every procedure is a draft|procedures are drafts/.test(v), 'the count, how many are still to confirm, and a note on drafts');
+check(!/data-act="sw-fprio"/.test(v) && !/data-swfilter/.test(v), 'no filters in daily mode');
+v = await go('#book/sidework/plan');
+check(/Plan a day is part of setup mode/.test(v) && !/id="sw-pday"/.test(v) && !/data-act="sw-ptog"/.test(v), 'Plan a day says it’s part of setup mode, and shows nothing to change');
+setSetup(true);
+v = await go('#book/sidework');
 act('sw-fprio', { id: 'always' }); v = view();
 check(/1 of 12 tasks/.test(v) && /Fridge temps logged/.test(v) && !/Brew station on/.test(v), 'priority filter: Always only');
 act('sw-fprio', { id: 'always' });
@@ -136,6 +145,9 @@ v = await go('#book/sidework/plan');
 check(/Plan a day|Who covers what/.test(v) && /id="sw-pday"/.test(v) && /Every must-do has someone/.test(v), 'Plan a day: the usual lineup on a Monday covers every must-do');
 act('sw-ptog', { id: 'p-open-b' }); v = view();
 check(/Moved to a backup/.test(v) && /Second opener is out → Opener/.test(v), '…and taking a position off shows what moves');
+act('sw-fprio', { id: 'should' }); setSetup(false); v = await go('#book/sidework');
+check(/12 tasks · 11 to confirm/.test(v) && /Shelves dusted/.test(v) && /Fridge temps logged/.test(v), 'a filter picked in setup mode doesn’t hide anything in daily mode');
+setSetup(true); act('sw-fclear', {}); setSetup(false);
 
 console.log('\n7. Printing');
 mk('pr-where').value = 'Closing station'; mk('pr-drafts').checked = false;
@@ -168,9 +180,9 @@ check(/Opener<span class="mono">7:00a–2:00p<\/span>/.test(pr) && /Brew station
 S.floor.people[0].in = '06:00'; mk('pr-drafts').checked = false;
 
 console.log('\n8. Editing, field by field');
-app.ui.editing = true;
+setSetup(true);
 v = await go('#book/sidework');
-check(/data-act="sw-task" data-id="t-brew"/.test(v) && /data-act="sw-task" data-proc="pr-open"/.test(v) && /data-act="sw-reorder"/.test(v), 'with Edit: tasks open their editor, + Task and Reorder show');
+check(/data-act="sw-task" data-id="t-brew"/.test(v) && /data-act="sw-task" data-proc="pr-open"/.test(v) && /data-act="sw-reorder"/.test(v), 'in setup mode: tasks open their editor, + Task and Reorder show');
 act('sw-task', { id: 't-lights' });
 input({ swf: 'name' }, { value: 'Lights down, fans off' });
 act('sw-save', {});
@@ -220,17 +232,18 @@ act('sw-mv', { id: 't-tables', d: '-1' });
 check(task('t-tables').order === 2 && task('t-temps').order === 3, 'moving a task up swaps its place, written as each one’s order');
 
 console.log('\n10. Follow-ups');
+setSetup(false);
 v = await go('#lead');
 check(/data-act="sw-blank" data-what="task" data-id="t-temps"/.test(v), 'a [bracket] in the plan is a button in Follow-ups');
 act('sw-blank', { what: 'task', id: 't-temps' });
-check(/sw-save/.test(sheetHTML()) && /Fridge temps logged/.test(sheetHTML()), '…that opens the task’s editor');
+check(/sw-save/.test(sheetHTML()) && /Fridge temps logged/.test(sheetHTML()), '…that turns setup mode on and opens the task’s editor');
 mk('sheet-root').innerHTML = '';
 
 console.log('\n11. A key that can only read the Training repo');
 S.settings.perm.train = { push: false };
-app.ui.editing = true;
+setSetup(true);
 v = await go('#book/sidework');
-check(/View only/.test(v) && !/data-act="sw-task"/.test(v) && !/data-act="sw-reorder"/.test(v) && !/data-act="sw-proc"/.test(v), 'no editors, no + Task, no Reorder, even with Edit on');
+check(/View only/.test(v) && !/data-act="sw-task"/.test(v) && !/data-act="sw-reorder"/.test(v) && !/data-act="sw-proc"/.test(v), 'no editors, no + Task, no Reorder, even in setup mode');
 v = await go('#book/sidework/setup');
 check(!/data-act="sw-pos-edit"/.test(v) && !/data-act="sw-lu"/.test(v), 'Setup: nothing to tap into an editor');
 v = await go('#book/sidework/plan');
@@ -251,7 +264,7 @@ act('print-go', { kind: 'swcards' });
 check(mk('print-root').innerHTML === '' && L().printed.length === before && /still a draft/.test(toastText()), 'every procedure a draft: nothing prints, nothing is logged, and it says why');
 
 console.log('\n13. Undo after a sync has landed (since 1.14.1)');
-app.ui.editing = true;
+setSetup(true);
 await go('#book/sidework');
 act('sw-pos-edit', { id: 'p-open-b' });
 twice('sw-del');
@@ -269,7 +282,7 @@ act('sw-undo', {});
 check(task('t-handoff').proc === 'pr-handoff' && task('t-chairs').proc === 'pr-close', 'undoing a procedure’s delete gives its tasks back, except one moved since');
 
 console.log('\n14. After the last block (10 pm)');
-app.ui.editing = false;
+setSetup(false);
 S.day.pos = 'p-server-pm';
 at(22, 0);
 v = await go('#now');
@@ -295,8 +308,10 @@ S.side.local.tasks = S.side.local.tasks.filter((t) => t.id !== 't-out');
 
 console.log('\n16. A weekly task with no day picked (since 1.14.1)');
 S.side.local.tasks.push({ id: 't-noday', name: 'Deep clean, no day picked', proc: 'pr-close', freq: 'weekly', prio: 'always', pos: 'p-server-pm', order: 9 });
+setSetup(true);
 v = await go('#book/sidework/plan');
 check(/tasks have no time or day yet: [^<]*Deep clean, no day picked/.test(v), 'Plan a day lists it with the tasks that have no time, instead of dropping it');
+setSetup(false);
 S.side.local.tasks = S.side.local.tasks.filter((t) => t.id !== 't-noday');
 at(6, 35);
 

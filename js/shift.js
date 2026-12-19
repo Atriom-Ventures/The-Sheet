@@ -143,6 +143,7 @@ export function openNotes(segName) {
     body: '<div id="notes-body">' + body() + '</div>',
     foot: foot(),
     onMount: () => { if (ui.seg === 'report') { const c = $('#rep-chit'); if (c) c.textContent = reportText(); } else if (ui.seg === 'notes') { const x = $('#note-text'); if (x) try { x.focus({ preventScroll: true }); } catch (e) { /* ignore */ } } },
+    keep: true, // the report boxes save as you type, and a note typed but not added is added on close
     onClose: () => { const kept = keepDraft(); ui = null; app.render(); if (kept) toast('Your unfinished note was added. Saved on this phone.'); }
   });
 }

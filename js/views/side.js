@@ -1,6 +1,7 @@
 // Sidework screens: your list on Now, who covers what on Lead → Floor, the plan in Book → Sidework with
 // its editors, and the printed procedure cards and day sheet. Every rule lives in sidework.js (the
-// Contract); this file only draws what it returns and writes edits field by field.
+// Contract); this file only draws what it returns and writes edits field by field. The editors, the filters
+// and Plan a day are setup mode's (mode.js).
 //
 // The plan names positions, never people. People come from today's Floor board, stay on this phone and
 // clear overnight with it. Your own position for the day is kept with today's ticks (S.day.pos).
@@ -12,6 +13,7 @@ import { esc, fmt12, todayKey, uid, clone, same, withBlanks, copyText, dayLabel,
 import { ICON, chip, seg, empty, openSheet, closeSheet, setSheetBody, toast, armed, announce, field, input, textarea, opts } from '../ui.js';
 import { canWrite, connOf } from '../sync.js';
 import { PRIOS, FREQS, KINDS, hm, weekday, daysOf, positions, procedures, lineups, tasksOf, tasksForDay, lineupOn, fromBoard, coverage, dueState, removeItem } from '../sidework.js';
+import { setupOn, setSetup } from '../mode.js';
 
 /* ---------- words ---------- */
 const PRIO = {
@@ -47,7 +49,7 @@ const procMap = () => new Map(procedures().map((p) => [p.id, p]));
 const allTasks = () => (Array.isArray(W().tasks) ? W().tasks.filter((t) => isObj(t) && typeof t.id === 'string') : []);
 const findIn = (d, kind, id) => (isObj(d) && Array.isArray(d[kind]) ? d[kind].find((x) => isObj(x) && x.id === id) || null : null);
 const ro = () => !canWrite('side');
-const ed = () => app.ui.editing && !ro();
+const ed = () => setupOn() && !ro();
 const hasPlan = () => KINDS.some((k) => Array.isArray(W()[k]) && W()[k].length);
 const touch = (x) => { x.updated = todayKey(); const w = whoAmI(); if (w) x.by = w; };
 const isDraft = (p) => !!(p && p.draft === true);
@@ -85,7 +87,7 @@ let undo = null;
 /* Leaving Book → Sidework drops the undo, so an old one doesn't wait there for days. */
 export function leave() { undo = null; reorder = ''; }
 function undoBar() {
-  if (!undo) return '';
+  if (!undo || !ed()) return '';
   return '<div class="sw-undo" role="status"><span>' + esc(undo.text) + '</span><button class="btn small" data-act="sw-undo">Undo</button></div>';
 }
 
@@ -240,7 +242,7 @@ function openHow(id) {
   if (str(t.note).trim()) b += '<div class="watch"><span class="lbl">Notes</span><p>' + withBlanks(t.note) + '</p></div>';
   b += '<p class="hint">' + (t.ok === true ? 'Confirmed: this is how it’s done.' : 'Not confirmed yet.') + (pr && isDraft(pr) ? ' Its procedure is a draft.' : '') + '</p>';
   openSheet({ eyebrow: (pr ? nm(pr) + ' · ' + span(pr.start, pr.end) : 'No procedure yet'), title: nm(t) || 'Task', body: b,
-    foot: (ro() ? '' : '<button class="btn ghost" data-act="sw-task" data-id="' + esc(t.id) + '">' + ICON.pencil + ' Edit</button>') + '<button class="btn primary" data-act="sheet-close">Done</button>' });
+    foot: (ed() ? '<button class="btn ghost" data-act="sw-task" data-id="' + esc(t.id) + '">' + ICON.pencil + ' Edit</button>' : '') + '<button class="btn primary" data-act="sheet-close">Done</button>' });
 }
 
 /* ---------- Lead → Floor ---------- */
@@ -272,9 +274,10 @@ export function floorPanel() {
 /* ---------- Book → Sidework ---------- */
 let fq = { prio: [], pos: '', freq: '', unsure: false }, reorder = '';
 let plan = { day: null, lineup: null, on: null };
-const filtering = () => !!(fq.prio.length || fq.pos || fq.freq || fq.unsure);
-const match = (t) => (!fq.prio.length || fq.prio.includes(prioOf(t))) && (!fq.unsure || t.ok !== true) && (!fq.freq || freqOf(t) === fq.freq) &&
-  (!fq.pos || (fq.pos === '-' ? !posMap().has(t.pos) : t.pos === fq.pos || (Array.isArray(t.backups) && t.backups.includes(fq.pos))));
+/* The filters are setup mode's: in daily mode every task shows, whatever was picked before. */
+const filtering = () => ed() && !!(fq.prio.length || fq.pos || fq.freq || fq.unsure);
+const match = (t) => !ed() || ((!fq.prio.length || fq.prio.includes(prioOf(t))) && (!fq.unsure || t.ok !== true) && (!fq.freq || freqOf(t) === fq.freq) &&
+  (!fq.pos || (fq.pos === '-' ? !posMap().has(t.pos) : t.pos === fq.pos || (Array.isArray(t.backups) && t.backups.includes(fq.pos)))));
 
 export function bookView(id) {
   const sub = id === 'setup' || id === 'plan' ? id : 'tasks';
@@ -286,7 +289,7 @@ export function bookView(id) {
   if (!hasPlan()) {
     h += empty('No sidework plan yet. To bring in the sidework planner’s plan, save its backup there, then use <button class="link inline" data-act="tab" data-id="more">More → Import a file</button>.');
     if (ed()) h += '<div class="edit-row"><button class="btn small" data-act="sw-pos-edit">' + ICON.plus + ' Position</button><button class="btn small" data-act="sw-proc">' + ICON.plus + ' Procedure</button></div>';
-    else if (!ro()) h += '<p class="hint">Or tap Edit to start one here.</p>';
+    else if (!ro()) h += '<p class="hint">Or start one here in setup mode (More → Setup mode).</p>';
     return h;
   }
   h += sub === 'setup' ? setupView() : sub === 'plan' ? planView() : tasksView();
@@ -301,9 +304,11 @@ function draftNote() {
 function tasksView() {
   const all = allTasks(), pm = posMap(), editing = ed();
   let h = draftNote();
-  h += '<div class="chips" role="group" aria-label="Filter by priority">' + PRIOS.map((p) => chip('sw-fprio', p, PRIO[p][0], fq.prio.includes(p))).join('') + chip('sw-funsure', '1', 'To confirm', fq.unsure) + '</div>';
-  h += '<div class="form sw-filters">' + field('sw-fpos', 'Position', '<select id="sw-fpos" data-swfilter="pos"><option value="">Any position</option>' + opts(positions().map((p) => [p.id, nm(p)]), fq.pos) + '<option value="-"' + (fq.pos === '-' ? ' selected' : '') + '>No owner</option></select>', '', 'half') +
-    field('sw-ffreq', 'How often', '<select id="sw-ffreq" data-swfilter="freq"><option value="">Any</option>' + opts(FREQS.map((f) => [f, FREQ[f]]), fq.freq) + '</select>', '', 'half') + '</div>';
+  if (editing) {
+    h += '<div class="chips" role="group" aria-label="Filter by priority">' + PRIOS.map((p) => chip('sw-fprio', p, PRIO[p][0], fq.prio.includes(p))).join('') + chip('sw-funsure', '1', 'To confirm', fq.unsure) + '</div>';
+    h += '<div class="form sw-filters">' + field('sw-fpos', 'Position', '<select id="sw-fpos" data-swfilter="pos"><option value="">Any position</option>' + opts(positions().map((p) => [p.id, nm(p)]), fq.pos) + '<option value="-"' + (fq.pos === '-' ? ' selected' : '') + '>No owner</option></select>', '', 'half') +
+      field('sw-ffreq', 'How often', '<select id="sw-ffreq" data-swfilter="freq"><option value="">Any</option>' + opts(FREQS.map((f) => [f, FREQ[f]]), fq.freq) + '</select>', '', 'half') + '</div>';
+  }
   const shown = all.filter(match), todo = all.filter((t) => t.ok !== true).length;
   h += '<p class="hint" aria-live="polite">' + (shown.length === all.length ? plural(all.length, 'task') : shown.length + ' of ' + all.length + ' tasks') + ' · ' + todo + ' to confirm' + (filtering() ? ' · <button class="link inline" data-act="sw-fclear">Clear filters</button>' : '') + '</p>';
   const group = (p, pid) => {
@@ -321,7 +326,7 @@ function tasksView() {
     return g + '</section>';
   };
   let body = procedures().map((p) => group(p, p.id)).join('') + group(null, '');
-  if (!body && all.length) body = '<div class="empty small">No tasks match. <button class="link inline" data-act="sw-fclear">Clear filters</button></div>';
+  if (!body && all.length && filtering()) body = '<div class="empty small">No tasks match. <button class="link inline" data-act="sw-fclear">Clear filters</button></div>';
   h += body;
   if (editing && !filtering()) h += '<div class="edit-row"><button class="btn small" data-act="sw-proc">' + ICON.plus + ' Procedure</button></div>';
   return h;
@@ -352,7 +357,7 @@ function setupView() {
   h += '<div class="row-h"><h2 class="sec-h">Lineups</h2></div><p class="hint">Which positions are on, saved for reuse in Plan a day.</p>';
   const ls = lineups();
   h += ls.length ? '<ul class="sw-rows">' + ls.map((l) => row('sw-lu', l.id, '<b>' + esc(nm(l)) + '</b><span class="sub">' + (lineupOn(l.id).map((id) => esc(nm(pm.get(id)))).join(', ') || 'Nobody on') + '</span>')).join('') + '</ul>' : empty('No lineups yet. Save one from Plan a day.', true);
-  if (!editing && !ro()) h += '<p class="hint">Tap Edit to change any of these.</p>';
+  if (!editing && !ro()) h += '<p class="hint">These change in setup mode (More → Setup mode).</p>';
   return h;
 }
 function ensurePlan() {
@@ -363,6 +368,7 @@ function ensurePlan() {
   if (l) { plan.lineup = l.id; plan.on = lineupOn(l.id); } else { plan.lineup = null; plan.on = positions().map((p) => p.id); }
 }
 function planView() {
+  if (!ed()) return '<p class="hint">' + (ro() ? 'Plan a day is part of setup mode, which needs access that can change the sidework.' : 'Plan a day is part of setup mode. Turn it on in More to try a day before it happens.') + '</p>';
   ensurePlan();
   const L = lineups(), cur = L.find((l) => l.id === plan.lineup) || null, today = weekday();
   const changedL = !!cur && !same(lineupOn(cur.id).slice().sort(), plan.on.slice().sort());
@@ -402,7 +408,7 @@ function openEditor(kind, id, pre) {
   const title = (x ? 'Edit ' : 'New ') + ONE[kind].toLowerCase();
   const del = x ? '<button class="btn danger" data-act="sw-del" aria-label="Delete">' + ICON.trash + '</button>' : '';
   const dup = x && kind === 'tasks' ? '<button class="btn ghost" data-act="sw-dup">' + ICON.copy + ' Duplicate</button>' : '';
-  openSheet({ eyebrow: 'Sidework', title, body: form(), foot: del + dup + '<button class="btn primary" data-act="sw-save">Save</button>' });
+  openSheet({ eyebrow: 'Sidework', title, body: form(), foot: del + dup + '<button class="btn primary" data-act="sw-save">Save</button>', keep: () => saveEditor() });
 }
 function form() { return { tasks: taskForm, positions: posForm, procedures: procForm, lineups: luForm }[ES.kind](ES.cur); }
 function redraw(focusId) {
@@ -637,11 +643,13 @@ export function printHTML(t, stamp) {
 }
 
 /* ---------- Follow-ups ---------- */
-/* A [bracket] blank in the plan opens the editor for what it's in (its How sheet when view only). */
+/* A [bracket] blank in the plan turns setup mode on and opens the editor for what it's in (its How sheet when
+   view only, and setup mode stays off). */
 function openBlank(what, id) {
   const kind = what === 'task' ? 'tasks' : what === 'procedure' ? 'procedures' : what === 'position' ? 'positions' : '';
   if (!kind) return;
   if (ro()) { if (kind === 'tasks') openHow(id); else toast('View only: your access to the training repo can’t change the sidework.'); return; }
+  if (!setSetup(true)) return;
   openEditor(kind, id);
 }
 

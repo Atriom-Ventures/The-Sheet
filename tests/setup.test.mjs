@@ -1,0 +1,532 @@
+// Daily mode and setup mode (js/mode.js). Setup mode is one switch, in memory only: daily screens show no
+// editors, setup mode shows them with its bar under the header on every screen, Done keeps what's typed in an
+// open sheet and closes it, a reload opens in daily mode, a view-only key still sees no editors, and a
+// [bracket] blank in Lead → Follow-ups turns setup mode on and opens its editor. Made-up data only.
+//
+// The sweep keeps no list of screens or sheets of its own. From every route it taps every kind of button it
+// finds, and every kind in the sheets those open, then checks what's drawn against the one list of setup-only
+// actions (SETUP_ONLY) and fields (SETUP_FIELDS) in js/mode.js. A new screen or sheet is swept as soon as a
+// button leads to it; a new editor only needs its actions in that list.
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { makePhone, outDir, checker } from './lib/phone.mjs';
+import { fullPhone, invPhone } from './lib/fixtures.mjs';
+
+const ME = fileURLToPath(import.meta.url);
+const STEPS = [
+  ['sweep', 'Every screen and sheet, in daily mode and in setup mode'],
+  ['inv', 'A count-only phone'],
+  ['done', 'Done keeps what was typed'],
+  ['blanks', 'A [bracket] blank turns setup mode on'],
+  ['viewonly', 'A view-only key, in setup mode'],
+  ['reload1', 'Setup mode on, with an edit, then the app closes'],
+  ['reload2', '…and opens again in daily mode']
+];
+
+/* The parent runs one child process per part: main.js can only boot once per process. */
+if (!process.argv[2]) {
+  const out = outDir();
+  let bad = 0;
+  for (const [mode, title] of STEPS) {
+    console.log('\n== ' + title);
+    const r = spawnSync(process.execPath, [ME, mode], { stdio: 'inherit', env: Object.assign({}, process.env, { THE_SHEET_TEST_OUT: out }) });
+    if (r.status !== 0) bad++;
+  }
+  process.exit(bad ? 1 : 0);
+}
+
+const MODE = process.argv[2];
+const T = checker();
+const check = T.check;
+const wait = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+
+/* ---------- a fake page ----------
+   Like the other tests' fakes, plus a sheet whose fields can be typed in: whenever a sheet (or its body) is
+   drawn, its inputs, selects, textareas and toggle buttons are read from the markup, and the app's own
+   lookups ($('#id'), querySelectorAll) get those, so typing is setting a value and telling app.inputs. */
+const unesc = (s) => String(s).replace(/&quot;/g, '"').replace(/&#39;/g, '\'').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const camel = (s) => s.replace(/-([a-z])/g, (m, c) => c.toUpperCase());
+function attrsOf(s) { const a = {}; for (const m of String(s).matchAll(/([\w:.-]+)(?:\s*=\s*"([^"]*)")?/g)) a[m[1].toLowerCase()] = m[2] == null ? '' : unesc(m[2]); return a; }
+const dataOf = (a) => { const d = {}; for (const k of Object.keys(a)) if (k.startsWith('data-')) d[camel(k.slice(5))] = a[k]; return d; };
+function classes(init) {
+  const s = new Set(String(init || '').split(/\s+/).filter(Boolean));
+  return { s, add: (c) => s.add(c), remove: (c) => s.delete(c), contains: (c) => s.has(c), toggle(c, on) { if (on === undefined ? !s.has(c) : on) s.add(c); else s.delete(c); } };
+}
+let fieldList = [], fieldsById = new Map(), sheetIds = new Set();
+function fieldEl(tag, a, inner) {
+  let value = '';
+  if (tag === 'textarea') value = unesc(inner || '');
+  else if (tag === 'select') {
+    const os = [...String(inner || '').matchAll(/<option\b([^>]*)>([\s\S]*?)<\/option>/g)].map((m) => ({ a: attrsOf(m[1]), t: unesc(m[2]) }));
+    const o = os.find((x) => 'selected' in x.a) || os[0];
+    value = o ? (o.a.value != null ? o.a.value : o.t) : '';
+  } else value = a.value || '';
+  const at = Object.assign({}, a);
+  const type = (a.type || (tag === 'select' ? 'select-one' : tag)).toLowerCase();
+  return {
+    tagName: tag.toUpperCase(), id: a.id || '', name: a.name || '', type, value, checked: 'checked' in a, disabled: 'disabled' in a, dataset: dataOf(a),
+    classList: classes(a.class), style: { setProperty() {} }, innerHTML: inner || '', textContent: '',
+    getAttribute: (k) => (k in at ? at[k] : null), setAttribute: (k, v) => { at[k] = String(v); }, removeAttribute: (k) => { delete at[k]; }, hasAttribute: (k) => k in at,
+    focus() {}, blur() {}, select() {}, remove() {}, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [],
+    closest: (s) => (s === '#tmpl-form' ? {} : null), matches: (s) => s.split(',').some((x) => x.trim().toUpperCase() === tag.toUpperCase())
+  };
+}
+function readSheet(html) {
+  fieldList = []; fieldsById = new Map(); sheetIds = new Set([...String(html).matchAll(/\sid="([^"]+)"/g)].map((m) => unesc(m[1])));
+  for (const m of String(html).matchAll(/<(input|select|textarea|button)\b([^>]*)>(?:([\s\S]*?)<\/\1>)?/g)) {
+    const tag = m[1], a = attrsOf(m[2]);
+    if (tag === 'button' && !('aria-pressed' in a)) continue;
+    const f = fieldEl(tag, a, m[3]);
+    fieldList.push(f);
+    if (f.id) fieldsById.set(f.id, f);
+  }
+}
+function matchOne(f, sel) {
+  const m = /^(?:#sheet-(?:b|root|f)\s+)?(\w+)?(\.[\w-]+)?(?:\[([\w-]+)(?:="([^"]*)")?\])?$/.exec(sel.trim());
+  if (!m || (!m[1] && !m[2] && !m[3])) return false;
+  if (m[1] && f.tagName !== m[1].toUpperCase()) return false;
+  if (m[2] && !f.classList.contains(m[2].slice(1))) return false;
+  if (m[3] && (f.getAttribute(m[3]) == null || (m[4] != null && f.getAttribute(m[3]) !== m[4]))) return false;
+  return true;
+}
+const pick = (sel) => fieldList.filter((f) => String(sel).split(',').some((s) => matchOne(f, s)));
+const els = {};
+const ROOTS = new Set(['app', 'top-in', 'setup-root', 'banner-root', 'view', 'nav-in', 'sheet-root', 'sheet-b', 'sheet-f', 'sheet-title', 'toast', 'sr-live', 'print-root', 'screen-h', 'print-stamp', 'body', 'html', 'head']);
+function mk(id) {
+  if (els[id]) return els[id];
+  let html = '';
+  const e = {
+    id, textContent: '', value: '', checked: false, dataset: {}, style: { setProperty() {} }, classList: classes(), inert: false,
+    setAttribute() {}, removeAttribute() {}, getAttribute: () => null, focus() {}, blur() {}, remove() {}, appendChild() {}, addEventListener() {}, contains: () => false, closest: () => null,
+    querySelector: (s) => (id === 'sheet-root' && s === '.sheet' && html ? mk('sheet-dialog') : null),
+    querySelectorAll: (s) => (id === 'sheet-b' || id === 'sheet-root' ? pick(s) : []),
+    get innerHTML() { return html; },
+    set innerHTML(v) { html = String(v); if (id === 'sheet-root' || id === 'sheet-b') readSheet(html); }
+  };
+  return (els[id] = e);
+}
+const drawn = () => ['top-in', 'setup-root', 'banner-root', 'view', 'nav-in'].map((x) => mk(x).innerHTML).join('');
+function lookup(id) {
+  if (fieldsById.has(id)) return fieldsById.get(id);
+  if (ROOTS.has(id) || sheetIds.has(id) || drawn().includes('id="' + id + '"')) return mk(id);
+  return null;
+}
+const handlers = {};
+globalThis.window = globalThis;
+globalThis.document = {
+  querySelector: (s) => (/^#[\w-]+$/.test(s) ? lookup(s.slice(1)) : pick(s)[0] || null),
+  querySelectorAll: (s) => pick(s), getElementById: (id) => lookup(id),
+  createElement: () => mk('x' + Math.random()), body: mk('body'), head: mk('head'), documentElement: mk('html'), activeElement: null, contains: () => false,
+  visibilityState: 'visible', title: '', addEventListener: (t, f) => { (handlers['doc:' + t] = handlers['doc:' + t] || []).push(f); }
+};
+globalThis.addEventListener = (t, f) => { (handlers['win:' + t] = handlers['win:' + t] || []).push(f); };
+globalThis.removeEventListener = () => {};
+globalThis.scrollTo = () => {}; globalThis.print = () => {}; globalThis.confirm = () => false;
+globalThis.requestAnimationFrame = (f) => setTimeout(f, 0);
+globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
+let hash = '';
+globalThis.location = { get hash() { return hash; }, set hash(h) { hash = h.startsWith('#') ? h : '#' + h; (handlers['win:hashchange'] || []).forEach((f) => f()); }, replace(h) { hash = h; }, reload() {} };
+globalThis.history = { state: null, replaceState: (a, b, h) => { hash = h; }, pushState() {}, back() {} };
+Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: 'test', platform: 'Linux', maxTouchPoints: 0, onLine: false, storage: null } });
+globalThis.fetch = async () => { throw new TypeError('offline'); };
+// Anything the app keeps between visits would go through one of these: setup mode must not.
+const kept = [];
+const store = (name) => ({ setItem: (k, v) => kept.push(name + ' ' + k + '=' + v), getItem: () => null, removeItem() {}, clear() {}, key: () => null, length: 0 });
+globalThis.localStorage = store('localStorage'); globalThis.sessionStorage = store('sessionStorage');
+
+/* ---------- the phone ---------- */
+const out = outDir();
+const MEM_FILE = path.join(out, 'setup-reload-mem.json');
+let mem;
+if (MODE === 'reload2') { if (!fs.existsSync(MEM_FILE)) { check(false, 'the part before wrote the phone’s storage'); T.done(); } mem = JSON.parse(fs.readFileSync(MEM_FILE, 'utf8')); }
+else if (MODE === 'inv') mem = invPhone();
+else if (MODE === 'viewonly') { mem = fullPhone({ clash: false }); mem.settings.perm = { book: { push: true }, inv: { push: false }, train: { push: false } }; }
+else mem = fullPhone({ clash: false });
+// A blank on the assignment sheet too (made up), so every kind of blank is in Follow-ups.
+if (MODE === 'blanks') mem.book.local.assignments[0].text += ' [which tray?]';
+const name = 'Setup' + MODE.replace(/\W/g, '');
+const dir = makePhone(name, out);
+globalThis['__mem_' + name] = mem;
+const errors = [];
+console.error = (...a) => { errors.push(a.map(String).join(' ')); };
+await import(path.join(dir, 'js/main.js'));
+await wait(300);
+const { app } = await import(path.join(dir, 'js/app.js'));
+const st = await import(path.join(dir, 'js/state.js'));
+const { S } = st;
+const ui = await import(path.join(dir, 'js/ui.js'));
+let M = null;
+try { M = await import(path.join(dir, 'js/mode.js')); } catch (e) { /* checked below */ }
+check(!!M && Array.isArray(M.SETUP_ONLY) && Array.isArray(M.SETUP_FIELDS) && typeof M.setupOn === 'function' && typeof M.setSetup === 'function', 'the switch is in js/mode.js: setupOn, setSetup and the lists SETUP_ONLY and SETUP_FIELDS');
+if (!M) T.done();
+
+/* ---------- helpers ---------- */
+const page = () => ['top-in', 'setup-root', 'banner-root', 'view', 'nav-in', 'sheet-root'].map((x) => mk(x).innerHTML).join('\n');
+const view = () => mk('view').innerHTML, sheet = () => mk('sheet-root').innerHTML, bar = () => mk('setup-root').innerHTML;
+const hasAct = (html, a) => html.includes('data-act="' + a + '"');
+const setupIn = (html) => M.SETUP_ONLY.filter((a) => hasAct(html, a)).concat(M.SETUP_FIELDS.filter((f) => html.includes(f + '=')));
+const fake = (data) => ({ dataset: Object.assign({}, data), disabled: false, innerHTML: '', textContent: '', value: '', className: '', classList: classes(), setAttribute() {}, removeAttribute() {}, getAttribute: () => null, hasAttribute: () => false, focus() {}, closest: () => null, contains: () => false });
+function act(a, data = {}) {
+  const fn = app.acts[a];
+  if (!fn) return 'none';
+  try { const r = fn(fake(data), { type: 'click', preventDefault() {} }); if (r && r.catch) r.catch(() => {}); } catch (e) { return e; }
+  return 'ran';
+}
+const go = async (h) => { if (ui.isSheetOpen()) ui.closeSheet(true); location.hash = h; await wait(); };
+const shut = async () => { if (ui.isSheetOpen()) ui.closeSheet(true); await wait(); };
+function type(id, v) {
+  const f = fieldsById.get(id); if (!f) return false;
+  if (f.type === 'checkbox' || f.type === 'radio') f.checked = !!v; else f.value = v;
+  for (const ev of ['input', 'change']) for (const fn of app.inputs) { try { if (fn(f, { type: ev })) break; } catch (e) { /* the page is fake */ } }
+  return true;
+}
+const toast = () => mk('toast').textContent;
+function actsIn(html) {
+  const out2 = [];
+  for (const m of String(html).matchAll(/<(\w+)\b([^>]*\bdata-act="[^"]*"[^>]*)>/g)) { const a = attrsOf(m[2]); out2.push({ act: a['data-act'], data: dataOf(a) }); }
+  return out2;
+}
+const books = () => S.book.local, W = () => S.side.local, P = () => S.plans.local, Mn = () => S.menu.local, K = () => S.packet.local;
+function routesOf() {
+  const r = ['#now', '#book', '#book/lists', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#more', '#quick', '#book/maps', '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan', '#book/packet'];
+  if (S.book.local) (books().lists || []).forEach((l) => r.push('#book/list/' + l.id));
+  if (S.plans.local) (P().versions || []).forEach((v) => (v.rooms || []).forEach((rm) => r.push('#book/map/' + v.id + '/' + rm.id)));
+  if (S.packet.local) (K().cards || []).forEach((c) => r.push('#book/packet/' + c.id, '#book/packet/' + c.id + '/pages'));
+  return r;
+}
+/* Taps every kind of button on every screen reached, and every kind in the sheets they open. `see(where, html)`
+   is told about each screen and sheet; buttons that leave the app or start setup mode aren't tapped. */
+const NO_TAP = new Set(['setup-on', 'setup-done', 'book-blank', 'sw-blank', 'pk-blank', 'erase', 'import', 'backup-share', 'sync-now', 'conn-save', 'conn-forget', 'check-update', 'sheet-close', 'update-reload', 'quick-note']);
+async function crawl(start, see, keepOn, stay = () => true) {
+  const queue = start.slice(), seen = new Set(), tried = new Set();
+  let n = 0;
+  const after = async (where) => {
+    await wait();
+    if (keepOn && !M.setupOn()) M.setSetup(true); // a crawl in setup mode stays in it
+    const h = location.hash;
+    if (!stay(h)) return; // a tap that left the screens being swept
+    if (!seen.has(h) && !queue.includes(h)) queue.push(h);
+    see(where, page()); n++;
+  };
+  while (queue.length) {
+    const h = queue.shift();
+    if (seen.has(h)) continue;
+    seen.add(h);
+    await go(h); see(h, page()); n++;
+    for (const a of actsIn(view() + mk('banner-root').innerHTML)) {
+      if (a.act === 'go' || a.act === 'tab') { const to = a.act === 'tab' ? '#' + a.data.id : a.data.id; if (to && to.startsWith('#') && !to.startsWith('#setup=') && stay(to) && !seen.has(to) && !queue.includes(to)) queue.push(to); continue; }
+      const key = h + '|' + a.act + '|' + (a.data.kind || '') + '|' + (a.data.what || '');
+      if (NO_TAP.has(a.act) || tried.has(key)) continue;
+      tried.add(key);
+      await go(h);
+      act(a.act, a.data);
+      await after(h + ' → ' + a.act);
+      if (!ui.isSheetOpen()) continue;
+      // One level into the sheet it opened.
+      const inSheet = actsIn(sheet());
+      for (const b of inSheet) {
+        const k2 = 'sheet|' + a.act + '|' + b.act + '|' + (b.data.kind || '');
+        if (NO_TAP.has(b.act) || b.act === 'go' || b.act === 'tab' || tried.has(k2)) continue;
+        tried.add(k2);
+        await go(h); act(a.act, a.data); await wait();
+        if (!ui.isSheetOpen()) continue;
+        act(b.act, b.data);
+        await after(h + ' → ' + a.act + ' → ' + b.act);
+      }
+      await shut();
+    }
+  }
+  return { routes: seen.size, drawn: n };
+}
+
+/* ======================================================================== */
+if (MODE === 'sweep' || MODE === 'inv') {
+  const full = MODE === 'sweep';
+  console.log('\n1. Daily mode: no setup-only action or field anywhere');
+  check(!M.setupOn() && bar() === '', 'the app opens in daily mode, with no bar');
+  const leaks = [], turnedOn = [], broke = [];
+  const r1 = await crawl(routesOf(), (where, html) => {
+    const s = setupIn(html);
+    if (s.length) leaks.push(where + ': ' + s.join(', '));
+    if (M.setupOn()) { turnedOn.push(where); M.setSetup(false); }
+    if (/Something went wrong/.test(html)) broke.push(where);
+  }, false);
+  check(r1.routes >= (full ? 40 : 6) && r1.drawn > (full ? 200 : 40), 'swept ' + r1.routes + ' screens and ' + r1.drawn + ' states of them and their sheets');
+  check(leaks.length === 0, 'none of them draws a setup-only action or field' + (leaks.length ? ': ' + leaks.slice(0, 6).join(' | ') : ''));
+  check(turnedOn.length === 0, 'no daily button turns setup mode on' + (turnedOn.length ? ': ' + turnedOn.slice(0, 4).join(', ') : ''));
+  check(broke.length === 0, 'no screen fell over' + (broke.length ? ': ' + broke.slice(0, 4).join(', ') : ''));
+  if (full) {
+    await go('#book');
+    check(!hasAct(page(), 'edit-toggle') && !app.acts['edit-toggle'], 'Book has no Edit button any more, in daily mode…');
+  }
+
+  console.log('\n2. More → Setup mode');
+  await go('#more');
+  const more = view(), first = more.indexOf('<section'), panel = more.slice(first, more.indexOf('</section>', first));
+  check(first >= 0 && />Setup mode</.test(panel) && hasAct(panel, 'setup-on') && /Turn on setup mode/.test(panel), 'the first panel on More is Setup mode, with Turn on setup mode');
+  check(full ? /checklists/.test(panel) : /inventory items/.test(panel) && !/checklists/.test(panel), 'it says what setup mode is for, on this phone (' + (full ? 'the full app' : 'inventory only') + ')');
+  act('setup-on'); await wait();
+  check(M.setupOn() && mk('body').classList.contains('setup'), 'Turn on setup mode turns it on');
+  check(hasAct(bar(), 'setup-done') && /Setup mode/.test(bar()) && /Changes save as you go/.test(bar()), 'the bar is under the header: Setup mode · Changes save as you go · Done');
+  check(/Setup mode is on/.test(view()) && hasAct(view(), 'setup-done') && !hasAct(view(), 'setup-on'), 'the panel says it’s on, with a way to turn it off');
+  const tabs = full ? ['#now', '#book', '#count', '#lead', '#more', '#book/sidework', '#lead/train', '#quick'] : ['#count', '#count/items', '#more'];
+  const noBar = [];
+  for (const h of tabs) { await go(h); if (!M.setupOn() || !hasAct(bar(), 'setup-done')) noBar.push(h); }
+  check(noBar.length === 0, 'it stays on from tab to tab, with the bar on every screen' + (noBar.length ? ': not on ' + noBar.join(', ') : ''));
+
+  console.log('\n3. Setup mode: every setup-only action and field is there');
+  const found = new Set(), lost = [];
+  const see = (where, html) => { setupIn(html).forEach((x) => found.add(x)); if (/Something went wrong/.test(html)) lost.push(where); };
+  const r2 = await crawl(routesOf(), see, true);
+  // States a tap or two deeper than the sweep goes, drawn on purpose.
+  const look = async (h, fn) => { await go(h); if (fn) { await fn(); await wait(); } see(h + ' (by hand)', page()); };
+  if (full) {
+    const W0 = W(), wk = (W0.tasks || []).find((t) => t.freq === 'weekly' || t.freq === 'days'), bk = (W0.tasks || []).find((t) => Array.isArray(t.backups) && t.backups.length);
+    if (wk) await look('#book/sidework', () => act('sw-task', { id: wk.id }));
+    if (bk) await look('#book/sidework', () => act('sw-task', { id: bk.id }));
+    await look('#book/sidework', () => { act('sw-task', { id: W0.tasks[0].id }); act('sw-del', { armed: '1' }); });
+    const v0 = P().versions.find((v) => v.id === P().live) || P().versions[0], other = P().versions.find((v) => v.id !== v0.id);
+    await look('#book/map/' + v0.id + '/' + v0.rooms[0].id, () => { act('map-walls'); act('map-corner', { id: '1' }); });
+    if (other) await look('#book/maps', () => act('map-ver', { id: other.id }));
+    const plans0 = S.plans.local; S.plans.local = { schema: 1, updated: null, live: null, versions: [] };
+    await look('#book/maps'); S.plans.local = plans0;
+    const menu0 = S.menu.local; S.menu.local = null;
+    await look('#book/allergens'); S.menu.local = menu0;
+    const c3 = await import(path.join(dir, 'js/card3.js'));
+    c3.setStamp(Mn(), 'Chef', st.S.day.date, 'AA');
+    S.conflicts = [{ id: 'cfm', key: 'menu', file: 'card3.json', at: new Date().toISOString(), review: false, who: '', path: '.rows[' + Mn().rows[0].id + '].allergens', kept: 'both', ours: [], theirs: [] }];
+    await look('#book/allergens', () => act('c3-stamp'));
+    const refRow = Mn().rows.find((x) => Array.isArray(x.with) && x.with.length || Array.isArray(x.parts) && x.parts.length);
+    if (refRow) await look('#book/allergens', () => act('c3-row', { id: refRow.id }));
+    S.conflicts = [];
+    const pkm = await import(path.join(dir, 'js/packet.js'));
+    const pc = K().cards[0];
+    pkm.approve(pc.id, 'Sam', st.S.day.date);
+    await look('#book/packet/' + pc.id);
+    const listBlock = pkm.cards().flatMap((c) => c.sides.front.concat(c.sides.back)).find((b) => pkm.KINDS[b.kind].fields.some((f) => f.type === 'list'));
+    if (listBlock) await look('#book/packet/' + pc.id, () => act('pk-block', { id: listBlock.id }));
+    await look('#book/packet/' + pc.id, () => { const b = pc.sides.front[0]; act('pk-block', { id: b.id }); act('pk-del', { armed: '1' }); });
+  }
+  S.inv.local.cats.push({ id: 'cat-none', name: 'Nothing here yet' });
+  await look('#count/items');
+  const multi = S.inv.local.lines.find((l) => l.products.length > 1);
+  if (multi) await look('#count/items', () => act('item-open', { id: multi.id }));
+  const want = full ? M.SETUP_ONLY.concat(M.SETUP_FIELDS) : ['item-add', 'item-del', 'item-freq', 'inv-how', 'pc-step', 'prod-add', 'prod-del', 'cat-new', 'cat-rename', 'cat-save', 'cat-del', 'hist-del', 'data-ie', 'data-pe', 'data-pmove', 'data-pref'];
+  const missing = want.filter((x) => !found.has(x));
+  check(M.setupOn() && r2.routes >= (full ? 40 : 6), 'swept ' + r2.routes + ' screens and ' + r2.drawn + ' states in setup mode');
+  check(missing.length === 0, (full ? 'all ' + M.SETUP_ONLY.length + ' setup-only actions and ' + M.SETUP_FIELDS.length + ' fields show up' : 'every inventory editor shows up') + (missing.length ? ': never drawn: ' + missing.join(', ') : ''));
+  check(lost.length === 0, 'no screen fell over' + (lost.length ? ': ' + lost.slice(0, 4).join(', ') : ''));
+  if (full) {
+    await go('#book');
+    check(!hasAct(page(), 'edit-toggle'), '…and none in setup mode either');
+    await go('#book/cards'); act('open-card', { id: books().cards[0].id }); await wait();
+    check(hasAct(sheet(), 'setup-done') && /setup-over/.test(sheet()), 'with a sheet open, the bar is drawn over its backdrop too, so Done stays in reach');
+    await shut();
+  }
+
+  console.log('\n4. Done turns it off; a setup-only button left on screen does nothing');
+  await go(full ? '#book/cards' : '#count/items');
+  act('setup-done'); await wait();
+  check(!M.setupOn() && bar() === '' && !mk('body').classList.contains('setup') && setupIn(page()).length === 0, 'Done: back in daily mode, no bar, no editors');
+  await shut();
+  act(full ? 'card-new' : 'cat-new'); await wait();
+  check(!ui.isSheetOpen(), 'a setup-only action does nothing in daily mode, even when called directly');
+  check(kept.length === 0 && !JSON.stringify(S.settings).includes('setupOn') && !/"setup(Mode)?"\s*:/.test(JSON.stringify(globalThis['__mem_' + name])), 'nothing about setup mode was saved anywhere' + (kept.length ? ': ' + kept.join(', ') : ''));
+  if (full) {
+    // A delete in setup mode leaves an Undo on the screen; Done on that same screen takes it away too.
+    const pkm = await import(path.join(dir, 'js/packet.js')), pc = pkm.cards()[0], blk = pc.sides.front[0];
+    M.setSetup(true); await go('#book/packet/' + pc.id);
+    act('pk-block', { id: blk.id }); act('pk-del', { armed: '1' }); await wait();
+    const u1 = hasAct(view(), 'pk-undo');
+    act('setup-done'); await wait();
+    check(u1 && !hasAct(page(), 'pk-undo') && setupIn(page()).length === 0, 'a packet block deleted in setup mode shows Undo; Done on that screen takes it away');
+    M.setSetup(true); await go('#book/sidework');
+    act('sw-task', { id: W().tasks[0].id }); act('sw-del', { armed: '1' }); await wait();
+    const u2 = hasAct(view(), 'sw-undo');
+    act('setup-done'); await wait();
+    check(u2 && !hasAct(page(), 'sw-undo') && setupIn(page()).length === 0, '…and so does a sidework task’s');
+  }
+}
+
+/* ======================================================================== */
+if (MODE === 'done') {
+  const card0 = books().cards[0];
+  console.log('\n1. A sheet that edits a copy (a card): Done saves it, as its Save does');
+  M.setSetup(true);
+  await go('#book/cards'); act('card-edit', { id: card0.id }); await wait();
+  check(ui.isSheetOpen() && hasAct(sheet(), 'card-save'), 'the card’s editor is open');
+  type('ce-title', 'Retitled in setup'); type('ce-steps', 'First step\nA step typed just now');
+  act('setup-done'); await wait();
+  const c1 = books().cards.find((c) => c.id === card0.id);
+  check(c1.title === 'Retitled in setup' && c1.steps.join('|') === 'First step|A step typed just now', 'what was typed is saved: ' + c1.title + ' / ' + c1.steps.join(', '));
+  check(!ui.isSheetOpen() && !M.setupOn() && bar() === '', 'the sheet is closed and setup mode is off');
+  check(/Saved/.test(toast()), 'and it says so (' + toast() + ')');
+
+  console.log('\n2. A sheet that writes field by field (a sidework task)');
+  M.setSetup(true);
+  const t0 = W().tasks[0];
+  await go('#book/sidework'); act('sw-task', { id: t0.id }); await wait();
+  type('sw-t-name', 'Renamed in setup'); type('sw-t-note', 'Typed, not saved yet');
+  act('setup-done'); await wait();
+  const t1 = W().tasks.find((t) => t.id === t0.id);
+  check(t1.name === 'Renamed in setup' && t1.note === 'Typed, not saved yet' && !ui.isSheetOpen() && !M.setupOn(), 'the task keeps what was typed: ' + t1.name + ' / ' + t1.note);
+
+  console.log('\n3. The allergen card: a row typed into, then Done');
+  M.setSetup(true);
+  const c3 = await import(path.join(dir, 'js/card3.js'));
+  c3.setStamp(Mn(), 'Chef', S.day.date, 'AA');
+  const row0 = Mn().rows[0];
+  await go('#book/allergens'); act('c3-row', { id: row0.id }); await wait();
+  check(hasAct(sheet(), 'c3-row-save'), 'its editor is open');
+  type('c3-check', 'Ask about the sauce');
+  act('setup-done'); await wait();
+  const row1 = Mn().rows.find((x) => x.id === row0.id);
+  check(row1.check === 'Ask about the sauce' && !ui.isSheetOpen(), 'the row keeps what was typed');
+  check(!c3.isChecked(Mn()), 'and, as with any change to a row, the card goes back to a draft for the kitchen to check');
+
+  console.log('\n4. A sheet that saves as you type (an item’s panel in Count)');
+  M.setSetup(true);
+  const ln = S.inv.local.lines[0];
+  await go('#count/items'); act('item-open', { id: ln.id }); await wait();
+  check(!!fieldsById.get('ie-note-' + ln.id), 'the item’s panel is open, with its fields');
+  type('ie-note-' + ln.id, 'Typed a moment ago');
+  act('setup-done'); await wait();
+  check(S.inv.local.lines.find((l) => l.id === ln.id).note === 'Typed a moment ago' && !ui.isSheetOpen() && !M.setupOn(), 'the note typed just before Done is saved');
+
+  console.log('\n5. Nothing typed: Done just closes it, and writes nothing');
+  M.setSetup(true);
+  const before = JSON.stringify(S.book.local);
+  await go('#book/cards'); act('card-edit', { id: books().cards[1].id }); await wait();
+  act('setup-done'); await wait();
+  check(!ui.isSheetOpen() && !M.setupOn() && JSON.stringify(S.book.local) === before, 'closed, off, and the book is exactly as it was');
+  M.setSetup(true);
+  await go('#book/cards'); act('card-new'); await wait();
+  act('setup-done'); await wait();
+  check(!ui.isSheetOpen() && !M.setupOn() && books().cards.length === JSON.parse(before).cards.length, 'an empty new card closes without being added');
+
+  console.log('\n6. What was typed can’t be saved as it is: Done leaves it open, and nothing is lost');
+  M.setSetup(true);
+  await go('#book/cards'); act('card-new'); await wait();
+  type('ce-why', 'A reason, but no title yet');
+  act('setup-done'); await wait();
+  check(ui.isSheetOpen() && M.setupOn() && fieldsById.get('ce-why').value === 'A reason, but no title yet', 'the sheet stays open, setup mode stays on, and the typing is still there');
+  check(/title/i.test(toast()), 'the card’s own message says what’s missing (' + toast() + ')');
+  type('ce-title', 'Now with a title');
+  act('setup-done'); await wait();
+  check(books().cards.some((c) => c.title === 'Now with a title' && c.why === 'A reason, but no title yet') && !M.setupOn(), 'with a title added, Done saves it and turns setup mode off');
+
+  console.log('\n7. A sheet that decides something (approving a packet card) is never decided by Done');
+  M.setSetup(true);
+  const pkm = await import(path.join(dir, 'js/packet.js'));
+  const pc = K().cards[0];
+  await go('#book/packet/' + pc.id); act('pk-approve', { id: pc.id }); await wait();
+  type('pk-ap-name', 'Sam');
+  act('setup-done'); await wait();
+  check(ui.isSheetOpen() && M.setupOn() && !pkm.isApproved(pc.id) && fieldsById.get('pk-ap-name').value === 'Sam', 'with a name typed in, it stays open: not approved, and the name is still there');
+  await shut();
+  act('pk-approve', { id: pc.id }); await wait();
+  act('setup-done'); await wait();
+  check(!ui.isSheetOpen() && !M.setupOn() && !pkm.isApproved(pc.id), 'untouched, Done closes it, and nothing is approved');
+
+  console.log('\n8. More of the editors');
+  M.setSetup(true);
+  const blk = pc.sides.front.find((b) => pkm.KINDS[b.kind].fields.some((f) => f.type === 'text'));
+  const tf = blk && pkm.KINDS[blk.kind].fields.find((f) => f.type === 'text');
+  if (blk) {
+    await go('#book/packet/' + pc.id); act('pk-block', { id: blk.id }); await wait();
+    type('pk-f-' + tf.key, 'Typed into a block');
+    act('setup-done'); await wait();
+    check(pkm.findBlock(blk.id).block[tf.key] === 'Typed into a block' && !ui.isSheetOpen(), 'a packet block keeps what was typed (' + tf.key + ')');
+  }
+  M.setSetup(true);
+  const v0 = P().versions.find((v) => v.id === P().live) || P().versions[0];
+  await go('#book/map/' + v0.id + '/' + v0.rooms[0].id); act('map-room-edit'); await wait();
+  type('mr-cnote', 'Closed until the paint dries');
+  act('setup-done'); await wait();
+  check(P().versions.find((v) => v.id === v0.id).rooms[0].closedNote === 'Closed until the paint dries' && !ui.isSheetOpen(), 'a floor plan room keeps what was typed');
+  M.setSetup(true);
+  const f0 = S.state.local.follow[0];
+  await go('#lead'); act('ask-edit', { id: f0.id }); await wait();
+  type('ae2-text', 'A follow-up reworded');
+  act('setup-done'); await wait();
+  check(S.state.local.follow.find((f) => f.id === f0.id).text === 'A follow-up reworded' && !ui.isSheetOpen(), 'a follow-up being edited (a daily sheet) keeps what was typed too');
+  M.setSetup(true);
+  await go('#now'); act('notes'); await wait();
+  const n0 = S.shift.notes.length;
+  type('note-text', 'A note not added yet');
+  act('setup-done'); await wait();
+  check(S.shift.notes.length === n0 + 1 && !ui.isSheetOpen() && !M.setupOn(), 'shift notes: an unfinished note is added, as closing the sheet always does');
+  check(errors.filter((e) => !/offline|clipboard|getBoundingClientRect/i.test(e)).length === 0, 'no errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
+}
+
+/* ======================================================================== */
+if (MODE === 'blanks') {
+  console.log('\n1. Lead → Follow-ups lists the blanks, in daily mode');
+  await go('#lead');
+  const h = view(), rows = actsIn(h).filter((a) => ['book-blank', 'sw-blank', 'pk-blank'].includes(a.act));
+  const kinds = new Set(rows.map((a) => a.act === 'book-blank' ? a.data.kind : a.act));
+  check(['card', 'task', 'asg', 'sw-blank', 'pk-blank'].every((k) => kinds.has(k)), 'blanks from cards, checklists, the assignment sheet, sidework and the packet (' + [...kinds].join(', ') + ')');
+  check(setupIn(h).length === 0, 'and none of their rows is a setup-only action');
+  console.log('\n2. Tapping one turns setup mode on and opens its editor, with the bar');
+  const EDITOR = { card: 'card-save', task: 'task-save', asg: 'asg-save', 'sw-blank': 'sw-save', 'pk-blank': 'pk-save' };
+  for (const k of Object.keys(EDITOR)) {
+    const a = rows.find((x) => (x.act === 'book-blank' ? x.data.kind : x.act) === k);
+    await go('#lead'); M.setSetup(false); await shut();
+    act(a.act, a.data); await wait();
+    check(M.setupOn() && hasAct(bar(), 'setup-done') && ui.isSheetOpen() && hasAct(sheet(), EDITOR[k]), k.replace('-blank', '') + ': setup mode is on and its editor is open (' + EDITOR[k] + ')');
+    act('setup-done'); await wait();
+    check(!M.setupOn() && !ui.isSheetOpen(), '   Done closes it and turns setup mode off');
+  }
+  console.log('\n3. With a view-only key for the training repo, its blanks don’t start setup mode');
+  S.settings.perm.train = { push: false };
+  for (const k of ['sw-blank', 'pk-blank']) {
+    const a = rows.find((x) => x.act === k);
+    await go('#lead'); act(a.act, a.data); await wait();
+    check(!M.setupOn() && !hasAct(sheet(), EDITOR[k]), k.replace('-blank', '') + ': setup mode stays off and no editor opens' + (ui.isSheetOpen() ? ' (it shows how it’s done instead)' : ''));
+    await shut();
+  }
+}
+
+/* ======================================================================== */
+if (MODE === 'viewonly') {
+  console.log('\n1. Setup mode on, with view-only keys for the training and inventory repos');
+  M.setSetup(true);
+  check(M.setupOn() && hasAct(bar(), 'setup-done'), 'setup mode is on, with its bar');
+  // The book's own screens (checklists, cards, jobs, the day) are left out: its key can edit.
+  const training = (h) => /^#(book\/(maps|map\/|allergens|sidework|packet)|count)/.test(h);
+  const leaks = [];
+  const r = await crawl(routesOf().filter(training), (where, html) => { const s = setupIn(html); if (s.length) leaks.push(where + ': ' + s.join(', ')); }, true, training);
+  check(r.routes >= 12, 'swept ' + r.routes + ' floor plan, allergen card, sidework, packet and Count screens, and their sheets');
+  check(leaks.length === 0, 'none shows an editor, a setup-only action or field' + (leaks.length ? ': ' + leaks.slice(0, 5).join(' | ') : ''));
+  await go('#book/sidework'); act('sw-how', { id: W().tasks[0].id }); await wait();
+  check(ui.isSheetOpen() && !hasAct(sheet(), 'sw-task'), 'a sidework task’s How sheet has no Edit');
+  await go('#book/allergens'); act('c3-row', { id: Mn().rows[0].id }); await wait();
+  check(ui.isSheetOpen() && !hasAct(sheet(), 'c3-row-save') && !/turn on setup mode/i.test(sheet()), 'an allergen row opens to read, without pointing to setup mode');
+  await shut();
+  await go('#book/cards');
+  check(hasAct(view(), 'card-new'), 'the book’s own editors still show: its key can edit');
+}
+
+/* ======================================================================== */
+if (MODE === 'reload1') {
+  act('setup-on'); await wait();
+  check(M.setupOn(), 'setup mode is on');
+  const list = books().lists[0];
+  await go('#book/list/' + list.id); act('task-add', { list: list.id }); await wait();
+  type('te-text', 'Added in setup mode');
+  act('task-save', { list: list.id }); await wait();
+  check(books().tasks.some((t) => t.text === 'Added in setup mode'), 'an item was added in setup mode');
+  await st.flush(); await wait(300);
+  fs.writeFileSync(MEM_FILE, JSON.stringify(globalThis['__mem_' + name]));
+  check(kept.length === 0 && !/setup(Mode|On)?"\s*:\s*true/.test(JSON.stringify(globalThis['__mem_' + name])), 'nothing about setup mode is in the phone’s storage');
+}
+if (MODE === 'reload2') {
+  check(!M.setupOn() && bar() === '' && !mk('body').classList.contains('setup'), 'the app opens in daily mode, with no bar');
+  check(books().tasks.some((t) => t.text === 'Added in setup mode'), 'the item added in setup mode is still there');
+  const list = books().lists[0];
+  await go('#book/list/' + list.id);
+  check(setupIn(page()).length === 0 && !hasAct(view(), 'task-add'), 'and the book shows no editors');
+}
+T.done();

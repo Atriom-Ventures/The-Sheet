@@ -37,9 +37,14 @@ export function getAll() {
   }));
 }
 
-export const put = (key, value) => tx('readwrite', (store) => { store.put(value, key); });
-export const del = (key) => tx('readwrite', (store) => { store.delete(key); });
-export const clearAll = () => tx('readwrite', (store) => { store.clear(); });
+/* While the floor pack's "See it as staff" is on (state.js), the phone's storage is shut: nothing writes to it,
+   whatever tries. Reading still works. Never stored, so a reload opens it again. */
+let locked = false;
+export const lock = (on) => { locked = !!on; };
+const shut = () => Promise.reject(new Error('Nothing is saved while you’re seeing it as staff.'));
+export const put = (key, value) => (locked ? shut() : tx('readwrite', (store) => { store.put(value, key); }));
+export const del = (key) => (locked ? shut() : tx('readwrite', (store) => { store.delete(key); }));
+export const clearAll = () => (locked ? shut() : tx('readwrite', (store) => { store.clear(); }));
 
 /* Ask Chrome not to evict our data when the phone runs low on space. Installed apps usually get this. */
 export async function persist() {

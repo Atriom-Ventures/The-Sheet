@@ -19,12 +19,18 @@ export function makePhone(name, out = outDir()) {
   const dir = path.join(out, 'phone-' + name);
   fs.rmSync(dir, { recursive: true, force: true });
   fs.cpSync(SRC, path.join(dir, 'js'), { recursive: true });
+  // Like js/db.js: lock() shuts storage while the floor pack preview is on. Every write is noted in
+  // globalThis.__writes_<name>, tried or done, so a test can tell that nothing even tried.
   fs.writeFileSync(path.join(dir, 'js', 'db.js'), `
 const mem = globalThis.__mem_${name} = globalThis.__mem_${name} || {};
+const writes = globalThis.__writes_${name} = globalThis.__writes_${name} || [];
+let locked = false;
+export const lock = (on) => { locked = !!on; };
+const shut = (what) => { writes.push(what); if (locked) throw new Error('Storage is locked.'); };
 export const getAll = async () => JSON.parse(JSON.stringify(mem));
-export const put = async (k, v) => { mem[k] = JSON.parse(JSON.stringify(v)); };
-export const del = async (k) => { delete mem[k]; };
-export const clearAll = async () => { for (const k of Object.keys(mem)) delete mem[k]; };
+export const put = async (k, v) => { shut('put ' + k); mem[k] = JSON.parse(JSON.stringify(v)); };
+export const del = async (k) => { shut('del ' + k); delete mem[k]; };
+export const clearAll = async () => { shut('clear'); for (const k of Object.keys(mem)) delete mem[k]; };
 export const persist = async () => true; export const persisted = async () => true;`);
   fs.writeFileSync(path.join(dir, 'package.json'), '{"type":"module"}');
   return dir;

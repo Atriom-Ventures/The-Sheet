@@ -10,6 +10,7 @@ import * as maps from './views/maps.js';
 import * as c3 from './card3pages.js';
 import * as side from './views/side.js';
 import * as pack from './views/pack.js';
+import * as floorpack from './floorpack.js';
 
 let stampText = '';
 /* The printed footer goes into a style rule as a quoted string. Names come from shared files, so quotes,
@@ -38,6 +39,7 @@ export function target(t) {
     case 'card3': return c3.printTarget();
     case 'swcard': case 'swcards': case 'swday': return side.printTarget(t);
     case 'pcard': case 'packet': return pack.printTarget(t);
+    case 'pack': return floorpack.printTarget(); // a floor pack, logged when it's made (floorpack.js logPack)
     default: return null;
   }
 }

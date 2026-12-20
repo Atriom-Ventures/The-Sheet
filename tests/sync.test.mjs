@@ -88,7 +88,7 @@ async function boot(name, preload) {
   app.register(count); app.register(more);
   app.route = { tab: 'count', sub: '', id: '' };
   await st.load();
-  return { name, st, sy, app, count, more, stock, side, packet, mode, S: st.S, act: (a, data = {}) => app.acts[a]({ dataset: data, disabled: false, innerHTML: '', classList: { add() {}, remove() {} }, setAttribute() {}, removeAttribute() {}, getAttribute: () => null }) };
+  return { name, dir, st, sy, app, count, more, stock, side, packet, mode, S: st.S, act: (a, data = {}) => app.acts[a]({ dataset: data, disabled: false, innerHTML: '', classList: { add() {}, remove() {} }, setAttribute() {}, removeAttribute() {}, getAttribute: () => null }) };
 }
 const settle = () => new Promise((r) => setTimeout(r, 400));
 
@@ -949,6 +949,58 @@ console.log('\n31. The allergen card’s diet boxes across two phones (schema 2)
   Vw.st.edit('menu', (d) => { rowOn(d, 'm-burger').gf = 'yes'; });
   await Vw.sy.syncAll();
   check(puts() === putsD && st(cardOnGH(), 'm-burger', 'gf') === 'opt:GF roll, no bread', '…and a box changed on it isn’t sent');
+}
+
+console.log('\n32. The floor pack: a staff phone never reaches GitHub, and full phones sync as before');
+{
+  addRepo('lead/book');
+  for (const f of ['book.json', 'state.json']) putRaw('lead/book', f, fixtureText(f));
+  GH.tokens['tok-lp-book'] = ['lead/book']; GH.tokens['tok-lp-train'] = ['team/training'];
+  const Lp = await boot('Lp', { settings: { owner: 'lead', repo: 'book', token: 'tok-lp-book', branch: 'main', trainOwner: 'team', trainRepo: 'training', trainToken: 'tok-lp-train', trainBranch: 'main', initials: 'LP', setupDone: true } });
+  r = await Lp.sy.syncAll();
+  check(!r.errors.length && Lp.sy.appMode() === 'full' && !!Lp.S.book.local && !!Lp.S.side.local, '(a lead’s phone, with the book and the Training repo, synced)');
+  let lfp = null;
+  try { lfp = await import(path.join(Lp.dir, 'js/floorpack.js')); } catch (e) { check(false, 'js/floorpack.js loads: ' + e.message); }
+  if (lfp) {
+    // Made and logged: the log entry goes to GitHub with the printed copies, as a printout's does.
+    const pack = lfp.makePack();
+    const rec = lfp.logPack('', pack);
+    r = await Lp.sy.syncAll();
+    check(!r.errors.length && readJSON('lead/book', 'state.json').printed.some((p) => p.id === rec.id && p.what === 'pack' && p.rev === pack.rev), 'a made pack is logged in state.json on GitHub, with the printed copies');
+    // See it as staff with a change waiting to go: nothing reaches GitHub while it's on; after Done the change goes as usual.
+    Lp.st.edit('book', (b) => { b.cards[0].why = 'Changed before seeing it as staff.'; });
+    const callsP = GH.calls.length, onGH = JSON.stringify(Object.values(GH.repos).map((x) => x.files));
+    check((await lfp.startPreview()).ok, '(See it as staff is on)');
+    r = await Lp.sy.syncAll();
+    for (const why of ['open', 'save', 'online']) Lp.sy.autoSync(why, 0);
+    await settle();
+    check(r.off === 'preview' && GH.calls.length === callsP && JSON.stringify(Object.values(GH.repos).map((x) => x.files)) === onGH, 'while it’s on, no sync reaches GitHub, whatever starts it');
+    lfp.endPreview();
+    r = await Lp.sy.syncAll();
+    check(!r.errors.length && r.pushed.join() === 'book' && readJSON('lead/book', 'book.json').cards[0].why === 'Changed before seeing it as staff.' && same(readJSON('lead/book', 'book.json'), Lp.S.book.local), 'after Done, the next sync sends the change made before it, and only that, as it always has');
+    // A staff phone opens the pack. Nothing it does reaches GitHub, even with working keys put on it.
+    const Sp = await boot('Sp', {});
+    await Sp.more.importText(JSON.stringify(pack));
+    check(Sp.sy.appMode() === 'staff', '(a phone that wasn’t set up opens the pack, and is a staff phone)');
+    Object.assign(Sp.S.settings, { owner: 'lead', repo: 'book', token: 'tok-lp-book', invOwner: 'renamed-team', invRepo: 'inventory', invToken: 'tok-e', trainOwner: 'team', trainRepo: 'training', trainToken: 'tok-lp-train' });
+    const callsS = GH.calls.length, files = JSON.stringify(Object.values(GH.repos).map((x) => x.files));
+    const rs = await Sp.sy.syncAll();
+    for (const why of ['open', 'save', 'online']) Sp.sy.autoSync(why, 0);
+    await settle();
+    let refused = null; try { await Sp.sy.testConnection(Sp.sy.conn('book')); } catch (e) { refused = e; }
+    await Sp.act('sync-now');
+    Sp.st.toggleTick('sw:' + Sp.S.side.local.tasks[0].id); Sp.st.edit('book', (b) => { b.title = 'Changed on a staff phone'; });
+    const rs2 = await Sp.sy.syncAll();
+    await settle();
+    check(rs.off === 'staff' && rs2.off === 'staff' && !!refused && GH.calls.length === callsS && JSON.stringify(Object.values(GH.repos).map((x) => x.files)) === files, 'a staff phone never calls GitHub: a sync, a sync on its own, a connection test, Sync now, with working keys and a change on it');
+    // Full and count-only phones refuse a pack, and stay as they were.
+    for (const [P, what] of [[Lp, 'the lead’s phone'], [E, 'a count-only phone']]) {
+      await P.st.flush();
+      const was = JSON.stringify(globalThis['__mem_' + P.name]), c = GH.calls.length;
+      await P.more.importText(JSON.stringify(pack)); await P.st.flush();
+      check(JSON.stringify(globalThis['__mem_' + P.name]) === was && P.sy.appMode() !== 'staff' && GH.calls.length === c, what + ' refuses a pack, and nothing changes');
+    }
+  }
 }
 
 T.done();

@@ -4,7 +4,9 @@
 // caught without anyone remembering to write a test for it. Two passes, each in its own process:
 //   text: every word in the files carries markup (ids, units and dates left alone, so screens draw fully)
 //   all:  ids, numbers, units and dates carry it too (screens draw less, but nothing may come out raw)
-// Made-up data only.
+// Then the same two soaks on a staff phone: the soaked files make a floor pack on a lead's phone (the allergen
+// card checked, the packet approved, so they're in it), a phone that isn't set up opens it, and every screen is
+// drawn as it stands today, before the staff screens exist. Made-up data only.
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +19,7 @@ const MARK = '<u>MARK</u>';
 if (!MODE) {
   const T = checker();
   const me = fileURLToPath(import.meta.url);
-  for (const [mode, what, least] of [['text', 'every word', 400], ['all', 'every id, number, unit and date too', 150]]) {
+  for (const [mode, what, least] of [['text', 'every word', 400], ['all', 'every id, number, unit and date too', 150], ['staff-text', 'every word, in a floor pack on a staff phone', 1500], ['staff-all', 'every id, number, unit and date too, in a floor pack on a staff phone', 1200]]) {
     const r = spawnSync(process.execPath, [me, mode], { encoding: 'utf8' });
     let out = null; try { out = JSON.parse(r.stdout.slice(r.stdout.indexOf('{"mode"'))); } catch (e) { /* reported below */ }
     console.log('\nMarkup in ' + what);
@@ -26,6 +28,7 @@ if (!MODE) {
     T.check(out.screens > 60 && out.seen >= least, 'drew ' + out.screens + ' screens, sheets and printouts; the markup showed up as plain text ' + out.seen + ' times');
     T.check(out.raw.length === 0, 'none of it reached the page as markup' + (out.raw.length ? ': ' + out.raw.slice(0, 5).map((x) => x.where + ' …' + x.near).join(' | ') : ''));
     T.check(out.broke.length === 0, 'no screen fell over' + (out.broke.length ? ': ' + out.broke.slice(0, 5).join(', ') : ''));
+    if (mode.startsWith('staff')) T.check(out.staff === true && out.pack === true, 'the phone opened the pack and ran as a staff phone, with the allergen card and the approved packet in it');
     if (mode === 'text') {
       T.check(out.links.web === 1 && out.links.script === 0 && out.links.shown, 'a book link opens only when it’s a web address; anything else shows as plain words');
       T.check(!/[\n\r"\\]/.test(out.stamp.inside) && /^@page\{@bottom-left\{content:"[^"]*";font:8pt monospace;color:#444\}\}$/.test(out.stamp.css), 'a name with quotes or a line break can’t break out of the printed footer’s style rule');
@@ -33,7 +36,8 @@ if (!MODE) {
   }
   T.done();
 } else {
-  const all = MODE === 'all';
+  const staff = MODE.startsWith('staff-');
+  const all = MODE === 'all' || MODE === 'staff-all';
   // Left alone in the "text" pass: values the app looks up or switches on, so the screens draw in full.
   const SKIP = new Set(['id', 'cat', 'list', 'block', 'role', 'kind', 'state', 'unit', 'inner', 'shape', 's', 'a', 'tag', 'status', 'ref', 'live', 'type', 'shift', 'veg', 'gf', 'df', 'cross', 'carries', 'meals', 'blocks', 'roles', 'key', 'file', 'path', 'kept', 'src', 'sha', 'theme', 'outlet', 'skill', 'card', 'cards', 'area', 'for', 'when', 'group', 'url', 'pos', 'proc', 'backups', 'on', 'owner', 'checker', 'prio', 'freq', 'room']);
   const dateish = (v) => /^\d{4}-\d\d-\d\d/.test(v) || /^\d\d?:\d\d$/.test(v);
@@ -85,8 +89,20 @@ if (!MODE) {
   globalThis.history = { state: null, replaceState: (a, b, h) => { hash = h; }, pushState() {}, back() {} };
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: 'test', platform: 'Linux', maxTouchPoints: 0, onLine: false, storage: null } });
   globalThis.fetch = async () => { throw new TypeError('offline'); };
-  globalThis.__mem_Soak = mem;
   console.error = () => {};
+  // A staff phone: the soaked phone is a lead's, which makes the pack; the phone that opens it starts empty.
+  let packText = '';
+  if (staff) {
+    const maker = makePhone('SoakMaker', outDir());
+    globalThis.__mem_SoakMaker = mem;
+    const ms = await import(path.join(maker, 'js/state.js'));
+    await ms.load();
+    const mc3 = await import(path.join(maker, 'js/card3.js')), mpk = await import(path.join(maker, 'js/packet.js'));
+    mc3.setStamp(ms.S.menu.local, 'Chef' + MARK, '2026-01-10', 'AA' + MARK);
+    (ms.S.packet.local.cards || []).forEach((c) => { if (c && typeof c.id === 'string') mpk.approve(c.id, 'Sam' + MARK, '2026-01-10'); });
+    packText = JSON.stringify((await import(path.join(maker, 'js/floorpack.js'))).makePack());
+    globalThis.__mem_Soak = {};
+  } else globalThis.__mem_Soak = mem;
   await import(path.join(dir, 'js/main.js'));
   await new Promise((r) => setTimeout(r, 200));
   const { app } = await import(path.join(dir, 'js/app.js'));
@@ -105,6 +121,34 @@ if (!MODE) {
   const fake = (data) => ({ dataset: data, disabled: false, innerHTML: '', textContent: '', value: '', classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, removeAttribute() {}, getAttribute: () => null, focus() {} });
   const sheet = (a, data = {}) => { mk('sheet-root').innerHTML = ''; try { app.acts[a](fake(data)); } catch (e) { /* an id the soak broke: nothing to draw */ } scan('sheet ' + a, mk('sheet-root').innerHTML); };
   const go = async (h) => { location.hash = h; await new Promise((r) => setTimeout(r, 5)); };
+  if (staff) {
+    const more = await import(path.join(dir, 'js/views/more.js')), sy = await import(path.join(dir, 'js/sync.js'));
+    await more.importText(packText);
+    await go('#now');
+    const isStaff = sy.appMode() === 'staff', hasPack = !!(S.menu.local && S.packet.local && S.book.local);
+    const Pl = S.plans.local || { versions: [] }, vv = (Pl.versions || [])[0];
+    const routes = ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/msgs', '#lead/wins', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan', '#book/packet'];
+    if (vv && Array.isArray(vv.rooms)) vv.rooms.forEach((r) => { if (r && typeof r.id === 'string') routes.push('#book/map/' + vv.id + '/' + r.id); });
+    (K().cards || []).forEach((c) => { if (c && typeof c.id === 'string') routes.push('#book/packet/' + c.id, '#book/packet/' + c.id + '/pages'); });
+    (B().lists || []).forEach((l) => routes.push('#book/list/' + l.id));
+    for (const h of routes) { await go(h); view(h + ' (staff)'); }
+    setSetup(true); // it can't, on a staff phone: the screens draw as in daily mode
+    for (const h of routes) { await go(h); view(h + ' (staff, setup mode asked for)'); }
+    await go('#book/howto'); (B().cards || []).forEach((c) => sheet('open-card', { id: c.id }));
+    await go('#book/sidework'); (S.side.local.tasks || []).forEach((t) => sheet('sw-how', { id: t.id }));
+    await go('#book/allergens'); (S.menu.local.rows || []).forEach((r) => sheet('c3-row', { id: r.id }));
+    const pages = await import(path.join(dir, 'js/card3pages.js'));
+    scan('card pages (staff)', pages.allPages(S.menu.local));
+    S.day.ticks = (S.side.local.tasks || []).slice(0, 2).map((t) => 'sw:' + t.id);
+    await go('#now'); view('now with ticks (staff)');
+    for (const kind of ['book', 'maps', 'card3', 'cards', 'sheet', 'swcards', 'packet', 'pcard']) {
+      mk('print-root').innerHTML = '';
+      try { app.acts['print'](fake({ kind, id: (K().cards[0] || {}).id || '' })); scan('print sheet ' + kind + ' (staff)', mk('sheet-root').innerHTML); app.acts['print-go'](fake({ kind, id: (K().cards[0] || {}).id || '' })); } catch (e) { /* nothing of that kind to print */ }
+      scan('printout ' + kind + ' (staff)', mk('print-root').innerHTML);
+    }
+    process.stdout.write(JSON.stringify({ mode: MODE, screens, seen, raw, broke, staff: isStaff, pack: hasPack }));
+    process.exit(0);
+  }
   const P = S.plans.local, v0 = P.versions[0], M = S.menu.local, inv = S.inv.local;
 
   const routes = ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/map/' + v0.id + '/' + v0.rooms[0].id, '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan'];

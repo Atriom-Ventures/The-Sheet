@@ -1,6 +1,6 @@
 # The Sheet
 
-(Formerly MultiTool.) An offline, installable shift tool: checklists, how-to cards, an assignment sheet, an inventory count with ordering, shift notes, a Crew board with breaks, follow-ups, and plain-text messages for team chat.
+(Formerly MultiTool.) An offline, installable shift tool: checklists, how-to cards, an assignment sheet, an inventory count with ordering, shift notes, a Crew board with breaks, follow-ups, and plain-text messages for team chat. A lead's phone can also make a **floor pack**, a file that gives a team member's phone what a shift needs and nothing that names anyone (see The floor pack, below).
 
 **This repository holds no data.** It's an empty app. Content comes from private repositories that the app reads and writes through the GitHub API, with fine-grained tokens stored only on the phone. Phone-only things (shift notes, the Crew board, trainees, message drafts, the staffing plan, the counts in progress) never sync. A backup file, saved by hand, holds the synced parts plus trainees and the counts in progress (one per room); it never holds the keys, shift notes, the Crew board, message drafts, clash notes or the staffing plan (which comes only from its own phone-only file).
 
@@ -12,7 +12,7 @@ More → Sync names them Floor, Inventory and Training, with a line on what each
 - **Inventory** (shared by everyone who counts and orders): `inventory.json` (lines, products, and what's flagged to order) and `counts.json` (saved counts, orders and their status). If no inventory connection is set, these two files sync to the book repo instead.
 - **Training** (a team repo): `floorplans.json`, the floor plans; `card3.json`, the allergen card; `sidework.json`, sidework (positions, procedures, tasks and lineups; see `js/sidework.js`); and `packet.json`, the training packet (see `js/packet.js`). It has no fallback: until it's connected, all four stay on the phone.
 
-A phone with only an inventory connection runs in **count-only mode**: just the Count and More tabs.
+A phone runs in one of four modes. **Full** has the book. A phone with only an inventory connection is **count-only**: just the Count and More tabs. A phone that holds a floor pack is a **staff phone**: Now, Book and More, no connection at all (see The floor pack). A phone with none of these is **not set up** and offers the three choices at first open. `appMode()` in `js/sync.js` says which: `'staff'` (checked first, because a pack's book would otherwise look like a full phone's), `'full'`, `'inv'` or `'none'`.
 
 Setup links: `#setup=owner/repo` prefills the book connection, `#setup=inv:owner/repo` the inventory one. On an iPhone, add the app to the Home Screen first and set up inside the installed app: its storage is separate from Safari's, and Safari may clear a tab's data after a week without a visit.
 
@@ -32,13 +32,13 @@ The app always opens in **daily mode**. It records the day and has no editors on
 - **Closing a sheet by hand** (a tap outside it, its close button, Escape, Android's Back) keeps what's typed the same way while setup mode is on. A Cancel button throws it away. Anything that decides something (an approval, Kitchen checked) is never decided by Done or by closing.
 - **Never saved.** It lives in memory: closing the app, or reloading, turns it off. Changing screen doesn't.
 - **View-only keys** still see no editors for that file, even in setup mode. (The book's own editors have never checked access, and still don't.)
-- **Later:** `canSetup()` in `js/mode.js` is where a floor-staff phone will say no. It isn't built.
+- **Staff phones:** `canSetup()` in `js/mode.js` is false on a phone that holds a floor pack and while See it as staff is on, so setup mode can't turn on there, and no editor is drawn.
 
 The switch and its lists are in `js/mode.js`: every action only setup mode draws is in `SETUP_ONLY`, and every field or drag handle that writes without a Save is in `SETUP_FIELDS`. A setup-only action does nothing while setup mode is off, however it's reached. `tests/setup.test.mjs` sweeps every screen and sheet in both modes against those two lists.
 
 ## The screens
 
-Five tabs, and a quick view for small screens (about 520×560 or smaller, like a phone's cover screen): big tiles for the current block, a note, the next checklist item, Crew and Count.
+Five tabs, and a quick view for small screens (about 520×560 or smaller, like a phone's cover screen): big tiles for the current block, a note, the next checklist item, Crew and Count. The quick view belongs to a full phone: a staff phone, and See it as staff, never show it, even on a small screen.
 
 - **Now** is today's sidework as one checklist (`js/today.js` works out what's on it; `js/views/now.js` draws it), then the shift notes as one line with Note and Report.
   - Groups follow the day's time blocks. A procedure takes the block that starts with it, or else the first block that starts while it runs; its tasks come first, then that block's items from your role's list. A block no procedure takes is a group of its own when your role's list has items in it.
@@ -50,7 +50,29 @@ Five tabs, and a quick view for small screens (about 520×560 or smaller, like a
 - **Book** has five sections on one row, with Print beside them: **Day** (Blocks and Jobs, the old Sheet), **Sidework**, **How-to** (the old Cards), **Maps** and **Packet**. Daily Sidework is a plain list of procedures with their tasks and who has each one, then the checklists the procedures leave over. Setup mode adds Tasks, Checklists, Setup and Plan a day, with the filters and Draft badges. Old links keep working: `#book/lists`, `#book/sheet`, `#book/cards` and `#book/allergens`.
 - **Count** is below.
 - **Lead** has five sections in two rows: **Follow-ups** (with its number), **Crew**, **Messages**, **Sign-offs** and **Wins**. Crew is today's board: who's on, where, their times, breaks, and each person's sidework list. It has no warnings about work nobody has been given; a break running overdue still shows. Out-of-date printed copies sit at the top of Follow-ups and count in its number, each with a reprint button. A newer print of the same thing to the same place replaces the older copy.
-- **More**, in order: Setup mode, Sync (Floor, Inventory and Training), Printed copies (the full log, with Reprint and Remove), Backup, This phone, Links and About. `#lead/printed` opens More at Printed copies.
+- **More**, in order: Setup mode, Floor pack (a full phone in daily mode only), Sync (Floor, Inventory and Training), Printed copies (the full log, with Reprint and Remove), Backup, This phone, Links and About. `#lead/printed` opens More at Printed copies.
+
+## The floor pack
+
+A floor pack is a file made on a lead's phone (More → Floor pack → Make the floor pack) and posted in team chat. A team member opens it in The Sheet and gets what a shift needs, with no account, no password, no GitHub key and nothing synced. It never holds anything that names someone.
+
+- **In it:**
+  - Sidework: positions, procedures (drafts too, as Now shows them) and tasks.
+  - The day's blocks, the jobs, How-to cards with their categories, roles and checklists. Cards and lists marked draft stay out, and so do the lead role's lists. A job's deadline travels as yes or no.
+  - The floor plans version in use.
+  - The packet's cards, with each approval as a date only.
+  - The allergen card, only while it is Kitchen checked, with the date only.
+- **Never in it:** Crew, follow-ups, wins, messages, trainees, sign-offs and skills, the staffing plan, the people list, links, lineups, shift notes, counts and inventory, the print log, the keys, and every `by`, approver and checker name. Free text goes in as written.
+- **How it's built:** `makePack()` in `js/floorpack.js` copies only listed fields, part by part. `readPack()` checks a file in full and rebuilds it by the same list, so anything added by hand is dropped and a bad file changes nothing. Approvals and Kitchen checked travel as a date plus a fingerprint of the words, so a pack's parts can't switch one on and a change to the words turns it off. The fingerprint isn't a signature: someone who edits a forwarded pack by hand can work it out again, so the marks catch accidents, not tampering.
+- **Making one:** the file is shared or saved with the phone's share sheet, then logged with the printed copies as "Floor pack", with the chat app's name as the place. It shows as out of date once the book changes and a newer one replaces it. The date is the revision, so an edit made the same day as a pack still reads "Up to date": make the pack again after any edit. A [bracket] blank in the book reaches staff as a highlighted "where?" that opens nothing, so fill blanks in setup mode first.
+- **Opening one:** at first open the third choice, "The floor pack", then Open the floor pack, or More → Import a file. A phone that isn't set up opens a first pack, but only with no key and nothing of its own on it (the phone-only file, trainees, a Crew board, follow-ups, shift notes, message drafts, clash notes): otherwise it says so and asks for Erase this phone's data first. Full and count-only phones refuse a pack. A newer pack replaces the one on the phone and keeps today's ticks; an older one asks first.
+- **The staff phone:**
+  - Tabs: Now, Book and More. The Count, Lead and quick view addresses land on Now. The header chip says "Floor pack · date".
+  - **Now** has "I'm on today" (pick a position; a second tap clears it; the pick ends with the date), then Your sidework, As needed, and Everyone else folded below, by position name with no one's name. With no pick, the folded group reads "All sidework". Ticks stay on the phone and reset daily.
+  - **Book** is read only, with no Print: Day, Sidework, How-to, Maps and Packet. Packet shows Approved with its date, or Draft. The allergen card opens as its five pages with the Kitchen checked date, or says it isn't in the pack yet.
+  - **More** has the pack's date and Open a newer pack, the Look, About with Check for an app update, and Erase this phone's data, which is how it goes back to a normal phone.
+  - It never calls GitHub, whatever starts a sync, and it refuses a connection, a backup, a restore and any other file.
+- **See it as staff:** More → Floor pack → See it as staff shows a lead exactly what a pack holds, under a "Seeing it as staff" bar with Done. It starts only on a full phone in daily mode with no sheet open and no sync running. The phone's own data is held aside in memory, and nothing writes while it's on: saves, sync, Erase, backups and Import all refuse, and storage is locked. Done gives the phone back exactly as it was, and a reload ends it.
 
 ## Access
 
@@ -87,7 +109,7 @@ Target: WCAG 2.2 level AA. Checked on 10/29/26 (1.4.0), by script (`tests/a11y`)
 - **Targets and focus (2.5.8, 2.4.7, 2.4.11):** everything tappable is at least 24×24 px (most are 40 px or more); focus is always outlined and scrolls clear of the fixed header and tab bar.
 - **Also:** smallest text is 12 px; motion is off when the phone asks for reduced motion; pinch zoom is never blocked.
 
-Still to do: a pass with TalkBack (Android) and VoiceOver (iPhone); the printed cards are separate work.
+Still to do: a pass with TalkBack (Android) and VoiceOver (iPhone); the printed cards are separate work. Likely gap on a staff phone, found in review and not yet tried with a screen reader: the allergen card is its five pages only, each labelled as a picture of the page, so a screen reader may not read the allergens in them (a lead's phone has the rows screen).
 
 ## Sync
 

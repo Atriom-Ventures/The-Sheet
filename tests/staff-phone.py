@@ -29,6 +29,11 @@ WIDE = "document.documentElement.scrollWidth - document.documentElement.clientWi
 tmp = tempfile.mkdtemp()
 def snap(page, name, scheme):
     if PICS: page.evaluate('window.scrollTo(0, 0)'); page.wait_for_timeout(120); page.screenshot(path=os.path.join(PICS, name + '-' + scheme + '.png'))
+def small_check(pg, who):
+    # A cover screen or a small window: the quick view is the full phone's only (D4), so it never takes over here.
+    pg.set_viewport_size({'width': 384, 'height': 500}); pg.wait_for_timeout(900)
+    check(not pg.evaluate("document.body.classList.contains('quick')") and pg.query_selector('[data-act="pick-pos"]') is not None, who + ': a small screen keeps staff Now, never the quick view')
+    pg.set_viewport_size({'width': 384, 'height': 860}); pg.wait_for_timeout(900)
 try:
     for _ in range(50):
         try: socket.create_connection(('127.0.0.1', port), timeout=0.2).close(); break
@@ -72,6 +77,7 @@ try:
             check(abs(top - head) < 2, 'the bar sits right under the header')
             page.wait_for_selector('[data-act="pick-pos"]')
             snap(page, 'mitch-preview-now', scheme)
+            small_check(page, 'the preview'); check(page.is_visible('#preview-bar'), 'the preview: its bar is still there after the small screen')
             page.goto(base + 'index.html#book/allergens') if False else page.evaluate("location.hash = '#book/packet'"); page.wait_for_timeout(300)
             check(page.is_visible('#preview-bar') and page.evaluate(WIDE) <= 0, 'the bar stays on Book, and nothing is sideways')
             page.evaluate("location.hash = '#more'"); page.wait_for_timeout(300)
@@ -118,6 +124,7 @@ try:
             check(txt0 != txt1 and sp.evaluate(WIDE) <= 0, 'a tick moves the count in place (%s → %s)' % (txt0, txt1))
             sp.click('[data-act="pick-pos"][aria-pressed="true"]'); sp.wait_for_timeout(200)
             check(sp.query_selector('[data-act="pick-pos"][aria-pressed="true"]') is None, 'a second tap clears the pick')
+            small_check(sp, 'a staff phone')
             print('5. Book and More')
             for h, name, want in [('#book/packet', 'staff-packet', 'approved'), ('#book/allergens', 'staff-allergen-card', 'kitchen checked'), ('#book/howto', 'staff-howto', ''), ('#more', 'staff-more', 'floor pack')]:
                 sp.evaluate("location.hash = '%s'" % h); sp.wait_for_timeout(500)

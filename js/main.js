@@ -175,7 +175,7 @@ window.addEventListener('hashchange', route);
 window.addEventListener('resize', debounce(() => {
   if (S.settings.quick === false) return;
   if (app.route.tab === 'quick' && !smallScreen()) { app.ui.leftQuick = false; location.hash = '#now'; }
-  else if (app.route.tab === 'now' && smallScreen() && !isSheetOpen()) { app.ui.leftQuick = false; app.route = { tab: 'quick', sub: '', id: '' }; app.render(); }
+  else if (app.route.tab === 'now' && smallScreen() && !isSheetOpen() && appMode() === 'full') { app.ui.leftQuick = false; app.route = { tab: 'quick', sub: '', id: '' }; app.render(); }
 }, 250));
 
 /* Keep the Now screen live without interrupting typing. */

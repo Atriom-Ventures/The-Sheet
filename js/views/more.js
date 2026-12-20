@@ -68,10 +68,14 @@ function setupCard() {
   return h + '</section>';
 }
 
-/* First open, "The floor pack": the file comes from team chat, and opens through Import (importText). */
+/* First open, "The floor pack": the file comes from team chat, and opens through Import (importText). A phone that
+   can't open one yet (a key, or things of its own a floor pack phone doesn't keep: packRefusal) says why here, with
+   the Erase it asks for, which comes back to this panel. */
 function packOpenCard() {
+  const why = packRefusal();
   return '<section class="panel"><div class="row-h"><h2 class="sec-h">' + ICON.upload + ' The floor pack</h2></div>' +
     '<p>Your lead posts the floor pack in team chat. Save it to your phone, then open it here.</p><p class="hint">No account and no password. Nothing on this phone is sent anywhere.</p>' +
+    (why ? '<p class="note">' + esc(why) + '</p><div class="row-actions"><button class="btn small danger" data-act="erase" data-to="more">' + ICON.trash + ' Erase this phone’s data</button></div>' : '') +
     '<div class="row-actions"><button class="btn primary big" data-act="pack-open">' + ICON.upload + ' Open the floor pack</button></div>' +
     '<p class="hint">It holds today’s sidework, How-to cards, the floor plans and the training packet’s cards. Nothing in it names anyone.</p></section>';
 }
@@ -390,7 +394,7 @@ export const acts = {
     const staff = staffMode();
     if (!armed(el, 'Erase everything here?')) return;
     if (!confirm(staff ? 'Erase the floor pack and today’s ticks from this phone? You can open a floor pack again from team chat.' : 'Erase everything The Sheet has stored on this phone? Anything not synced or backed up is gone for good.')) return;
-    await eraseAll(); toast('Erased.'); app.go(staff ? '#more' : '#now');
+    await eraseAll(); toast('Erased.'); app.go(staff || (el.dataset && el.dataset.to === 'more') ? '#more' : '#now');
   },
   'check-update': async () => { try { const reg = await navigator.serviceWorker.getRegistration(); if (reg) { await reg.update(); toast(reg.waiting || reg.installing ? 'Update found. It’s getting ready.' : 'You have the latest version.'); } else toast('Updates work once the app is installed.'); } catch (e) { toast('Couldn’t check. Are you online?'); } }
 };

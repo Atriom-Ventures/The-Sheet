@@ -547,5 +547,61 @@ check(!!St.mem().pack, '(the pack’s record is in the phone’s storage)');
 await St.st.eraseAll();
 check(!St.mem().pack && !Object.keys(St.mem()).length && !St.st.hasPack() && St.sy.appMode() === 'none' && St.fp.packOnPhone() === null, 'Erase clears the pack with everything else: the phone isn’t set up any more');
 
+/* ======================================================================== */
+console.log('\n12. From the cold review: a phone that isn’t set up but holds things of its own, and a lead role known by its id');
+// A phone that isn't set up can still hold the phone-only file (Import a file takes it there) and what Lead was used
+// for (its tab is there before setup): the staffing plan, private cards, trainees, a Crew board, follow-ups, shift
+// notes, message drafts. A floor pack phone keeps none of that (D2), so a pack doesn't open over it: Erase first.
+at(9, 0, 22);
+const OWN = [
+  ['the phone-only file’s staffing plan', { priv: { staffPlan: { note: 'Ownmark', days: [{ who: 'Ownmark' }] }, cards: [] } }],
+  ['a private card', { priv: { staffPlan: null, cards: [{ id: 'pc-own', title: 'Ownmark card', why: 'Ownmark', steps: [], updated: '2026-01-20' }] } }],
+  ['a trainee', { trainees: [{ id: 'tr-own', name: 'Ownmark', start: '2026-01-20', signoffs: {} }] }],
+  ['a Crew board', { floor: { date: '2026-01-22', people: [{ id: 'f-own', name: 'Ownmark', pos: 'p-open-a', in: '06:00', out: '14:00' }] } }],
+  ['a follow-up', { state: { base: null, local: { schema: 1, updated: '2026-01-22', follow: [{ id: 'f-own', text: 'Ownmark', to: 'Ownmark' }], wins: [], printed: [] }, sha: null, syncedAt: null } }],
+  ['a shift note', { shift: { key: '2026-01-22|AM', notes: [{ id: 'n-own', t: '08:00', tag: 'note', text: 'Ownmark' }], f: {}, sentAt: null, held: [] } }],
+  ['a message draft', { msgs: { incident: { what: 'Ownmark' } } }],
+  ['a clash note', { conflicts: [{ id: 'cf-own', key: 'menu', file: 'card3.json', at: '2026-01-21T10:00:00Z', review: false, who: 'Ownmark', path: '.rows[r1].name', kept: 'phone', ours: 'Ownmark', theirs: '' }] }]
+];
+let ownN = 0;
+for (const [what, mem] of OWN) {
+  const P = await phone('Own' + (++ownN), Object.assign({ plans: { base: null, local: fixture('floorplans.json'), sha: null, syncedAt: null }, settings: { setupDone: true } }, copy(mem)));
+  await settled(P);
+  const w = whole(P);
+  answer = true; asked.length = 0; toastEl.textContent = '';
+  await P.more.importText(JSON.stringify(pk1));
+  await settled(P);
+  answer = false;
+  check(!P.st.hasPack() && P.sy.appMode() === 'none' && whole(P) === w && /erase/i.test(toast()) && asked.length === 0, 'a phone that isn’t set up and holds ' + what + ' refuses the pack, says to erase it first, and nothing changes (“' + toast() + '”)');
+  check(!P.fp.loadPack(copy(pk1)).ok && whole(P) === w && P.fp.packRefusal() !== '', '…and so does loadPack');
+}
+{
+  const P = await phone('Own0', copy(OWN[0][1]));
+  await P.st.eraseAll(); await settled(P);
+  toastEl.textContent = '';
+  await P.more.importText(JSON.stringify(pk1)); await settled(P);
+  check(P.st.hasPack() && P.sy.appMode() === 'staff' && !JSON.stringify(P.mem()).includes('Ownmark'), 'after Erase, the same phone opens the pack, and nothing of its own is left (“' + toast() + '”)');
+}
+// Even with a private card in a staff phone's storage (put there before this check existed), it's never listed or opened.
+{
+  const P = await phone('OwnSt', {});
+  check(P.fp.loadPack(copy(pk1)).ok, '(a staff phone)');
+  P.S.priv = { staffPlan: null, cards: [{ id: 'pc-own', title: 'Ownmark card', why: 'Ownmark', steps: [], updated: '2026-01-20' }] };
+  check(!P.st.allCards().some((c) => c.private || c.id === 'pc-own') && P.st.card('pc-own') === null && P.st.allCards().length === P.S.book.local.cards.length, 'a staff phone never lists or opens a private card, even one already in its storage');
+}
+// The lead role: the real book's lead role has the id pic. Renamed to anything that doesn't start with Lead or PIC, its
+// lists must still stay out of the pack.
+const Lr = await phone('Lr', leadPhone((s) => {
+  const b = s.book.local;
+  b.roles.push({ id: 'pic', name: 'Person in charge' });
+  b.lists.push({ id: 'l-pin', name: 'In charge, all day', role: 'pic', byBlock: true, updated: '2026-01-15' });
+  b.tasks.push({ id: 'i-pin', list: 'l-pin', block: 'open', text: 'Walk the room', updated: '2026-01-15' });
+  b.roles.find((r) => r.id === 'lead').name = 'Shift supervisor';
+}));
+const lrp = Lr.fp.makePack();
+check(!lrp.parts.book.lists.some((l) => l.id === 'l-pin' || l.role === 'lead') && !lrp.parts.book.tasks.some((t) => t.id === 'i-pin') && !lrp.parts.book.roles.some((r) => r.id === 'pic' || r.id === 'lead'), 'a role with the id pic named “Person in charge”, or the id lead named “Shift supervisor”: its lists, their items and the role stay out of the pack');
+check(Lr.fp.isLeadRole('pic', [{ id: 'pic', name: 'Person in charge' }]) && Lr.fp.isLeadRole('lead', [{ id: 'lead', name: 'Shift supervisor' }]) && Lr.fp.isLeadRole('r', [{ id: 'r', name: 'Lead / PIC' }]) && !Lr.fp.isLeadRole('expo', [{ id: 'expo', name: 'Expo' }]), 'isLeadRole(): by its name or by its id');
+check(lrp.parts.book.lists.some((l) => l.id === 'l-expo') && lrp.parts.book.roles.some((r) => r.id === 'expo'), '…and Expo’s list still goes in');
+
 check(kept.length === 0, 'nothing anywhere was kept in localStorage or sessionStorage');
 T.done();

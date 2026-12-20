@@ -11,8 +11,8 @@
 //     lineups; deletion markers; and every phone-only or other part, none of which is read here: follow-ups,
 //     wins, the print log, Crew, trainees and sign-offs, the staffing plan, private cards, shift notes, message
 //     drafts, inventory, counts, clash notes, settings and keys;
-//   - How-to cards and checklists marked draft, and every list of a lead role: one whose name starts with "Lead"
-//     or "PIC", in any case (a role the book doesn't name goes by its id);
+//   - How-to cards and checklists marked draft, and every list of a lead role: one whose name or id starts with
+//     "Lead" or "PIC", in any case;
 //   - floor plan versions not in use;
 //   - the allergen card, until the kitchen has checked it as it is now (card3.js isChecked).
 // A job's `by` is a yes-or-no on the assignment sheet (its time is a deadline, "by 3:30"), so it travels as true,
@@ -24,7 +24,9 @@
 // give a date only while the words still match.
 //
 // Opening one (loadPack): checked in full first (readPack), so a bad file changes nothing. Its parts become this
-// phone's copies, with no connection, and S.pack says which pack it holds. Today's ticks stay: they go by id.
+// phone's copies, with no connection, and S.pack says which pack it holds. Today's ticks stay: they go by id. A
+// phone that isn't set up opens one only when it holds nothing of its own that a staff phone doesn't keep (the
+// phone-only file, trainees, Crew, follow-ups, notes, messages): otherwise Erase first (packRefusal).
 // See it as staff (startPreview): a pack made in memory, shown in place of the lead's own data, which state.js
 // holds aside meanwhile, saving nothing. A reload ends it.
 //
@@ -65,11 +67,12 @@ function pick(src, keys) { const o = {}; for (const k of keys) if (has(src, k) &
 const list = (v) => arr(v).filter(scalar);
 const items = (v) => arr(v).filter((x) => isObj(x) && okId(x.id));
 
-/* A lead role: its name starts with Lead or PIC, in any case. A role the book doesn't name goes by its id. */
+/* A lead role: its name or its id starts with Lead or PIC, in any case. The id counts whatever the name says, so the
+   lead role (id pic in the real book, lead in the sample) stays out however it's renamed. */
 export function isLeadRole(id, roles = B().roles) {
   if (typeof id !== 'string' || !id) return false;
-  const r = arr(roles).find((x) => isObj(x) && x.id === id);
-  return /^\s*(lead|pic)/i.test(r && typeof r.name === 'string' ? r.name : id);
+  const r = arr(roles).find((x) => isObj(x) && x.id === id), lead = (s) => /^\s*(lead|pic)/i.test(s);
+  return lead(id) || (!!r && typeof r.name === 'string' && lead(r.name));
 }
 
 const BOOK = ['schema', 'title', 'updated'];
@@ -299,14 +302,31 @@ export function readPack(json) {
 }
 
 /* ---------- opening one ---------- */
-/* Why this phone can't open a pack, in one sentence, or '' when it can: a phone that isn't set up (with no key on
-   it), or a staff phone, whose pack it replaces. */
+/* What a phone that isn't set up holds of its own, beyond the Training files a pack replaces (asked about first):
+   things that name people, or can. Import a file takes the phone-only file there, and Lead's tab is there before
+   setup. A floor pack phone keeps none of it (D2), so a pack doesn't open over it. */
+function ownThings() {
+  const out = [], pv = isObj(S.priv) ? S.priv : {}, st = isObj(S.state) && isObj(S.state.local) ? S.state.local : {};
+  if (pv.staffPlan || arr(pv.cards).length) out.push('the phone-only file');
+  if (arr(S.trainees).length) out.push('trainees');
+  if ((isObj(S.floor) && arr(S.floor.people).length) || arr(S.settings.floorNames).length) out.push('a Crew board');
+  if (arr(st.follow).length || arr(st.wins).length || arr(st.printed).length) out.push('follow-ups');
+  if (isObj(S.shift) && (arr(S.shift.notes).length || arr(S.shift.held).length)) out.push('shift notes');
+  if (isObj(S.msgs) && Object.keys(S.msgs).length) out.push('message drafts');
+  if (arr(S.conflicts).length) out.push('clash notes');
+  return out;
+}
+const and = (xs) => (xs.length > 1 ? xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1] : xs[0] || '');
+/* Why this phone can't open a pack, in one sentence, or '' when it can: a phone that isn't set up (with no key and
+   nothing of its own on it), or a staff phone, whose pack it replaces. */
 export function packRefusal() {
   if (previewing()) return 'Not while you’re seeing it as staff. Tap Done first.';
   const m = appMode();
   if (m === 'full') return 'This phone has the full book, so it doesn’t open a floor pack. To see what the team gets, use See it as staff in More → Floor pack.';
   if (m === 'inv') return 'This phone is set up for counting and ordering, so it can’t hold a floor pack too.';
   if (m === 'none' && CONNS.some((w) => connConfigured(w))) return 'This phone still has a GitHub key on it. Erase this phone’s data in More first, then open the floor pack.';
+  const own = m === 'none' ? ownThings() : [];
+  if (own.length) return 'This phone holds ' + and(own) + ', which a floor pack phone doesn’t keep. Erase this phone’s data in More first, then open the floor pack.';
   return '';
 }
 /* The pack this phone holds: { id, made, rev }, or null. */

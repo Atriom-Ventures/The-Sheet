@@ -182,6 +182,16 @@ if (MODE === 'staff') {
   check(['Day', 'Sidework', 'How-to', 'Maps', 'Packet'].every((s) => v.includes('>' + s + '</button>')) && /<h1 class="sr" id="screen-h" tabindex="-1">Book<\/h1>/.test(v) && !/view-acts/.test(v), 'Book has its five sections and no Print pill');
   await page.go('#book/howto'); v = view();
   check(/FREETEXT/.test(v) && !/>Drafts</.test(v) && !/Draft/.test(v) && !/Closing the room/.test(v), 'How-to: the cards in the pack (a card’s own words as written), no Drafts chip, no draft');
+  {
+    // A private card in a staff phone's storage (a phone-only file imported before the pack, as 1.22.0 allowed): never drawn.
+    const priv0 = S.priv;
+    S.priv = { staffPlan: { note: 'Privmark plan' }, cards: [{ id: 'pc-st', cat: 'basics', title: 'Privmark card', why: 'Privmark words', steps: ['Privmark step'], updated: '2026-01-18' }] };
+    await page.go('#book/howto'); const h1 = view();
+    await page.act(app, 'open-card', { id: 'pc-st' }); const h2 = page.sheet();
+    if (ui.isSheetOpen()) ui.closeSheet(true);
+    S.priv = priv0;
+    check(!/Privmark|Phone only/.test(h1 + h2), 'How-to never lists or opens a private card, even one in the phone’s storage');
+  }
   await page.go('#book/sidework'); v = view();
   check(/Brew station on/.test(v) && !/kept on this phone only|Connect the Training|setup mode|Setup mode/.test(v), 'Sidework: the plan, with no word about connecting or setup mode');
   await page.go('#book/maps'); v = view();
@@ -428,7 +438,16 @@ if (MODE === 'first') {
   file = { name: 'x.json', text: JSON.stringify(bad) }; page.mk('toast').textContent = '';
   await page.act(app, 'pack-open'); await wait(30);
   check(snap() === before && /Not opened/.test(page.toast()), 'a pack whose parts don’t add up is refused: “' + page.toast().slice(0, 60) + '”');
-  file = { name: 'floor-pack.json', text: packText };
+  // A phone that holds a phone-only file (Import a file takes one before setup): the pack waits for Erase, and the panel says so.
+  S.priv = { staffPlan: { note: 'Privmark' }, cards: [{ id: 'pc-f', title: 'Privmark card', steps: [] }] }; st.save('priv');
+  await page.go('#now'); await page.go('#more'); v = view();
+  check(/This phone holds the phone-only file, which a floor pack phone doesn’t keep\. Erase this phone’s data in More first/.test(v) && /data-act="erase" data-to="more"/.test(v) && /data-act="pack-open"/.test(v), 'a phone holding the phone-only file: the panel says why the pack can’t open yet, with Erase right there');
+  file = { name: 'floor-pack.json', text: packText }; page.mk('toast').textContent = '';
+  await page.act(app, 'pack-open'); await wait(60);
+  check(sy.appMode() === 'none' && !fp.packOnPhone() && /Erase this phone’s data/.test(page.toast()), '…and Open says the same, changing nothing');
+  await page.act(app, 'erase'); await page.act(app, 'erase', { armed: '1', to: 'more' }); await wait(60);
+  v = view();
+  check(sy.appMode() === 'none' && !S.priv.cards.length && !S.priv.staffPlan && location.hash === '#more' && /data-act="pack-open"/.test(v) && !/data-act="erase"/.test(v) && !/which a floor pack phone doesn’t keep/.test(v), 'Erase comes back to the panel, with nothing in the way');
   await page.act(app, 'pack-open'); await wait(60);
   check(sy.appMode() === 'staff' && !!fp.packOnPhone() && location.hash === '#now' && page.tabs().join() === 'now,book,more', 'a good pack opens: a staff phone, on Now, with three tabs');
   check(/Floor pack opened\./.test(page.toast()) && /Your sidework/.test(view()), 'a toast says so');

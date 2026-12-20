@@ -12,6 +12,10 @@ import * as side from './side.js';
 import * as pack from './pack.js';
 import { cards as packetCards } from '../packet.js';
 import { setupOn } from '../mode.js';
+import { appMode } from '../sync.js';
+
+/* A floor pack phone (staff mode) reads the book and prints nothing: no Print, no Blank sheet, no Drafts. */
+const staff = () => appMode() === 'staff';
 
 let q = '', cat = 'all', sheetShift = 'am';
 
@@ -21,7 +25,7 @@ const SUBS = [['day', 'Day'], ['sidework', 'Sidework'], ['howto', 'How-to'], ['m
 
 function topBar(sub) {
   return '<div class="view-top book-top">' + seg('go-sub', SUBS, sub === 'allergens' ? 'packet' : sub) +
-    '<div class="view-acts"><button class="pill-b" data-act="print-menu">' + ICON.print + ' Print</button></div></div>';
+    (staff() ? '' : '<div class="view-acts"><button class="pill-b" data-act="print-menu">' + ICON.print + ' Print</button></div>') + '</div>';
 }
 export function whenText(l) {
   if (l.byBlock) return 'Through the day, by time.';
@@ -70,7 +74,7 @@ function listView(id) {
     h += '<div class="sum"><div class="sum-n" id="sum-n">' + done + '<span>/' + its.length + '</span></div><div class="sum-t">Done today<span>Ticks reset at midnight. They stay on this phone.</span></div><div class="sum-bar"><span id="sum-bar" style="width:' + (its.length ? done / its.length * 100 : 0).toFixed(1) + '%"></span></div></div>';
   }
   h += '<div class="row-actions">' + (l.standards ? '' : '<button class="btn small ghost" data-act="list-clear" data-id="' + esc(l.id) + '">Clear ticks</button><button class="btn small ghost" data-act="list-copy" data-id="' + esc(l.id) + '">' + ICON.copy + ' Status</button>') +
-    '<button class="btn small ghost" data-act="print" data-kind="list" data-id="' + esc(l.id) + '">' + ICON.print + ' Print</button>' +
+    (staff() ? '' : '<button class="btn small ghost" data-act="print" data-kind="list" data-id="' + esc(l.id) + '">' + ICON.print + ' Print</button>') +
     (setupOn() ? '<button class="btn small" data-act="list-edit" data-id="' + esc(l.id) + '">' + ICON.pencil + ' List</button>' : '') + '</div>';
   const ed = setupOn(), row = (t) => (l.standards ? stdRow : taskRow)(t, ed);
   if (l.byBlock) {
@@ -102,7 +106,7 @@ function listStatusText(l) {
 /* ---------- cards ---------- */
 function cardsView() {
   let h = '<div class="search"><label class="sr" for="card-q">Search cards</label><input id="card-q" type="search" data-search="cards" placeholder="Search cards" value="' + esc(q) + '" autocomplete="off"></div>';
-  h += '<div class="chips">' + chip('card-cat', 'all', 'All', cat === 'all') + B().cats.map((c) => chip('card-cat', c.id, c.name, cat === c.id)).join('') + chip('card-cat', 'draft', 'Drafts', cat === 'draft') + '</div>';
+  h += '<div class="chips">' + chip('card-cat', 'all', 'All', cat === 'all') + B().cats.map((c) => chip('card-cat', c.id, c.name, cat === c.id)).join('') + (staff() ? '' : chip('card-cat', 'draft', 'Drafts', cat === 'draft')) + '</div>';
   h += '<ul class="card-list" id="card-list">' + cardRows() + '</ul>';
   if (setupOn()) h += '<div class="edit-row"><button class="btn small" data-act="card-new" data-cat="' + esc(cat !== 'all' && cat !== 'draft' ? cat : '') + '">' + ICON.plus + ' New card</button></div>';
   return h;
@@ -118,10 +122,10 @@ function cardRows() {
 /* ---------- assignment sheet (Day → Jobs) ---------- */
 function jobsView() {
   const items = B().assignments.filter((a) => a.shift === sheetShift), ed = setupOn();
-  let h = '<p class="muted">The jobs on the daily assignment sheet. Print a blank one for the lead to fill in.</p>';
+  let h = '<p class="muted">The jobs on the daily assignment sheet.' + (staff() ? '' : ' Print a blank one for the lead to fill in.') + '</p>';
   h += seg('sheet-shift', [['am', 'AM'], ['pm', 'PM'], ['all', 'Everyone']], sheetShift);
   h += items.length ? '<ul class="tasks">' + items.map((a) => '<li class="task"><span class="stdrow"><span class="std-mark"></span><span class="t-text">' + withBlanks(a.text) + (a.time ? '<span class="t-meta"><span class="when mono">' + (a.by ? 'by ' : '') + fmt12(toMin(a.time)) + '</span></span>' : '') + '</span></span>' + howBtn(a.card) + (ed ? '<button class="icon-b" data-act="asg-edit" data-id="' + esc(a.id) + '" aria-label="Edit">' + ICON.pencil + '</button>' : '') + '</li>').join('') + '</ul>' : empty('No jobs here yet.', true);
-  h += '<div class="row-actions">' + (ed ? '<button class="btn small" data-act="asg-new" data-shift="' + sheetShift + '">' + ICON.plus + ' Add job</button>' : '') + '<button class="btn small ghost" data-act="print" data-kind="sheet">' + ICON.print + ' Blank sheet</button></div>';
+  h += '<div class="row-actions">' + (ed ? '<button class="btn small" data-act="asg-new" data-shift="' + sheetShift + '">' + ICON.plus + ' Add job</button>' : '') + (staff() ? '' : '<button class="btn small ghost" data-act="print" data-kind="sheet">' + ICON.print + ' Blank sheet</button>') + '</div>';
   return h;
 }
 
@@ -150,6 +154,7 @@ export function render(route) {
   if (sub === 'sidework') return h + side.bookView(route.id, { lists: listsView, leftover: leftoverLists });
   if (sub === 'packet') return pack.render(route, h);
   // The allergen card is Card 3 of the packet: its own screens stay where they were, with Packet lit above them.
+  if (sub === 'allergens' && staff()) return c3.staffView(); // the pages as the kitchen checked them, read only
   if (sub === 'allergens') return route.id === 'preview' ? '<button class="back" data-act="go" data-id="#book/packet">' + ICON.chevL + ' Packet</button>' + c3.previewView() : h + c3.cardView();
   if (sub === 'howto') h += cardsView();
   else h += dayView(route.id);
@@ -179,7 +184,7 @@ export const acts = {
   'go-dsub': (el) => app.go('#book/day' + (el.dataset.id === 'jobs' ? '/jobs' : '')),
   'card-cat': (el) => { cat = el.dataset.id; app.renderView(); },
   'sheet-shift': (el) => { sheetShift = el.dataset.id; app.renderView(); },
-  'print-menu': () => printMenu(),
+  'print-menu': () => { if (!staff()) printMenu(); },
   'list-clear': (el) => { if (!armed(el, 'Clear all ticks?')) return; const ids = tasksOf(el.dataset.id).map((t) => t.id); S.day.ticks = S.day.ticks.filter((x) => ids.indexOf(x) < 0); save('day'); app.renderView(); toast('Ticks cleared.'); },
   'list-copy': async (el) => { const l = B().lists.find((x) => x.id === el.dataset.id); if (l && await copyText(listStatusText(l))) toast('Status copied.'); }
 };

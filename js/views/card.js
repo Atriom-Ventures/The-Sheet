@@ -12,6 +12,7 @@ import { mergeDoc } from '../merge.js';
 import { ALLERGENS, STATUS, MEALS, MEAL_NAME, KINDS, PAGES, DIETS, DIET_IDS, STATES, STATE_NAME, STATE_SAYS, how, conditions, howLines, rowsOf, kitchenOf, notesOf, stampOf, isChecked, setStamp, dropStaleStamp, problems, blocking, openCount, todo, checkRow, wordsFor, schemaOf, emptyCard, MERGE } from '../card3.js';
 import { pageHTML, checkFit, fitWarning, fitKnown, overPx, overPages, hasCard, dietBox } from '../card3pages.js';
 import { setupOn } from '../mode.js';
+import { packChecked } from '../floorpack.js';
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const str = (v) => (v == null || typeof v === 'object' ? '' : String(v));
@@ -126,6 +127,21 @@ export function cardView() {
     h += '<h2 class="sec-h">Notes by allergen</h2><p class="hint">A line for the back page, and questions to ask that aren’t about one row.</p><div class="chips">' + ALLERGENS.map((a) => '<button class="chip" data-act="c3-note" data-id="' + a.id + '">' + esc(a.name) + '</button>').join('') + '</div>';
   } else if (!view) h += '<p class="hint">Tap a row to see it. Rows, diet boxes, shared equipment, notes and Kitchen checked change in setup mode (More → Setup mode). The card’s other words (titles, the routine on the front, the word list for the diet boxes) are changed in the file.</p>';
   h += '<p class="foot-note mono">' + rows.length + ' rows' + (str(d.updated) ? ' · changed ' + esc(fmtRev(str(d.updated).slice(0, 10))) : '') + '</p>';
+  return h;
+}
+
+/* ---------- the card on a floor pack phone ----------
+   Read only: the pages as the kitchen checked them (the pack holds the card only then), with the date and no
+   name. Every page is worked out from the rows, as everywhere (card3pages.js). Nothing to print, edit or fit. */
+export function staffView() {
+  const back = '<button class="back" data-act="go" data-id="#book/packet">' + ICON.chevL + ' Packet</button>', k = hasCard() ? packChecked() : null;
+  if (!k) return back + empty('The allergen card isn’t in the floor pack yet. It joins once the kitchen checks it. Until then, ask expo or the PIC.');
+  const d = M();
+  let h = back + '<div class="c3-state ok"><b>Kitchen checked</b><span>' + esc(fmtRev(k.date)) + '. When the card changes, a newer floor pack replaces this one.</span></div>';
+  PAGES.forEach((p, i) => {
+    h += '<div class="c3-pg-h"><h2>Page ' + (i + 1) + ': ' + esc(p.name) + '</h2></div><div class="c3-frame" role="img" aria-label="' + esc(p.name) + ' page as it prints">' + pageHTML(d, p.id) + '</div>';
+  });
+  setTimeout(scaleFrames, 0);
   return h;
 }
 

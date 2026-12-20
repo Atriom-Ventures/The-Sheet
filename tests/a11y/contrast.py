@@ -19,6 +19,7 @@ def ratio(a, b):
     la, lb = lum(rgb(a)), lum(rgb(b)); hi, lo = max(la, lb), min(la, lb); return (hi+0.05)/(lo+0.05)
 # (foreground, background, minimum, where it's used)
 PAIRS = [
+ ('muted','bg',4.5,'floor pack: “I’m on today” label and Everyone else’s procedure lines'), ('muted','surface',4.5,'floor pack: the “made on” lines and the hints in the pack panels'), ('ink','surface',4.5,'floor pack: what’s in it, the list in More'),
  ('ink','bg',4.5,'body text'), ('ink','surface',4.5,'panels'), ('ink','sunk',4.5,'inputs'),
  ('muted','bg',4.5,'hints on page'), ('muted','surface',4.5,'hints in panels'), ('muted','sunk',4.5,'placeholders/sunk'),
  ('lamp','surface',4.5,'lamp text / links?'), ('lamp','lamp-soft',4.5,'Low pill, notes'), ('on-lamp','lamp',4.5,'buttons on lamp'),

@@ -9,9 +9,10 @@
 
 import { app } from '../app.js';
 import { K, M, edit as stateEdit } from '../state.js';
-import { esc, fmtRev, todayKey, clone, same, withBlanks, $, $$ } from '../util.js';
+import { esc, fmtRev, fmtShort, todayKey, clone, same, withBlanks, $, $$ } from '../util.js';
 import { ICON, seg, empty, openSheet, closeSheet, setSheetBody, toast, armed, announce, field, input, textarea, opts } from '../ui.js';
-import { canWrite } from '../sync.js';
+import { canWrite, appMode } from '../sync.js';
+import { packApproval, packChecked } from '../floorpack.js';
 import * as pk from '../packet.js';
 import { pageHTML, blankPage, sidesOf, SIDE_NAME, measure, loadFonts, cardRev } from '../packetpages.js';
 import * as c3 from '../card3pages.js';
@@ -24,6 +25,8 @@ const ed = () => setupOn() && !ro();
 const VIEW_ONLY = 'View only: your access to the training repo can’t change the packet.';
 const isDay = (v) => /^\d{4}-\d\d-\d\d$/.test(str(v));
 const nameOf = (c) => c.name || 'Untitled card';
+/* A floor pack phone (staff mode) reads the packet: no Print, and approvals as a date alone (packApproval). */
+const staff = () => appMode() === 'staff';
 const routeCard = () => String(app.route.id || '').split('/')[0];
 
 /* Card 3 is the allergen card. It prints with the packet once it's in the new layout (schema 2). */
@@ -87,7 +90,10 @@ function fitBanner(c) {
 }
 
 /* ---------- small pieces ---------- */
-const stateHTML = (c) => (c.approval ? '<span class="pk-state ok">Approved by ' + esc(c.approval.name) + ', ' + esc(fmtRev(c.approval.date)) + '</span>' : '<span class="pk-state draft">Draft</span>');
+const stateHTML = (c) => {
+  if (staff()) { const a = packApproval(c.id); return a ? '<span class="pk-state ok">Approved ' + esc(fmtShort(a.date)) + '</span>' : '<span class="pk-state draft">Draft</span>'; }
+  return c.approval ? '<span class="pk-state ok">Approved by ' + esc(c.approval.name) + ', ' + esc(fmtRev(c.approval.date)) + '</span>' : '<span class="pk-state draft">Draft</span>';
+};
 const swatch = (c) => '<span class="pk-sw" style="background:' + (c.accent ? esc(c.accent) : 'var(--line-strong)') + '" aria-hidden="true"></span>';
 const viewOnlyNote = () => '<p class="note pk-ro"><b>View only.</b> Your access to the training repo can’t change the packet. You can still look at the cards and print them.</p>';
 const undoBar = () => (undo && ed() ? '<div class="sw-undo" role="status"><span>' + esc(undo.text) + '</span><button class="btn small" data-act="pk-undo">Undo</button></div>' : '');
@@ -106,11 +112,21 @@ function homeView() {
       return '<li><button class="card-row pk-row" data-act="pk-open" data-id="' + esc(c.id) + '"><span class="pk-rowh">' + swatch(c) + '<span class="cat">' + withBlanks(c.eyebrow) + '</span></span>' +
         '<span class="c-title">' + withBlanks(nameOf(c)) + '</span><span class="c-why">' + n + (n === 1 ? ' side' : ' sides') + ' · ' + stateHTML(c) + (overOf(c.id).length ? ' <span class="pk-state over">Won’t fit</span>' : '') + '</span></button></li>';
     }).join('') + '</ul>';
-    h += '<div class="row-actions"><button class="btn" data-act="print" data-kind="packet">' + ICON.print + ' Print the packet</button></div>';
+    if (!staff()) h += '<div class="row-actions"><button class="btn" data-act="print" data-kind="packet">' + ICON.print + ' Print the packet</button></div>';
   }
+  if (staff()) return h + staffCard3();
   h += '<div class="row-h"><h2 class="sec-h">Allergen card</h2></div><ul class="card-list pk-list"><li><button class="card-row pk-row" data-act="go" data-id="#book/allergens"><span class="cat">Card 3 · allergen card</span><span class="c-title">Rows, pages and the kitchen check</span>' +
     '<span class="c-why">' + (withCard3() ? 'Prints after Card 2, front and back. Its menu pages print from its own screens.' : 'Card 3 isn’t in the printed packet yet: ' + (c3.hasCard() ? 'the allergen card is still the first layout.' : 'there’s no allergen card yet.')) + '</span></button></li></ul>';
   return h;
+}
+
+/* The allergen card on a staff phone: it opens when the pack holds it as the kitchen checked it, and until then
+   says it isn't in the pack yet (D3). */
+function staffCard3() {
+  const k = c3.hasCard() ? packChecked() : null;
+  return '<div class="row-h"><h2 class="sec-h">Allergen card</h2></div><ul class="card-list pk-list"><li>' + (k
+    ? '<button class="card-row pk-row" data-act="go" data-id="#book/allergens"><span class="cat">Card 3 · allergen card</span><span class="c-title">The menu pages</span><span class="c-why"><span class="pk-state ok">Kitchen checked ' + esc(fmtShort(k.date)) + '</span></span></button>'
+    : '<div class="card-row"><span class="cat">Card 3 · allergen card</span><span class="c-title">Not in the floor pack yet</span><span class="c-why">It joins once the kitchen checks it. Until then, ask expo or the PIC.</span></div>') + '</li></ul>';
 }
 
 /* ---------- a card's screen ---------- */
@@ -131,7 +147,7 @@ function cardView(id) {
   if (ro()) h += viewOnlyNote();
   h += fitBanner(c);
   h += '<div class="row-actions"><button class="btn small" data-act="go" data-id="#book/packet/' + esc(c.id) + '/pages">Pages</button>' +
-    '<button class="btn small" data-act="print" data-kind="pcard" data-id="' + esc(c.id) + '">' + ICON.print + ' Print</button>' +
+    (staff() ? '' : '<button class="btn small" data-act="print" data-kind="pcard" data-id="' + esc(c.id) + '">' + ICON.print + ' Print</button>') +
     (e ? '<button class="btn small" data-act="pk-card" data-id="' + esc(c.id) + '">' + ICON.pencil + ' Name and colour</button>' : '') + '</div>';
   if (e) {
     h += '<div class="row-actions">' + (a ? '<button class="btn small danger" data-act="pk-unapprove" data-id="' + esc(c.id) + '">Take the approval off</button>' : '<button class="btn small" data-act="pk-approve" data-id="' + esc(c.id) + '">' + ICON.check + ' Approve</button>') + '</div>' +
@@ -154,7 +170,7 @@ function pagesView(id) {
   loadFonts(); checkFit();
   const k = known(id), o = overOf(id);
   let h = '<button class="back" data-act="go" data-id="#book/packet/' + esc(c.id) + '">' + ICON.chevL + ' ' + esc(nameOf(c)) + '</button>' + fitBanner(c) +
-    '<div class="row-actions"><button class="btn small" data-act="print" data-kind="pcard" data-id="' + esc(c.id) + '">' + ICON.print + ' Print</button></div>';
+    (staff() ? '' : '<div class="row-actions"><button class="btn small" data-act="print" data-kind="pcard" data-id="' + esc(c.id) + '">' + ICON.print + ' Print</button></div>');
   sidesOf(c).forEach((s) => {
     const px = o.filter((x) => x.side === s).reduce((m, x) => Math.max(m, x.px), 0);
     h += '<div class="c3-pg-h"><h2>' + esc(SIDE_NAME[s]) + '</h2><span class="hint">' + (!k ? 'Checking the fit…' : px > 0 ? '<b class="warn-t">Too long for the sheet</b>' : 'Fits on Letter') + '</span></div>' +

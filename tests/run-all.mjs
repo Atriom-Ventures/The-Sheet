@@ -34,6 +34,7 @@ for (const tz of ZONES) step('Now: today’s sidework, ' + tz, node, [path.join(
 for (const tz of ZONES) step('Training packet, ' + tz, node, [path.join(HERE, 'packet.test.mjs')], { env: { TZ: tz } });
 for (const tz of ZONES) step('Packet screens, ' + tz, node, [path.join(HERE, 'packet-screens.test.mjs')], { env: { TZ: tz } });
 for (const tz of ZONES) step('Floor pack, ' + tz, node, [path.join(HERE, 'floorpack.test.mjs')], { env: { TZ: tz } });
+for (const tz of ZONES) step('Floor pack screens, ' + tz, node, [path.join(HERE, 'staff-screens.test.mjs')], { env: { TZ: tz } });
 step('Shift notes: held, never blocked', node, [path.join(HERE, 'notes.test.mjs')]);
 step('Saves when the app goes to the background', node, [path.join(HERE, 'background.test.mjs')]);
 step('Backups leave out daily and personal data', node, [path.join(HERE, 'backup.test.mjs')]);
@@ -45,6 +46,7 @@ step('Allergen card fits Letter (real browser)', 'python3', [path.join(HERE, 'ca
 step('Packet fits Letter (real browser)', 'python3', [path.join(HERE, 'packet-fit.py')]);
 step('Printing the way a phone does (real browser)', 'python3', [path.join(HERE, 'print-phone.py')]);
 step('Setup mode: Done over a sheet (real browser)', 'python3', [path.join(HERE, 'setup-mode.py')]);
+step('Floor pack at a phone’s width (real browser)', 'python3', [path.join(HERE, 'staff-phone.py')]);
 step('Book, Lead and More at a phone’s width (real browser)', 'python3', [path.join(HERE, 'book-lead-more.py')]);
 step('Every screen draws', node, [path.join(HERE, 'shell.test.mjs')]);
 step('Markup in every shared value, on every screen', node, [path.join(HERE, 'everywhere.test.mjs')]);

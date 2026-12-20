@@ -11,6 +11,7 @@ import * as c3 from './card3pages.js';
 import * as side from './views/side.js';
 import * as pack from './views/pack.js';
 import * as floorpack from './floorpack.js';
+import { appMode } from './sync.js';
 
 let stampText = '';
 /* The printed footer goes into a style rule as a quoted string. Names come from shared files, so quotes,
@@ -73,6 +74,7 @@ export const staleCopies = (log = L().printed) => (Array.isArray(log) ? log : []
 /* ---------- print dialog ---------- */
 const SW = ['swcard', 'swcards', 'swday'];
 export function printWhat(t) {
+  if (appMode() === 'staff') { toast('A floor pack phone doesn’t print.'); return; }
   const info = target(t);
   if (!info) { toast('Nothing to print.'); return; }
   const recent = L().printed.filter((p) => p.where).map((p) => p.where);
@@ -253,5 +255,5 @@ export const acts = {
   'print-go': (el) => go({ kind: el.dataset.kind, id: el.dataset.id || '', drafts: el.dataset.drafts === '1' }),
   'printed-del': (el) => { edit('state', (s) => { s.printed = s.printed.filter((p) => p.id !== el.dataset.id); }); app.render(); toast('Removed from the log.'); },
   // A reprint goes where the old copy went, unless the person types another place: logged there, it replaces it.
-  'printed-reprint': (el) => { const p = L().printed.find((x) => x.id === el.dataset.id); if (p) printWhat({ kind: p.what, id: p.ref, drafts: p.drafts, where: typeof p.where === 'string' ? p.where : '' }); }
+  'printed-reprint': (el) => { const p = L().printed.find((x) => x.id === el.dataset.id); if (p && p.what === 'pack') { if (app.acts['pack-make']) app.acts['pack-make']({ dataset: { where: typeof p.where === 'string' ? p.where : '' } }); return; } if (p) printWhat({ kind: p.what, id: p.ref, drafts: p.drafts, where: typeof p.where === 'string' ? p.where : '' }); }
 };

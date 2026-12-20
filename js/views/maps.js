@@ -10,8 +10,11 @@ import { P, edit, whoAmI } from '../state.js';
 import { esc, uid, todayKey, clone, fmtRev, $ } from '../util.js';
 import { ICON, empty, openSheet, closeSheet, toast, armed, field, input, textarea, opts } from '../ui.js';
 import { markGone } from '../merge.js';
-import { canWrite, connOf } from '../sync.js';
+import { canWrite, connOf, appMode } from '../sync.js';
 import { setupOn } from '../mode.js';
+
+/* A floor pack phone (staff mode) looks at the plans: no Print, nothing about connecting or drawing them. */
+const staff = () => appMode() === 'staff';
 
 /* ---------- reading the file safely ---------- */
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -113,15 +116,16 @@ function versionChips(cur) {
 export function mapsView() {
   const ro = !canWrite('plans'), ed = setupOn() && !ro;
   let h = '';
-  if (!connOf('plans')) h += '<p class="note">Floor plans are kept on this phone only for now. Connect the Training repo in <button class="link inline" data-act="tab" data-id="more">More → Sync</button> to share them and keep them safe.</p>';
+  if (staff()) { /* nothing to connect */ } else if (!connOf('plans')) h += '<p class="note">Floor plans are kept on this phone only for now. Connect the Training repo in <button class="link inline" data-act="tab" data-id="more">More → Sync</button> to share them and keep them safe.</p>';
   else if (ro) h += '<p class="note">View only. Your access to the training repo can’t change the maps, but you can look and print.</p>';
   const v = curV();
+  if (!v && staff()) return h + empty('There are no floor plans in this floor pack.');
   if (!v) return h + empty('No floor plans yet.' + (ed || ro ? '' : ' They’re drawn in setup mode (More → Setup mode).')) + (ed ? '<div class="row-actions"><button class="btn primary" data-act="map-start">' + ICON.plus + ' Start the floor plans</button></div>' : '');
   const st = statusOf(v);
   h += versionChips(v);
   h += '<h2 class="list-h">' + esc(str(v.name) || 'Untitled') + ' <span class="badge">' + STATUS[st] + '</span></h2><p class="when-line">' + esc(verLine(v)) + '</p>';
   if (str(v.note)) h += '<p class="note">' + esc(v.note) + '</p>';
-  h += '<div class="row-actions"><button class="btn small ghost" data-act="print" data-kind="maps" data-id="' + esc(v.id) + '">' + ICON.print + ' Print</button>' +
+  h += '<div class="row-actions">' + (staff() ? '' : '<button class="btn small ghost" data-act="print" data-kind="maps" data-id="' + esc(v.id) + '">' + ICON.print + ' Print</button>') +
     (ed ? '<button class="btn small ghost" data-act="map-draft" data-id="' + esc(v.id) + '">' + ICON.copy + ' New draft from this</button>' : '') +
     (ed && st !== 'live' ? '<button class="btn small" data-act="map-live" data-id="' + esc(v.id) + '">' + ICON.check + (st === 'old' ? ' Use this one again' : ' Use this one now') + '</button>' : '') +
     (ed ? '<button class="btn small ghost" data-act="map-ver-edit" data-id="' + esc(v.id) + '">' + ICON.pencil + ' Name and note</button>' : '') +
@@ -150,7 +154,7 @@ export function roomView(routeId) {
   h += '<h2 class="list-h">' + esc(str(r.name) || 'Room') + (r.closed ? ' <span class="badge">Closed for work</span>' : '') + '</h2>';
   h += '<p class="when-line">' + esc(str(v.name) || 'Untitled') + ' · ' + STATUS[st] + '</p>';
   if (r.closed && str(r.closedNote)) h += '<p class="note">' + esc(r.closedNote) + '</p>';
-  h += '<div class="row-actions"><button class="btn small ghost" data-act="print" data-kind="maps" data-id="' + esc(v.id) + '">' + ICON.print + ' Print</button></div>';
+  if (!staff()) h += '<div class="row-actions"><button class="btn small ghost" data-act="print" data-kind="maps" data-id="' + esc(v.id) + '">' + ICON.print + ' Print</button></div>';
   if (ed && st === 'live') h += '<p class="note">You’re changing the layout in use. Copies printed before today will show as out of date. To plan a remodel, make a draft instead.</p>';
   if (ed && st === 'old') h += '<p class="note">This version isn’t in use anymore.</p>';
   h += '<div class="map-wrap">' + roomSVG(r, { edit: ed, sel, walls: ed && wallMode, corner }) + '</div>';

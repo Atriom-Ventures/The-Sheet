@@ -30,6 +30,7 @@ if (!MODE) {
     T.check(out.broke.length === 0, 'no screen fell over' + (out.broke.length ? ': ' + out.broke.slice(0, 5).join(', ') : ''));
     if (mode.startsWith('staff')) T.check(out.staff === true && out.pack === true, 'the phone opened the pack and ran as a staff phone, with the allergen card and the approved packet in it');
     if (mode === 'text') {
+      T.check(out.previewed === true, 'See it as staff started, and every screen was drawn in it');
       T.check(out.links.web === 1 && out.links.script === 0 && out.links.shown, 'a book link opens only when it’s a web address; anything else shows as plain words');
       T.check(!/[\n\r"\\]/.test(out.stamp.inside) && /^@page\{@bottom-left\{content:"[^"]*";font:8pt monospace;color:#444\}\}$/.test(out.stamp.css), 'a name with quotes or a line break can’t break out of the printed footer’s style rule');
     }
@@ -134,6 +135,15 @@ if (!MODE) {
     for (const h of routes) { await go(h); view(h + ' (staff)'); }
     setSetup(true); // it can't, on a staff phone: the screens draw as in daily mode
     for (const h of routes) { await go(h); view(h + ' (staff, setup mode asked for)'); }
+    // Now for each position picked, with Everyone else open and the picked tasks ticked, and the Floor pack's own screens.
+    for (const p of (S.side.local.positions || [])) {
+      await go('#now'); try { app.acts['pick-pos'](fake({ id: p.id })); app.acts['now-fold'](fake({ id: 'others' })); } catch (e) { /* soaked id */ }
+      app.renderView(); view('now, ' + p.id + ' picked (staff)');
+      (S.side.local.tasks || []).slice(0, 3).forEach((t) => { try { app.acts['tick'](fake({ id: 'sw:' + t.id })); } catch (e) { /* soaked */ } });
+      app.renderView(); view('now, ' + p.id + ' ticked (staff)');
+    }
+    try { app.acts['pick-pos'](fake({ id: '' })); } catch (e) { /* none */ }
+    await go('#more'); view('more (staff)');
     await go('#book/howto'); (B().cards || []).forEach((c) => sheet('open-card', { id: c.id }));
     await go('#book/sidework'); (S.side.local.tasks || []).forEach((t) => sheet('sw-how', { id: t.id }));
     await go('#book/allergens'); (S.menu.local.rows || []).forEach((r) => sheet('c3-row', { id: r.id }));
@@ -156,6 +166,20 @@ if (!MODE) {
   routes.push('#book/packet');
   (B().lists || []).forEach((l) => routes.push('#book/list/' + l.id));
   for (const h of routes) { await go(h); view(h); }
+  let previewed = false;
+  // See it as staff: the same screens, drawn in the preview from the soaked phone's own pack, with its bar.
+  {
+    const fpk = await import(path.join(dir, 'js/floorpack.js')), sy2 = await import(path.join(dir, 'js/sync.js'));
+    await go('#more'); view('more, Floor pack panel');
+    const st = await fpk.startPreview();
+    if (st && st.ok !== false && fpk.previewing()) {
+      previewed = true;
+      for (const p of (S.side.local.positions || [])) { await go('#now'); try { app.acts['pick-pos'](fake({ id: p.id })); app.acts['now-fold'](fake({ id: 'others' })); } catch (e) { /* soaked id */ } app.renderView(); view('now, ' + p.id + ' picked (preview)'); }
+      for (const h of routes) { await go(h); view(h + ' (preview)'); }
+      view('preview, ' + sy2.appMode());
+      fpk.endPreview(); app.renderView();
+    }
+  }
   setSetup(true);
   for (const h of routes) { await go(h); view(h + ' (setup mode)'); }
   await go('#book/map/' + v0.id + '/' + v0.rooms[0].id);
@@ -282,6 +306,6 @@ if (!MODE) {
     const css = pr.stampCSS('Book "one"\\ · Plans: Main\n}}body{display:none} · Rev 1');
     stamp = { css, inside: css.slice(css.indexOf('content:"') + 9, css.lastIndexOf('";font')) };
   }
-  process.stdout.write(JSON.stringify({ mode: MODE, screens, seen, raw, broke, links, stamp }));
+  process.stdout.write(JSON.stringify({ mode: MODE, screens, seen, raw, broke, links, stamp, previewed }));
   process.exit(0);
 }

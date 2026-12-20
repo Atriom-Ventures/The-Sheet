@@ -13,7 +13,7 @@ const ME = fileURLToPath(import.meta.url);
 if (!process.argv[2]) {
   const out = outDir();
   let bad = 0;
-  for (const mode of ['full', 'inv', 'none', 'printed', 'lists']) {
+  for (const mode of ['full', 'inv', 'none', 'printed', 'lists', 'staff', 'preview']) {
     console.log('\n== ' + mode);
     const r = spawnSync(process.execPath, [ME, mode], { stdio: 'inherit', env: Object.assign({}, process.env, { THE_SHEET_TEST_OUT: out }) });
     if (r.status !== 0) bad++;
@@ -42,11 +42,23 @@ globalThis.history = { replaceState: (a, b, h) => { hash = h; }, pushState() {},
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: 'test', platform: 'Linux', maxTouchPoints: 0, onLine: false, storage: null } });
 globalThis.fetch = async () => { throw new TypeError('offline'); };
 
-const name = { full: 'F', inv: 'I', none: 'N', printed: 'LinkP', lists: 'LinkL' }[mode];
+const name = { full: 'F', inv: 'I', none: 'N', printed: 'LinkP', lists: 'LinkL', staff: 'S', preview: 'V' }[mode];
 const dir = makePhone(name, outDir());
 // An old link the app is opened with: a bookmark, a link in a note, or a link tapped in another app.
 const LINK = { printed: ['#lead/printed', '#more/printed', 'printed-copies', 'More’s Printed copies'], lists: ['#book/lists', '#book/sidework/checklists', 'sw-checklists', 'the checklists at the end of Sidework'] }[mode];
-globalThis['__mem_' + name] = mode === 'full' || LINK ? fullPhone() : mode === 'inv' ? invPhone() : {};
+let packText = '';
+if (mode === 'staff') {
+  // A lead's phone makes the pack; the phone being tested opens it.
+  const mem = fullPhone();
+  globalThis.__mem_SMaker = mem;
+  const maker = makePhone('SMaker', outDir());
+  const ms = await import(path.join(maker, 'js/state.js')); await ms.load();
+  const mc3 = await import(path.join(maker, 'js/card3.js')), mpk = await import(path.join(maker, 'js/packet.js'));
+  mc3.setStamp(ms.S.menu.local, 'Chef', '2026-01-10', 'AA');
+  (ms.S.packet.local.cards || []).forEach((c) => mpk.approve(c.id, 'Sam', '2026-01-10'));
+  packText = JSON.stringify((await import(path.join(maker, 'js/floorpack.js'))).makePack());
+}
+globalThis['__mem_' + name] = mode === 'full' || mode === 'preview' || LINK ? fullPhone() : mode === 'staff' ? {} : mode === 'inv' ? invPhone() : {};
 if (LINK) hash = LINK[0];
 
 const errors = [];
@@ -54,6 +66,9 @@ const origErr = console.error; console.error = (...a) => { errors.push(a.map(Str
 await import(path.join(dir, 'js/main.js'));
 await new Promise((r) => setTimeout(r, 300));
 const { appMode } = await import(path.join(dir, 'js/sync.js'));
+const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+if (mode === 'staff') { await (await import(path.join(dir, 'js/views/more.js'))).importText(packText); await wait(60); }
+if (mode === 'preview') { T.check(!!(await (await import(path.join(dir, 'js/floorpack.js'))).startPreview()).ok, 'See it as staff starts'); location.hash = '#now'; await wait(60); }
 if (LINK) {
   const v = mk('view').innerHTML;
   T.check(location.hash === LINK[1] && v.includes('id="' + LINK[2] + '"') && !/Something went wrong/.test(v), 'opened at ' + LINK[0] + ': the address is now ' + location.hash + ', and the screen has ' + LINK[3]);
@@ -62,9 +77,9 @@ if (LINK) {
   T.check(!errors.length, 'no console errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
   T.done();
 }
-T.check(appMode() === mode, 'mode is ' + appMode());
+T.check(appMode() === (mode === 'preview' ? 'staff' : mode), 'mode is ' + appMode());
 const tabs = (mk('nav-in').innerHTML.match(/data-id="(\w+)"/g) || []).map((x) => x.slice(9, -1));
-T.check(mode === 'inv' ? tabs.join() === 'count,more' : tabs.length === 5, 'tabs: ' + tabs.join(', '));
+T.check(mode === 'inv' ? tabs.join() === 'count,more' : mode === 'staff' || mode === 'preview' ? tabs.join() === 'now,book,more' : tabs.length === 5, 'tabs: ' + tabs.join(', '));
 for (const h of ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/map/v-now/r-main', '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan', '#book/packet', '#book/packet/k-start', '#book/packet/k-when', '#book/packet/k-when/pages', '#book/packet/k-start/pages', '#book/packet/not-a-card', '#book/packet/not-a-card/pages']) {
   location.hash = h;
   await new Promise((r) => setTimeout(r, 10));
@@ -73,6 +88,16 @@ for (const h of ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#c
   const broke = /Something went wrong/.test(v);
   T.check(v.length > 50 && !broke, h.padEnd(15) + ' → ' + where + (broke ? ': ' + v.slice(0, 200) : ''));
   T.check(/<h1 class="sr" id="screen-h"/.test(v) && / · The Sheet$/.test(document.title), '   has a page heading and title (' + document.title + ')');
+}
+if (mode === 'staff' || mode === 'preview') {
+  // The routes that aren't the staff's land on Now, with Now's tab lit; Book and More keep theirs.
+  for (const [h, tab] of [['#count', 'now'], ['#count/order', 'now'], ['#lead', 'now'], ['#lead/crew', 'now'], ['#quick', 'now'], ['#now', 'now'], ['#book', 'book'], ['#book/packet', 'book'], ['#book/maps', 'book'], ['#more', 'more']]) {
+    location.hash = h; await wait(10);
+    const on = (/class="nav-b on"[^>]*data-id="(\w+)"/.exec(mk('nav-in').innerHTML) || [])[1];
+    T.check(on === tab && (tab !== 'now' || /Your sidework/.test(mk('view').innerHTML)), h.padEnd(13) + ' lights ' + tab + (tab === 'now' ? ' and draws Now' : ''));
+  }
+  T.check(mode === 'preview' ? /id="preview-bar"/.test(mk('setup-root').innerHTML) && /data-act="preview-done"/.test(mk('setup-root').innerHTML) : mk('setup-root').innerHTML === '', mode === 'preview' ? 'the preview’s bar, with Done, is under the header' : 'a staff phone has no bar');
+  T.check(!/data-id="(count|lead)"/.test(mk('nav-in').innerHTML), 'no Count or Lead tab');
 }
 if (mode === 'inv') T.check(!/data-id="(now|book|lead)"/.test(mk('nav-in').innerHTML), 'count-only phone never shows Now, Book or Lead');
 if (mode === 'full') {
@@ -84,7 +109,7 @@ if (mode === 'full') {
     T.check(mk('view').innerHTML.includes('>Book: Packet</h1>') && want.test(mk('view').innerHTML) && / · The Sheet$/.test(document.title) && document.title.startsWith('Book: Packet'), h.padEnd(30) + ' draws the packet, under its own heading');
   }
 }
-if (mode !== 'none') {
+if (mode === 'full' || mode === 'inv') {
   // Items: a line's panel, and the size opening how it's counted.
   const { app } = await import(path.join(dir, 'js/app.js'));
   const { setSetup } = await import(path.join(dir, 'js/mode.js'));
@@ -104,7 +129,7 @@ if (mode !== 'none') {
   const ov = mk('view').innerHTML;
   T.check(/Nothing is flagged yet/.test(ov) && /data-act="go" data-id="#count"/.test(ov) && !/Something went wrong/.test(ov), 'Order: removing the last line leaves the empty list, with a way to Count');
 }
-T.check(/Not connected|Synced|Changes|Sync problem|Connected|Syncing/.test(mk('top-in').innerHTML), 'status chip shows');
+T.check(/Not connected|Synced|Changes|Sync problem|Connected|Syncing|Floor pack/.test(mk('top-in').innerHTML), 'status chip shows');
 console.error = origErr;
 T.check(!errors.length, 'no console errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
 T.done();

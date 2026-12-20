@@ -64,6 +64,7 @@ const twice = (a, data) => { const el = fake(data); app.acts[a](el); app.acts[a]
 const ed = async (h) => { const v = await go(h); setSetup(true); return view() || v; }; // the packet's editors are setup mode's (mode.js)
 
 console.log('\n1. Book → Packet');
+S.menu.local.schema = 1; // the allergen card in its first layout, until section 7 says otherwise
 let v = await go('#book/packet');
 check(/data-act="go-sub" data-id="packet" aria-pressed="true"/.test(v) && !/data-id="allergens"/.test(v), 'the Allergens segment is now Packet, and it’s the one lit');
 check(order(v, 'Starter card', 'Second card'), 'the cards, in the file’s order');
@@ -464,6 +465,7 @@ act('print-go', { kind: 'packet' });
 pr = mk('print-root').innerHTML;
 check(count(pr, /<section class="c3-page" data-page="(front|back)"/g) === 2 && order(pr, 'data-card="k-when" data-side="back"', 'data-page="front"', 'data-page="back"') && !/data-page="LD"|data-page="B"/.test(pr), 'the allergen card’s front and back follow Card 2, and its menu pages stay on its own print');
 check(L().printed.length === n1 + 3 && L().printed.slice(n1).map((x) => x.what).join() === 'pcard,pcard,card3', 'the packet logs each card on its own, and the allergen card too (so its copy can go out of date)');
+check(/Reading the menu pages/.test(pr) && /class="c3-dbox veg yes"/.test(pr) && /<span class="c3-dlab gf">GLUTEN-FREE<\/span>/.test(pr) && /class="c3-rulebox"/.test(pr), 'the allergen card in the packet is the redesign: its front reads the diet boxes, its back the three rules');
 v = await go('#book/packet');
 check(!/isn’t in the printed packet/.test(v) && /Card 3/.test(v), 'and Book → Packet stops saying it’s missing');
 S.menu.local.schema = 1;

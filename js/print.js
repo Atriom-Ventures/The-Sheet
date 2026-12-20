@@ -7,7 +7,7 @@ import { esc, fmt12, toMin, todayKey, fmtRev, fmtShort, joinAnd, uid, $ } from '
 import { openSheet, closeSheet, toast, field, input, ICON } from './ui.js';
 import { PLACES, FREQS, freqOf, byName, perCaseOf, smallUnit, unitWord } from './stock.js';
 import * as maps from './views/maps.js';
-import * as c3 from './views/card.js';
+import * as c3 from './card3pages.js';
 import * as side from './views/side.js';
 import * as pack from './views/pack.js';
 

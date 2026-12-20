@@ -24,7 +24,7 @@ The app always opens in **daily mode**. It records the day and has no editors on
 - Counting, flagging and ordering, and marking an order received.
 - Printing, and the search and filters for looking things up.
 
-**Setup mode** is for changing how things are done: checklists, cards, the day and its jobs, the sidework plan (tasks, procedures, positions, lineups, Plan a day), floor plans, the training packet, the allergen card's rows and Kitchen checked, and inventory items, sections, products and How often. Deleting saved counts and orders is setup too. More's settings stay where they are.
+**Setup mode** is for changing how things are done: checklists, cards, the day and its jobs, the sidework plan (tasks, procedures, positions, lineups, Plan a day), floor plans, the training packet, the allergen card's rows, diet boxes and Kitchen checked, and inventory items, sections, products and How often. Deleting saved counts and orders is setup too. More's settings stay where they are.
 
 - **Turning it on:** More → Setup mode → Turn on. A [bracket] blank in Follow-ups turns it on too, and opens that blank's editor.
 - **While it's on,** a bar under the header of every screen says "Setup mode · Changes save as you go · Done". The quick view has no header, so no bar. A copy of the bar sits over the dimmed background when a sheet is open, so Done is always in reach.
@@ -115,19 +115,23 @@ Tables move by dragging, or with the arrow buttons (no dragging needed, WCAG 2.5
 
 ## Allergen card
 
-Book → Packet → Card 3 (the old link `#book/allergens` still opens it). One file, `card3.json`, holds a set of menu rows: dishes, sides, and the sauces, toppings and parts that go with them. Each row says which meals it's on, what goes out with it, its vegetarian, gluten-free and dairy-free marks, and its allergens. Each allergen on a row has a status:
+Book → Packet → Card 3 (the old link `#book/allergens` still opens it). One file, `card3.json` (schema 2, the redesign), holds a set of menu rows: dishes, sides, and the sauces, toppings and parts that go with them. Each row says which meals it's on, what goes out with it, its allergens and its three diet boxes. Each allergen on a row has a status:
 
 - **In it, can't be left out.** Solid chip; listed on the back page.
-- **In it as served, can be made without.** Solid chip; the back page says what to leave off.
+- **In it as served, can be made without.** Solid chip; the back page says what to leave off (or lists it under Ask when nothing says what).
 - **Ask** (not confirmed) and **Ask, check the label** (packaged). Dashed chip with a question mark: treat as in it.
 
-Shared equipment (a fryer, a flat-top) is its own list: what it carries, and which rows use it. Those rows get its chip, and the back page lists it under each allergen it carries.
+**The diet boxes** (vegetarian, gluten-free, dairy-free) are promises, and each has four states: **Yes** (as served, solid), **Ask for it** (outlined, with the words to say, at most two conditions), **Ask** (not confirmed, dashed) and **blank** (don't promise it). One set of boxes holds for every meal. A box that breaks a rule (gluten-free Yes on a dish with gluten, or from a fryer that carries it; words that don't go with "Ask for it"; more than two conditions; an old lunch-only or dinner-only mark from the first layout) prints as Ask and is flagged on its row until someone fixes it. The checks are the redesign's `validate.py`, plus one: a Yes promises the plate as served, so what goes out with it counts too.
 
-The four Letter pages are worked out from the rows every time they're shown: the guide, the back page ("can't leave it out", by allergen across all menus), and a menu page each for breakfast and for lunch and dinner. Nothing is typed onto a page, so a menu change is one edit and no page can disagree with another. The app holds the layout only; every word about a menu comes from the file.
+Shared equipment (a fryer, a flat-top, a toaster) is its own list: what it carries, which rows use it, and the words a gluten-free box uses to keep a dish off it. Those rows get its chip, and the back page lists it under each allergen it carries.
 
-Editing the rows, shared equipment and Kitchen checked is setup mode's; looking and printing are daily. **Kitchen checked** is a name and a date tied to a fingerprint of everything the kitchen looked at. Change any row, any shared equipment or any word, on any phone or by hand in the file, and the fingerprint no longer matches: every page prints "Draft · kitchen to check" until someone checks it again. Undoing the change doesn't bring the check back. It's a guard against drift, not a signature: someone who edits the file by hand on purpose could forge it.
+The five Letter pages are worked out from the rows every time they're shown: the front (what each allergen is, and how to read the menu pages), the back ("can't leave it out", by allergen across all menus), and a menu page each for breakfast, lunch and dinner, for expo: the three boxes first, then the dish and its chips, then the sauces and add-ons at the foot. Nothing is typed onto a page, so a menu change is one edit and no page can disagree with another. The app holds the layout only; every word about a menu, the word list for the boxes included, comes from the file. Ink everywhere; green, orange-brown and blue only for the three boxes.
 
-If two phones change the same row's allergens between syncs, every entry from both is kept (the ordinary merge would keep one phone's list), the card screen names the rows to check, and the card can't be marked checked until someone has.
+Editing is setup mode's; looking and printing are daily. A row's editor takes a dish in the kitchen slip's order: name and meals, its allergens (a button each), shared equipment, what goes out with it, then the three boxes, each a four-way pick, with "Ask for it" opening a words field and the card's words as taps. The checks show at each box as you go. A dish saves half-finished (allergens still Ask, boxes still blank) but never with a box that breaks a rule. Fields the app doesn't know are kept. **Kitchen checked** is a name and a date tied to a fingerprint of everything the kitchen looked at, the boxes and their words included. Change any row, any shared equipment or any word, on any phone or by hand in the file, and the fingerprint no longer matches: every page prints "Draft · kitchen to check" until someone checks it again. Undoing the change doesn't bring the check back, and a box that breaks a rule keeps it from being checked at all. It's a guard against drift, not a signature: someone who edits the file by hand on purpose could forge it.
+
+If two phones change the same row's allergens between syncs, every entry from both is kept (the ordinary merge would keep one phone's list). A diet box two phones changed to different things, or one changed and the other changed its words, goes blank. Either way the card screen names the rows to check, and the card can't be marked checked until someone has.
+
+More → Import a file takes a card file as it is, with Kitchen checked clear. A first-layout file (schema 1) still imports; its old marks read as Ask until someone picks each one, and the packet leaves Card 3 out until the card is schema 2.
 
 The card screen measures the pages with the app's own fonts and warns when one has grown past the bottom of the sheet, before printing too. Print with Letter paper, margins None, scale 100%. A view-only key can look and print.
 

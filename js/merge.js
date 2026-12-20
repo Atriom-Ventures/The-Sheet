@@ -155,6 +155,7 @@ function mergeGone(base, local, remote) {
   return out;
 }
 
+/* opts: prefer, note, join and blank (above), and after(base, local, remote, { doc, conflicts }). */
 export function mergeDoc(base, local, remote, opts) {
   const conflicts = [];
   if (local == null) return { doc: dropGone(clone(remote)), conflicts };
@@ -171,7 +172,11 @@ export function mergeDoc(base, local, remote, opts) {
       KEPT.forEach((id) => { delete marks[id]; });
       if (Object.keys(marks).length) { doc[GONE] = marks; dropGone(doc); }
     }
-    return { doc, conflicts };
+    const out = { doc, conflicts };
+    // A file's own rule across fields, after the field-by-field merge (the allergen card: a diet box and its
+    // words are one promise). It may change the merged doc and its notes.
+    if (opts && typeof opts.after === 'function') opts.after(base, local, remote, out);
+    return out;
   } finally { PREFER = 'phone'; NOTE = ''; KEPT = new Set(); JOIN = null; BLANK = null; }
 }
 

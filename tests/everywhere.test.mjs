@@ -122,10 +122,23 @@ if (!MODE) {
   M.kitchen.forEach((k) => sheet('c3-kit', { id: k.id }));
   ['fish', 'dairy', 'gluten', 'nuts'].forEach((a) => sheet('c3-note', { id: a }));
   sheet('c3-stamp');
+  // The diet boxes' editor: every box of every row picked as "ask for it" (its words field and the taps from the
+  // card's words), then a word tapped in.
+  for (const r of M.rows) {
+    if (!r || typeof r.id !== 'string') continue;
+    for (const k of ['veg', 'gf', 'df']) {
+      mk('sheet-b').innerHTML = '';
+      try { app.acts['c3-row'](fake({ id: r.id })); app.acts['c3-diet'](fake({ k, id: 'opt' })); scan('diet box ' + k, mk('sheet-b').innerHTML); app.acts['c3-word'](fake({ k, w: 'w' + MARK })); } catch (e) { /* soaked id */ }
+      scan('diet box words ' + k, mk('sheet-b').innerHTML);
+    }
+  }
   setSetup(false); app.renderView();
   M.rows.slice(0, 6).forEach((r) => sheet('c3-row', { id: r.id }));
   const pages = await import(path.join(dir, 'js/card3pages.js')), c3 = await import(path.join(dir, 'js/card3.js'));
   scan('card pages', pages.allPages(M));
+  for (const id of ['front', 'back', 'B', 'L', 'D']) scan('card page ' + id, pages.pageHTML(M, id));
+  pages.setFit({ front: 30, D: 12 }); await go('#book/allergens'); view('card, pages too long'); await go('#book/allergens/preview'); view('card pages, too long'); sheet('print', { kind: 'card3' });
+  const sch0 = M.schema; M.schema = 1; await go('#book/allergens'); view('card, first layout'); sheet('print', { kind: 'card3' }); M.schema = sch0;
   c3.setStamp(M, 'Chef' + MARK, '2026-01-10', 'AA' + MARK); app.renderView(); view('card, kitchen checked'); scan('card pages, checked', pages.allPages(M)); sheet('c3-stamp');
   M.rows[0].name += 'x'; M.checkedBefore = { name: 'Chef' + MARK, date: '2026-01-10' + MARK }; app.renderView(); view('card, changed since the check');
   await go('#count/items');

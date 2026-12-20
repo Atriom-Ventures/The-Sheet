@@ -14,9 +14,8 @@ import { ICON, seg, empty, openSheet, closeSheet, setSheetBody, toast, armed, an
 import { canWrite } from '../sync.js';
 import * as pk from '../packet.js';
 import { pageHTML, blankPage, sidesOf, SIDE_NAME, measure, loadFonts, cardRev } from '../packetpages.js';
-import { pageHTML as c3Page } from '../card3pages.js';
+import * as c3 from '../card3pages.js';
 import { liveId, findV, roomsOf } from './maps.js';
-import * as c3 from './card.js';
 import { setupOn, setSetup } from '../mode.js';
 
 const str = (v) => (v == null || typeof v === 'object' ? '' : String(v));
@@ -417,7 +416,7 @@ export function printHTML(t) {
     h += sides.map((s) => pageHTML(c, s)).join('');
     if (sides.length === 1 && t.blank) h += blankPage(c);
   });
-  if (t.kind === 'packet' && withCard3()) h += c3Page(M(), 'front') + c3Page(M(), 'back');
+  if (t.kind === 'packet' && withCard3()) h += c3.pageHTML(M(), 'front') + c3.pageHTML(M(), 'back');
   return h;
 }
 

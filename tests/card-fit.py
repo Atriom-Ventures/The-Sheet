@@ -1,5 +1,5 @@
-# The allergen card in a real browser: do the four pages fit on Letter paper with the fonts the app
-# ships, does the app say so when one doesn't, and does it print as exactly four sheets?
+# The allergen card in a real browser: do the five pages (front, back, Breakfast, Lunch, Dinner) fit on Letter
+# paper with the fonts the app ships, does the app say so when one doesn't, and does it print as exactly five sheets?
 # Needs Chrome and Playwright for Python. Exits 2 (skipped) when they aren't there. Made-up data only.
 import json, os, re, subprocess, sys, socket, time
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -14,7 +14,7 @@ if not CHROME:
 seed = json.loads(subprocess.run(['node', '-e', "import('./tests/lib/fixtures.mjs').then(m => console.log(JSON.stringify(m.fullPhone({ clash: false }))))"], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
 long_seed = json.loads(json.dumps(seed))
 for i in range(30):
-    long_seed['menu']['local']['rows'].append({'id': 'm-extra-%d' % i, 'name': 'Extra Dish %d' % i, 'kind': 'dish', 'meals': ['D'], 'allergens': [{'a': 'egg', 's': 'in'}]})
+    long_seed['menu']['local']['rows'].append({'id': 'm-extra-%d' % i, 'name': 'Extra Dish %d' % i, 'kind': 'dish', 'meals': ['D'], 'allergens': [{'a': 'egg', 's': 'opt', 'from': 'the sauce'}]})
 
 s = socket.socket(); s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]; s.close()
 server = subprocess.Popen([sys.executable, '-m', 'http.server', str(port), '--bind', '127.0.0.1'], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -34,7 +34,7 @@ def open_app(browser, data, errors):
     page.goto(base + 'manifest.webmanifest'); page.evaluate(PUT, data)
     page.goto(base + 'index.html#book/allergens/preview')
     for _ in range(150):  # the app's rules don't allow scripts from strings, so ask from outside until it's ready
-        if page.evaluate("document.querySelectorAll('.c3-frame').length === 4 && !/Checking the fit/.test(document.querySelector('#view').textContent)"): break
+        if page.evaluate("document.querySelectorAll('.c3-frame').length === 5 && !/Checking the fit/.test(document.querySelector('#view').textContent)"): break
         page.wait_for_timeout(100)
     return ctx, page
 try:
@@ -47,18 +47,23 @@ try:
         print('\n1. The sample card fits')
         ctx, page = open_app(b, seed, errors)
         txt = page.inner_text('#view')
-        check(txt.count('Fits on Letter') == 4 and 'Too long' not in txt, 'all four pages say they fit')
+        check(txt.count('Fits on Letter') == 5 and 'Too long' not in txt, 'all five pages say they fit')
         check(page.locator('.c3-frame.over').count() == 0 and page.locator('.banner.warn').count() == 0, 'no warning shown')
         box = page.evaluate("(() => { const f = document.querySelector('.c3-frame'), g = f.querySelector('.c3-page').getBoundingClientRect(), r = f.getBoundingClientRect(); return [Math.round(g.width), Math.round(r.width), Math.round(g.height), Math.round(r.height)]; })()")
         check(abs(box[0] - box[1]) <= 2 and abs(box[2] - box[3]) <= 3, 'each page is shrunk to the width of the phone, whole (%s)' % box)
         fonts = page.evaluate("[...document.fonts].filter(f => f.status === 'loaded').map(f => f.family.replace(/\"/g, '') + ' ' + f.weight)")
         check(all(f in fonts for f in ['Atkinson Hyperlegible 400', 'Atkinson Hyperlegible 700', 'IBM Plex Mono 600', 'Sofia Sans Extra Condensed 800']), 'measured with the fonts that ship with the app')
-        # Print it: the pages go to paper as exactly four Letter sheets.
-        page.evaluate("import('./js/views/card.js').then(c => { document.querySelector('#print-root').innerHTML = c.printHTML(); document.body.classList.add('printing'); })")
+        # The diet boxes in their colours: green, orange-brown and blue, and nothing else on a food page uses them.
+        cols = page.evaluate("(() => { const f = document.querySelectorAll('.c3-frame')[3]; const g = (s, p) => { const e = f.querySelector(s); return e ? getComputedStyle(e)[p] : null; }; return [g('.c3-dh.veg', 'backgroundColor'), g('.c3-dh.gf', 'backgroundColor'), g('.c3-dh.df', 'backgroundColor'), g('.c3-dbox.gf.opt', 'borderTopColor'), g('.c3-dbox.veg.yes', 'backgroundColor'), g('.c3-dbox.df.ask', 'borderTopStyle')]; })()")
+        check(cols == ['rgb(27, 98, 56)', 'rgb(184, 92, 0)', 'rgb(29, 79, 156)', 'rgb(184, 92, 0)', 'rgb(27, 98, 56)', 'dashed'], 'the diet columns and boxes in the style guide’s colours: solid, outlined, dashed (%s)' % cols)
+        ink = page.evaluate("(() => { const ok = new Set(['rgb(21, 32, 42)', 'rgb(61, 72, 82)', 'rgb(85, 98, 109)', 'rgb(255, 255, 255)']); const bad = []; document.querySelectorAll('.c3-frame .c3-page *').forEach((e) => { if (e.closest('.c3-dbox,.c3-dh,.c3-dlab')) return; const c = getComputedStyle(e).color; if (!ok.has(c)) bad.push(e.className + ' ' + c); }); return bad.slice(0, 5); })()")
+        check(not ink, 'every other word on the pages is ink or its greys: no accent colour on Card 3' + (': ' + str(ink) if ink else ''))
+        # Print it: the pages go to paper as exactly five Letter sheets.
+        page.evaluate("import('./js/card3pages.js').then(c => { document.querySelector('#print-root').innerHTML = c.printHTML(); document.body.classList.add('printing'); })")
         page.wait_for_timeout(300)
         pdf = page.pdf(prefer_css_page_size=True, print_background=True)
         n = len(re.findall(rb'/Type\s*/Page(?![s\w])', pdf)); media = re.search(rb'/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)', pdf)
-        check(n == 4, 'prints as 4 sheets, one per page (got %d)' % n)
+        check(n == 5, 'prints as 5 sheets, one per page (got %d)' % n)
         check(bool(media) and abs(float(media.group(1)) - 612) < 1 and abs(float(media.group(2)) - 792) < 1, 'on Letter paper')
         # The pages are drawn edge to edge at full Letter size, so the printed sheet must add no margin of its own.
         rule = page.evaluate("(() => { for (const sh of document.styleSheets) for (const r of sh.cssRules) if (r.constructor.name === 'CSSPageRule' && r.selectorText === 'card') return [r.style.margin, r.style.size]; return null; })()")
@@ -71,8 +76,8 @@ try:
         ctx, page = open_app(b, long_seed, errors)
         txt = page.inner_text('#view')
         check('Too long for the sheet' in txt and page.locator('.c3-frame.over').count() >= 1, 'the page that overflows is marked')
-        check(page.locator('.banner.warn').count() == 1 and 'Lunch and dinner' in page.inner_text('.banner.warn') and 'cut off' in page.inner_text('.banner.warn'), 'a warning names the page and says the bottom would be cut off')
-        check(txt.count('Fits on Letter') >= 2, 'pages that still fit say so')
+        check(page.locator('.banner.warn').count() == 1 and 'Dinner' in page.inner_text('.banner.warn') and 'Lunch' not in page.inner_text('.banner.warn') and 'cut off' in page.inner_text('.banner.warn'), 'a warning names the page (Dinner, where the rows went) and says it would be cut off')
+        check(txt.count('Fits on Letter') == 4, 'the four pages that still fit say so')
         page.click('button[data-act="print"][data-kind="card3"]'); page.wait_for_selector('#sheet-root .sheet')
         check('Won’t fit' in page.inner_text('#sheet-root') and 'draft' in page.inner_text('#sheet-root'), 'the print sheet warns before printing, and says it prints as a draft')
         page.goto(base + 'index.html#book/allergens'); page.wait_for_selector('.c3-state')

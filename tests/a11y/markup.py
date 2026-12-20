@@ -57,7 +57,10 @@ for f in sorted(glob.glob(os.path.join(d, '*.html'))):
         vis = text_of(el)
         if vis and len(vis) > 1 and vis.lower() not in el.get('aria-label').lower(): issues['aria-label hides visible text (2.5.3)'].append(f'{name}: "{vis}" vs "{el.get("aria-label")}"')
     heads = [int(h.tag[1]) for h in doc.xpath('//h1|//h2|//h3|//h4|//h5|//h6')]
-    if heads and not name.startswith('sheet') and name != '_shell' and 1 not in heads: issues['no h1 on screen (page heading)'].append(name)
+    # A printout is paper, hidden on screen until it prints, so it has no page heading of its own (its pages'
+    # headings, the allergen card's say, start at the screen's next level down). Every other rule still applies.
+    paper = name.endswith('-printout')
+    if heads and not name.startswith('sheet') and name != '_shell' and not paper and 1 not in heads: issues['no h1 on screen (page heading)'].append(name)
     # clickable non-buttons
     # (an aria-hidden backdrop is fine: it's a mouse/touch shortcut, and the sheet has a real Close button)
     for el in doc.xpath('//*[@data-act][not(self::button)][not(self::a)][not(self::input)][not(self::select)][not(@role)][not(@aria-hidden="true")]'):

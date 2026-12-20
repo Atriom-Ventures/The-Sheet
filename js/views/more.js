@@ -6,7 +6,7 @@ import { esc, ago, todayKey, fmtShort, fmtRev, downloadFile, shareFile, pickFile
 import { ICON, empty, toast, armed, field, input, opts } from '../ui.js';
 import { syncAll, testConnection, configured, isSyncing, FILES, conn, bookConfigured, invConfigured, connConfigured, SETTING, repoLabel, appMode, iosBrowserTab, perm, canWrite } from '../sync.js';
 import { persist, persisted } from '../db.js';
-import { isCard } from '../card3.js';
+import { isCard, readCard } from '../card3.js';
 import { isStale, replacedBy } from '../print.js';
 import { readPlan, replacePlan, KINDS as SIDE_KINDS } from '../sidework.js';
 import { readPacket, replacePacket, isPacket, cards as packetCards } from '../packet.js';
@@ -261,8 +261,17 @@ export async function importText(text) {
     const d = clone(j); delete d.type; S.plans.local = d; save('plans'); toast('Floor plans loaded.'); app.go('#book/maps'); return;
   }
   if (isCard(j)) {
-    if ((S.menu.local && (S.menu.local.rows || []).length) && !confirm('Replace the allergen card on this phone with this file?')) return;
-    const d = clone(j); delete d.type; S.menu.local = d; save('menu'); toast('Allergen card loaded.'); app.go('#book/allergens'); return;
+    // Taken as it is (a schema 1 file too: its old marks read as Ask, flagged). It never comes in kitchen
+    // checked: the kitchen checks the card on this phone's pages.
+    const r = readCard(j);
+    if (!r.ok) { toast('Not loaded. ' + r.error, 7000); return; }
+    if (!canWrite('menu')) { toast('This phone’s key can only view the training repo, so its allergen card can’t be replaced here.', 7000); return; }
+    const c = r.counts, had = !!(S.menu.local && Array.isArray(S.menu.local.rows) && S.menu.local.rows.length);
+    if (!confirm('Load this allergen card? ' + c.rows + (c.rows === 1 ? ' row.' : ' rows.') + (had ? ' It replaces the allergen card on this phone.' : '') + ' Kitchen checked starts clear: every page prints as a draft until the kitchen checks it.' +
+      (r.schema < 2 ? ' It’s in the first layout: its lunch-only and dinner-only marks read as Ask until someone picks each one.' : '') + (c.flagged ? ' ' + c.flagged + (c.flagged === 1 ? ' diet box breaks a rule and prints' : ' diet boxes break a rule and print') + ' as Ask until fixed.' : ''))) return;
+    S.menu.local = r.doc; save('menu');
+    await flush(); // a whole card at once: on to storage now, not after the usual short wait
+    toast('Allergen card loaded: ' + c.rows + ' rows. It’s a draft until the kitchen checks it.', 5000); app.go('#book/allergens'); return;
   }
   if (j && Array.isArray(j.lines) && Array.isArray(j.cats)) {
     if (hasInv() && !confirm('Replace the inventory on this phone with this file?')) return;

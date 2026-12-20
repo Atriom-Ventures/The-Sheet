@@ -169,7 +169,7 @@ function printMenu() {
       (maps.findV(maps.liveId()) ? '<li><button class="tmpl" data-act="print" data-kind="maps" data-id="' + esc(maps.liveId()) + '"><span class="tmpl-t">Floor plans</span><span class="tmpl-b">Every room in the layout in use, one per page, with the date it went into use.</span></button></li>' : '') +
       (side.cardProcs(true).length ? '<li><button class="tmpl" data-act="print" data-kind="swcards"><span class="tmpl-t">Sidework cards</span><span class="tmpl-b">One Letter page per procedure, to post where the work happens. Drafts stay out unless you include them.</span></button></li>' : '') +
       (packetCards().length ? '<li><button class="tmpl" data-act="print" data-kind="packet"><span class="tmpl-t">Training packet</span><span class="tmpl-b">Every card, front and back, paired for a two-sided printer. Cards that aren’t approved print with a Draft tag.</span></button></li>' : '') +
-      (c3.hasCard() ? '<li><button class="tmpl" data-act="print" data-kind="card3"><span class="tmpl-t">Allergen card</span><span class="tmpl-b">Four Letter pages: the guide, what can’t be left out, and the two menu pages for expo.</span></button></li>' : '') +
+      (c3.hasCard() ? '<li><button class="tmpl" data-act="print" data-kind="card3"><span class="tmpl-t">Allergen card</span><span class="tmpl-b">Five Letter pages: the guide, what can’t be left out, and a menu page each for breakfast, lunch and dinner, for expo.</span></button></li>' : '') +
       '</ul><h3 class="sub-h">One checklist</h3><div class="chips">' + lists.map((l) => '<button class="chip" data-act="print" data-kind="list" data-id="' + esc(l.id) + '">' + esc(l.short || l.name) + '</button>').join('') + '</div>'
   });
 }

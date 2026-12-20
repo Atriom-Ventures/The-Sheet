@@ -497,10 +497,11 @@ const c3 = await import('../js/card3.js'); // no state of its own, so one copy s
 const cardOnGH = () => readJSON('team/training', 'card3.json');
 E.st.edit('menu', (d) => Object.assign(d, JSON.parse(fixtureText('card3.json'))));
 r = await E.sy.syncAll();
-check(!r.errors.length && cardOnGH() && cardOnGH().rows.length === 18, 'the card goes to the Training repo');
+const nRows = JSON.parse(fixtureText('card3.json')).rows.length;
+check(!r.errors.length && cardOnGH() && cardOnGH().rows.length === nRows, 'the card goes to the Training repo');
 check(!GH.repos[SHARED].files['card3.json'] && !GH.repos['owner/book'].files['card3.json'], '…and to no other repo');
 await F.sy.syncAll();
-check(F.S.menu.local && F.S.menu.local.rows.length === 18, 'another phone with access gets it');
+check(F.S.menu.local && F.S.menu.local.rows.length === nRows, 'another phone with access gets it');
 // One phone marks it kitchen checked while the other changes a row.
 E.st.edit('menu', (d) => { c3.setStamp(d, 'Pat', '2026-01-12', 'EE'); });
 F.st.edit('menu', (d) => { d.rows.find((x) => x.id === 'm-pasta').allergens.push({ a: 'egg', s: 'ask', from: 'fresh pasta' }); });
@@ -905,6 +906,49 @@ console.log('\n30. The training packet in the Training repo');
   Vw.st.edit('packet', (d) => { d.cards = []; });
   await Vw.sy.syncAll();
   check(puts() === putsP && pkOnGH().cards.length === 2, 'a change on a view-only phone isn’t sent');
+}
+
+console.log('\n31. The allergen card’s diet boxes across two phones (schema 2)');
+{
+  const C0 = JSON.parse(fixtureText('card3.json'));
+  const rowOn = (doc, id) => doc.rows.find((x) => x.id === id);
+  const st = (doc, id, k) => { const x = c3.rowsOf(doc).find((y) => y.id === id); return x.diet[k] + (x.dietHow[k] ? ':' + x.dietHow[k] : ''); };
+  E.S.conflicts = []; F.S.conflicts = [];
+  E.st.edit('menu', (d) => { for (const k of Object.keys(d)) delete d[k]; Object.assign(d, JSON.parse(JSON.stringify(C0))); });
+  await E.sy.syncAll(); await F.sy.syncAll();
+  check(cardOnGH().schema === 2 && st(F.S.menu.local, 'm-burger', 'gf') === 'opt:GF roll, no wedges' && st(cardOnGH(), 'm-omelet', 'gf') === 'opt:no bread', '(setup: the redesigned card is on GitHub and both phones, its boxes and words with it)');
+  // A box changed on one phone and its words on the other: one promise, two answers. Neither is kept.
+  E.st.edit('menu', (d) => { rowOn(d, 'm-omelet').gf = 'ask'; delete rowOn(d, 'm-omelet').gfHow; });
+  F.st.edit('menu', (d) => { rowOn(d, 'm-omelet').gfHow = 'GF roll'; });
+  // The words changed two ways on another row; the same change on both on a third; a change on one side only on a fourth.
+  E.st.edit('menu', (d) => { rowOn(d, 'm-wrap').gfHow = 'no wrap'; rowOn(d, 'm-tacos').dfHow = 'no queso'; rowOn(d, 'm-burger').allergens.push({ a: 'soy', s: 'ask', from: 'the patty' }); });
+  F.st.edit('menu', (d) => { rowOn(d, 'm-wrap').gfHow = 'GF roll'; rowOn(d, 'm-tacos').dfHow = 'no queso'; rowOn(d, 'm-burger').vegHow = 'falafel'; });
+  await E.sy.syncAll(); r = await F.sy.syncAll(); await E.sy.syncAll();
+  const everywhere = (fn) => [cardOnGH(), E.S.menu.local, F.S.menu.local].every(fn);
+  check(everywhere((d) => !rowOn(d, 'm-omelet').gf && !('gfHow' in rowOn(d, 'm-omelet'))), 'one phone sets a box to Ask while the other changes its words: the box goes blank, on GitHub and both phones');
+  check(everywhere((d) => !rowOn(d, 'm-wrap').gf && !('gfHow' in rowOn(d, 'm-wrap'))), 'two phones change a box’s words to different things: blank everywhere');
+  check(everywhere((d) => st(d, 'm-tacos', 'df') === 'opt:no queso' && st(d, 'm-burger', 'veg') === 'opt:falafel'), 'the same change on both, and a change on one side only, are kept');
+  check(everywhere((d) => rowOn(d, 'm-burger').allergens.some((e) => e.a === 'soy') && rowOn(d, 'm-burger').allergens.length === rowOn(C0, 'm-burger').allergens.length + 1), 'an allergen added on one phone while the other changed a box on the same row: both arrive');
+  const nb = F.S.conflicts.filter((cf) => cf.key === 'menu' && cf.kept === 'neither').map((cf) => cf.path).sort();
+  check(nb.join() === '.rows[m-omelet].gf,.rows[m-wrap].gf', 'the phone that merged them has one note per blanked box, to check the row (' + nb.join(', ') + ')');
+  check(everywhere((d) => !c3.problems(d).some((p) => p.level === 'error')), '…and no row is left half a promise (a box without its words, or words without their box)');
+  // Kitchen checked on one phone, a box's words changed on the other.
+  E.st.edit('menu', (d) => { c3.setStamp(d, 'Pat', '2026-01-20', 'EE'); });
+  F.st.edit('menu', (d) => { rowOn(d, 'm-burger').gfHow = 'GF roll, no bread'; });
+  await E.sy.syncAll(); r = await F.sy.syncAll(); await E.sy.syncAll();
+  check(!!cardOnGH().stamp && st(cardOnGH(), 'm-burger', 'gf') === 'opt:GF roll, no bread' && r.conflicts === 0, 'a kitchen check on one phone and a box’s words changed on the other both arrive, no clash');
+  check(!c3.isChecked(cardOnGH()) && !c3.isChecked(E.S.menu.local) && !c3.isChecked(F.S.menu.local), '…and the card is a draft everywhere: the check was for the words before');
+  // An older phone (or a hand edit) writes a lunch-only mark: the others read it as Ask, flagged, and say so.
+  F.st.edit('menu', (d) => { rowOn(d, 'm-eggs').veg = 'L'; });
+  await F.sy.syncAll(); await E.sy.syncAll();
+  check(rowOn(cardOnGH(), 'm-eggs').veg === 'L' && st(E.S.menu.local, 'm-eggs', 'veg') === 'ask' && c3.problems(E.S.menu.local).some((p) => p.row === 'm-eggs' && p.key === 'veg' && p.level === 'error'), 'a lunch-only mark arriving from another phone reads as Ask and is flagged, never as Yes');
+  // A view-only key reads the boxes and sends nothing.
+  await Vw.sy.syncAll();
+  check(st(Vw.S.menu.local, 'm-burger', 'gf') === 'opt:GF roll, no bread' && !Vw.sy.canWrite('menu'), 'a view-only key gets the boxes and their words');
+  const putsD = puts();
+  Vw.st.edit('menu', (d) => { rowOn(d, 'm-burger').gf = 'yes'; });
+  await Vw.sy.syncAll();
+  check(puts() === putsD && st(cardOnGH(), 'm-burger', 'gf') === 'opt:GF roll, no bread', '…and a box changed on it isn’t sent');
 }
 
 T.done();

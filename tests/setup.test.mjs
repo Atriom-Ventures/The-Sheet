@@ -494,6 +494,25 @@ if (MODE === 'done') {
   act('setup-done'); await wait();
   const pr2 = rowsNow().find((r) => r.id === withTwo.id);
   check(pr2.with.length === n2 - 1 && !pr2.with.some((x) => JSON.stringify(x) === gone) && !ui.isSheetOpen(), '…and one taken off, then Done, stays off');
+  // A diet box picked with its own buttons, and a word tapped in: nothing typed, and Done keeps both.
+  const blankBox = rowsNow().find((r) => r.kind !== 'extra' && !r.daily && r.veg !== 'opt' && Array.isArray(r.meals) && r.meals.length && !(r.allergens || []).some((e) => e && (e.a === 'fish' || e.a === 'shellfish')));
+  M.setSetup(true);
+  await go('#book/allergens'); act('c3-row', { id: blankBox.id }); await wait();
+  act('c3-diet', { k: 'veg', id: 'opt' }); await wait();
+  const redrawn = mk('sheet-b').innerHTML; // the sheet draws its body again (setSheetBody)
+  const tap = (redrawn.match(/data-act="c3-word" data-k="veg" data-w="([^"]+)"/) || [])[1];
+  check(!!tap && /id="c3-vegHow"/.test(redrawn), 'an allergen row: “Ask for it” on a diet box opens its words, with taps');
+  act('c3-word', { k: 'veg', w: unesc(tap || '') }); await wait();
+  act('setup-done'); await wait();
+  const pr3 = rowsNow().find((r) => r.id === blankBox.id);
+  check(pr3.veg === 'opt' && pr3.vegHow === unesc(tap || '') && !ui.isSheetOpen() && !M.setupOn(), '…and Done keeps the box and the word tapped in (' + pr3.veg + ': ' + pr3.vegHow + ')');
+  M.setSetup(true);
+  await go('#book/allergens'); act('c3-row', { id: blankBox.id }); await wait();
+  const gf0 = JSON.stringify(rowsNow().find((r) => r.id === blankBox.id).gf);
+  act('c3-diet', { k: 'gf', id: 'opt' }); await wait();
+  act('setup-done'); await wait();
+  check(ui.isSheetOpen() && M.setupOn() && JSON.stringify(rowsNow().find((r) => r.id === blankBox.id).gf) === gf0 && /needs the words/.test(toast()), '…but Done on “Ask for it” with no words saves nothing and stays open, saying why: a box can’t promise without its condition');
+  await shut();
 
   console.log('\n10. Screen readers reach Done inside the open sheet, and focus lands somewhere after it');
   // The element with role="dialog" and aria-modal holds everything a screen reader can reach while a sheet is

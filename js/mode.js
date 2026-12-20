@@ -35,8 +35,8 @@ export const SETUP_ONLY = Object.freeze([
   // The training packet: a card's name and colour, its blocks, approvals.
   'pk-card', 'pk-block', 'pk-add', 'pk-add-kind', 'pk-save', 'pk-del', 'pk-move', 'pk-up', 'pk-down', 'pk-li-add', 'pk-li-del',
   'pk-approve', 'pk-approve-save', 'pk-unapprove', 'pk-undo',
-  // The allergen card: rows, shared equipment, notes by allergen, Kitchen checked.
-  'c3-start', 'c3-row-new', 'c3-row-save', 'c3-row-del', 'c3-ent-add', 'c3-ent-del', 'c3-ref-add', 'c3-ref-del',
+  // The allergen card: rows (their allergens, diet boxes and words), shared equipment, notes by allergen, Kitchen checked.
+  'c3-start', 'c3-row-new', 'c3-row-save', 'c3-row-del', 'c3-ent-add', 'c3-ent-del', 'c3-ref-add', 'c3-ref-del', 'c3-diet', 'c3-word',
   'c3-kit', 'c3-kit-new', 'c3-kit-save', 'c3-kit-del', 'c3-note', 'c3-note-save', 'c3-stamp', 'c3-stamp-save', 'c3-stamp-clear', 'c3-clash-clear',
   // Inventory: lines, how they're counted, products, sections, How often; deleting saved counts and orders.
   'item-add', 'item-del', 'item-freq', 'inv-how', 'pc-step', 'prod-add', 'prod-del', 'cat-new', 'cat-rename', 'cat-save', 'cat-del', 'hist-del'

@@ -7,6 +7,7 @@ import { esc, withBlanks, uid, slug, todayKey, lines, copyText, fmt12, toMin, $,
 import { ICON, openSheet, closeSheet, toast, armed, field, input, textarea, opts } from './ui.js';
 import { printWhat } from './print.js';
 import { setupOn } from './mode.js';
+import { appMode } from './sync.js';
 
 /* ---------- card detail ---------- */
 export function cardBody(c) {
@@ -43,7 +44,7 @@ export function openCard(id) {
     title: c.title,
     body: cardBody(c),
     foot: '<button class="btn ghost" data-act="card-copy" data-id="' + esc(c.id) + '">' + ICON.copy + ' Copy</button>' +
-      (c.private ? '' : '<button class="btn ghost" data-act="print-card" data-id="' + esc(c.id) + '">' + ICON.print + ' Print</button>') +
+      (c.private || appMode() === 'staff' ? '' : '<button class="btn ghost" data-act="print-card" data-id="' + esc(c.id) + '">' + ICON.print + ' Print</button>') +
       (setupOn() ? '<button class="btn" data-act="card-edit" data-id="' + esc(c.id) + '">' + ICON.pencil + ' Edit</button>' : '')
   });
 }

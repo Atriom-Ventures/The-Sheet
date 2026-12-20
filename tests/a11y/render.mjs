@@ -20,6 +20,7 @@ globalThis.document = {
   visibilityState: 'visible', addEventListener: (t, f) => { (handlers['doc:' + t] = handlers['doc:' + t] || []).push(f); }
 };
 globalThis.addEventListener = (t, f) => { (handlers['win:' + t] = handlers['win:' + t] || []).push(f); };
+globalThis.removeEventListener = () => {};
 globalThis.scrollTo = () => {}; globalThis.requestAnimationFrame = (f) => setTimeout(f, 0);
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 let hash = '';
@@ -168,6 +169,23 @@ setSetup(false);
   pkm.approve('k-when', 'Sam', '2026-01-15'); pack.setFit('k-start', [{ side: 'front', panel: 3, px: 45 }]);
   for (const h of ['#book/packet', '#book/packet/k-when', '#book/packet/k-start', '#book/packet/k-start/pages']) { location.hash = h; await new Promise((r) => setTimeout(r, 10)); save('packet-state-' + h.slice(14).replace(/\//g, '-'), mk('view').innerHTML); }
   mk('print-root').innerHTML = ''; mk('pr-blank').checked = true; act('print-go', { kind: 'packet' }); save('packet-printout', mk('print-root').innerHTML);
+}
+// The lead's Floor pack panel (More, daily mode), then See it as staff: Now with and without a pick, Book, the packet, the
+// allergen card and More, each under the preview's bar.
+{
+  const fpk = await import(path.join(dir, 'js/floorpack.js'));
+  location.hash = '#more'; await new Promise((r) => setTimeout(r, 10)); save('more-floor-pack', mk('view').innerHTML);
+  const st = await fpk.startPreview();
+  if (st && st.ok) {
+    const bar = () => mk('setup-root').innerHTML;
+    for (const h of ['#now', '#book', '#book/day', '#book/sidework', '#book/howto', '#book/maps', '#book/packet', '#book/packet/k-start', '#book/packet/k-start/pages', '#book/allergens', '#more']) {
+      location.hash = h; await new Promise((r) => setTimeout(r, 10)); save('staff-' + h.slice(1).replace(/\//g, '-'), bar() + mk('top-in').innerHTML + mk('view').innerHTML + mk('nav-in').innerHTML);
+    }
+    location.hash = '#now'; await new Promise((r) => setTimeout(r, 10));
+    app.acts['pick-pos']({ dataset: { id: 'p-server-am' } }); app.acts['now-fold']({ dataset: { id: 'others' } }); app.renderView();
+    save('staff-now-picked', bar() + mk('view').innerHTML);
+    fpk.endPreview(); app.renderView();
+  } else throw new Error('See it as staff did not start: ' + JSON.stringify(st));
 }
 console.log(out);
 process.exit(0);

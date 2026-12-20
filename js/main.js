@@ -1,7 +1,7 @@
 // The Sheet: boot, routing, the app shell and global event handling.
 
 import { app } from './app.js';
-import { S, load, rollDay, onChange, anyDirty, hasBook, isTicked, dirty, flush } from './state.js';
+import { S, load, rollDay, onChange, anyDirty, hasBook, isTicked, dirty, flush, previewing } from './state.js';
 import { $, esc, ago, debounce } from './util.js';
 import { ICON, closeSheet, dismissSheet, isSheetOpen, toast } from './ui.js';
 import { configured, appMode, autoSync, onAutoSync, isSyncing, iosBrowserTab } from './sync.js';
@@ -19,14 +19,17 @@ import * as maps from './views/maps.js';
 import * as card from './views/card.js';
 import * as side from './views/side.js';
 import * as pack from './views/pack.js';
+import * as staff from './views/staff.js';
 import * as mode from './mode.js';
 
-app.version = '1.21.0';
+app.version = '1.22.0';
 const VIEWS = { now, book, count, lead, more, quick };
 const TABS = [['now', 'Now', ICON.now], ['book', 'Book', ICON.book], ['count', 'Count', ICON.count], ['lead', 'Lead', ICON.lead], ['more', 'More', ICON.more]];
 const INV_TABS = ['count', 'more'];
-const tabsNow = () => (appMode() === 'inv' ? TABS.filter((t) => INV_TABS.includes(t[0])) : TABS);
-[now, book, count, lead, more, quick, cards, shift, msgs, print, maps, card, side, pack, mode].forEach((m) => app.register(m));
+// A floor pack phone (staff mode, floorpack.js) has Now, Book and More: Count, Lead and the quick view land on Now.
+const STAFF_TABS = ['now', 'book', 'more'];
+const tabsNow = () => (appMode() === 'inv' ? TABS.filter((t) => INV_TABS.includes(t[0])) : appMode() === 'staff' ? TABS.filter((t) => STAFF_TABS.includes(t[0])) : TABS);
+[now, book, count, lead, more, quick, cards, shift, msgs, print, maps, card, side, pack, staff, mode].forEach((m) => app.register(m));
 
 let booted = false;
 /* ---------- routing ---------- */
@@ -48,12 +51,14 @@ function parseHash() {
   const [tab, sub, ...rest] = h.split('/');
   const mode = appMode();
   if (mode === 'inv' && !INV_TABS.includes(tab)) return { tab: 'count', sub: tab === 'count' ? sub || '' : '', id: '' };
+  if (mode === 'staff' && !STAFF_TABS.includes(tab)) return { tab: 'now', sub: '', id: '' };
   return { tab: VIEWS[tab] ? tab : 'now', sub: sub || '', id: rest.join('/') };
 }
 const smallScreen = () => window.matchMedia('(max-width: 520px) and (max-height: 560px)').matches;
 
 /* ---------- shell ---------- */
 function statusChip() {
+  if (appMode() === 'staff') return staff.statusChip();
   if (!configured()) return '<button class="status" data-act="tab" data-id="more"><span class="dot off"></span>Not connected</button>';
   if (isSyncing()) return '<button class="status" data-act="tab" data-id="more"><span class="dot wait"></span>Syncing…</button>';
   if (S.settings.lastSyncError && navigator.onLine !== false) return '<button class="status" data-act="tab" data-id="more"><span class="dot bad"></span>Sync problem</button>';
@@ -69,9 +74,10 @@ function renderHeader() {
 let barOn = null;
 function renderBar() {
   const r = $('#setup-root'); if (!r) return;
-  const want = mode.setupOn();
+  // See it as staff has a bar like it, saying what it is, with its own Done (views/staff.js). It isn't setup mode.
+  const want = previewing() ? 'preview' : mode.setupOn() ? 'setup' : '';
   if (want === barOn) return;
-  barOn = want; r.innerHTML = want ? mode.barHTML() : '';
+  barOn = want; r.innerHTML = want === 'setup' ? mode.barHTML() : want === 'preview' ? staff.previewBarHTML() : '';
 }
 function leadDot() {
   try { return lead.staleCount() > 0 || S.floor.people.some((p) => /overdue/.test(lead.floorSummary())); } catch (e) { return false; }
@@ -97,6 +103,7 @@ app.renderView = () => {
   try { v.innerHTML = '<h1 class="sr" id="screen-h" tabindex="-1">' + esc(name) + '</h1>' + mod.render(app.route); }
   catch (e) { console.error(e); v.innerHTML = '<p class="empty">Something went wrong drawing this screen: ' + esc(e.message) + '. Your data is safe. <button class="link inline" data-act="tab" data-id="now">Go to Now</button></p>'; }
   document.body.classList.toggle('setup', mode.setupOn());
+  document.body.classList.toggle('previewing', previewing());
   document.body.classList.toggle('quick', app.route.tab === 'quick');
 };
 app.render = () => { renderHeader(); renderBar(); renderNav(); app.renderView(); };
@@ -110,7 +117,7 @@ function route() {
   app.route = parseHash();
   if (app.route.tab === 'now' && app.route.sub === 'note') {
     history.replaceState(null, '', '#now'); app.route.sub = ''; app.ui.leftQuick = true;
-    setTimeout(() => { if (hasBook()) shift.openNotes('notes'); }, 60);
+    setTimeout(() => { if (hasBook() && appMode() !== 'staff') shift.openNotes('notes'); }, 60);
   }
   if (app.route.tab === 'now' && !app.route.sub && S.settings.quick !== false && smallScreen() && !app.ui.leftQuick && appMode() === 'full') app.route = { tab: 'quick', sub: '', id: '' };
   if (prev.tab !== app.route.tab || prev.sub !== app.route.sub) side.leave();
@@ -143,7 +150,7 @@ document.addEventListener('click', (ev) => {
   // Closing a sheet: in setup mode, its typing is kept first, as Done does (dismissSheet). Cancel throws it away.
   if (act === 'sheet-close') { dismissSheet(); return; }
   if (act === 'sheet-cancel') { closeSheet(); return; }
-  if (act === 'quick-note') { shift.openNotes('notes'); return; }
+  if (act === 'quick-note') { if (appMode() !== 'staff') shift.openNotes('notes'); return; }
   if (act === 'update-reload') { applyUpdate(); return; }
   const fn = app.acts[act];
   if (!fn) return;

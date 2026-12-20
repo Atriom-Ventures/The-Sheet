@@ -9,6 +9,8 @@
 import { esc, fmtRev } from './util.js';
 import { mapRoom } from './packet.js';
 import { roomSVG } from './views/maps.js';
+import { appMode } from './sync.js';
+import { packApproval } from './floorpack.js';
 export { loadFonts } from './card3pages.js';
 
 const arr = (v) => (Array.isArray(v) ? v : []);
@@ -82,9 +84,10 @@ function blockHTML(b, card) {
 
 /* The line at the foot of a page, in the margin: the card, its revision, and whether it's approved. */
 function footer(card) {
-  const a = card.approval;
+  // On a floor pack phone (staff mode) an approval is a date alone, from the pack's own record (floorpack.js).
+  const a = appMode() === 'staff' ? packApproval(card.id) : card.approval;
   return '<footer class="pk-stamp"><span>' + words(card.name) + (cardRev(card) ? ' · Rev ' + esc(fmtRev(cardRev(card))) : '') + '</span>' +
-    (a ? '<span class="pk-tag ok">Approved by ' + words(a.name) + ', ' + esc(fmtRev(a.date)) + '</span>' : '<span class="pk-tag draft">Draft</span>') + '</footer>';
+    (a ? '<span class="pk-tag ok">Approved ' + (a.name ? 'by ' + words(a.name) + ', ' : '') + esc(fmtRev(a.date)) + '</span>' : '<span class="pk-tag draft">Draft</span>') + '</footer>';
 }
 
 /* One side of a card: its four panels. `fold` adds the screen's fold lines. */

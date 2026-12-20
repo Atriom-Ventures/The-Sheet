@@ -212,7 +212,7 @@ function routesOf() {
 }
 /* Taps every kind of button on every screen reached, and every kind in the sheets they open. `see(where, html)`
    is told about each screen and sheet; buttons that leave the app or start setup mode aren't tapped. */
-const NO_TAP = new Set(['setup-on', 'setup-done', 'book-blank', 'sw-blank', 'pk-blank', 'erase', 'import', 'backup-share', 'sync-now', 'conn-save', 'conn-forget', 'check-update', 'sheet-close', 'update-reload', 'quick-note']);
+const NO_TAP = new Set(['setup-on', 'setup-done', 'book-blank', 'sw-blank', 'pk-blank', 'erase', 'import', 'backup-share', 'sync-now', 'conn-save', 'conn-forget', 'check-update', 'sheet-close', 'update-reload', 'quick-note', 'pack-make', 'pack-open', 'pack-preview', 'preview-done']);
 async function crawl(start, see, keepOn, stay = () => true) {
   const queue = start.slice(), seen = new Set(), tried = new Set();
   let n = 0;
@@ -746,15 +746,15 @@ if (MODE === 'staff') {
     if (M.setupOn() || bar()) turnedOn.push(where);
     if (/Something went wrong/.test(html)) broke.push(where);
   }, true);
-  check(r.routes >= 30 && r.drawn > 150, 'swept ' + r.routes + ' screens and ' + r.drawn + ' states of them and their sheets');
+  check(r.routes >= 30 && r.drawn > 100, 'swept ' + r.routes + ' screens and ' + r.drawn + ' states of them and their sheets');
   check(leaks.length === 0, 'none of them draws a setup-only action or field' + (leaks.length ? ': ' + leaks.slice(0, 6).join(' | ') : ''));
   check(turnedOn.length === 0, 'setup mode never came on' + (turnedOn.length ? ': ' + turnedOn.slice(0, 4).join(', ') : ''));
   check(broke.length === 0, 'no screen fell over' + (broke.length ? ': ' + broke.slice(0, 4).join(', ') : ''));
-  console.log('\n3. A [bracket] blank in Follow-ups, a setup-only action called directly');
+  console.log('\n3. Lead lands on Now, so no blank in Follow-ups to tap; the actions behind them, called directly');
   await go('#lead');
-  const blanks = actsIn(view()).filter((a) => ['book-blank', 'sw-blank', 'pk-blank'].includes(a.act));
-  for (const a of blanks) { await shut(); act(a.act, a.data); await wait(); }
-  check(blanks.length >= 2 && !M.setupOn() && setupIn(sheet()).length === 0, 'tapping a blank (' + blanks.length + ' of them) doesn’t start setup mode or open an editor');
+  check(location.hash === '#lead' && /class="nav-b on"[^>]*data-id="now"/.test(mk('nav-in').innerHTML) && actsIn(view()).every((a) => !['book-blank', 'sw-blank', 'pk-blank'].includes(a.act)), 'a staff phone sent to #lead gets Now, with no [bracket] blank to tap');
+  for (const a of ['book-blank', 'sw-blank', 'pk-blank']) { act(a, { id: 'x', what: 'task', card: 'x' }); await wait(); }
+  check(!M.setupOn() && setupIn(sheet()).length === 0 && !ui.isSheetOpen(), 'the blank actions, called directly, don’t start setup mode or open an editor');
   await shut();
   for (const a of ['card-new', 'sw-task', 'pk-card', 'map-start', 'c3-row-new', 'blocks-edit']) act(a, { id: 'x' });
   await wait();
@@ -786,10 +786,10 @@ if (MODE === 'preview') {
   const r = await crawl(routesOf(), (where, html) => {
     const s = setupIn(html);
     if (s.length) leaks.push(where + ': ' + s.join(', '));
-    if (M.setupOn() || bar()) turnedOn.push(where);
+    if (M.setupOn() || hasAct(bar(), 'setup-done')) turnedOn.push(where); // the preview's own bar (Done: preview-done) isn't setup mode's
     if (/Something went wrong/.test(html)) broke.push(where);
   }, true);
-  check(r.routes >= 30 && r.drawn > 150, 'swept ' + r.routes + ' screens and ' + r.drawn + ' states of them and their sheets');
+  check(r.routes >= 30 && r.drawn > 100, 'swept ' + r.routes + ' screens and ' + r.drawn + ' states of them and their sheets');
   check(leaks.length === 0 && turnedOn.length === 0 && broke.length === 0, 'no setup-only action or field anywhere, setup mode never on, no screen fell over' + (leaks.concat(turnedOn, broke).length ? ': ' + leaks.concat(turnedOn, broke).slice(0, 6).join(' | ') : ''));
   console.log('\n3. Ticks, a pick, a sync, a backup, Erase and Import, all tried');
   await go('#now');

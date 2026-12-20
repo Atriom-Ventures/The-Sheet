@@ -13,6 +13,7 @@ import { readPacket, replacePacket, isPacket, cards as packetCards } from '../pa
 import { setupOn, canSetup } from '../mode.js';
 import { nowRoles } from '../today.js';
 import { isPackFile, readPack, loadPack, packRefusal, packAge, packOnPhone } from '../floorpack.js';
+import { staffMoreHTML, floorPackCard, lookCard, makeButton } from './staff.js';
 
 let lastResult = null, persistState = null, showConn = null, setupKind = null;
 const NAMES = { book: 'Book', state: 'Follow-ups and logs', inv: 'Inventory items', counts: 'Saved counts and orders', plans: 'Floor plans', menu: 'Allergen card', side: 'Sidework', packet: 'Training packet' };
@@ -60,12 +61,20 @@ function setupCard() {
   let h = '<section class="panel"><div class="row-h"><h2 class="sec-h">' + ICON.sync + ' Set up</h2></div>' + iosWarning();
   h += '<p>What is this phone for?</p><div class="chips" role="group">' +
     '<button class="chip" data-act="setup-kind" data-id="inv" aria-pressed="' + (setupKind === 'inv') + '">Counting and ordering</button>' +
-    '<button class="chip" data-act="setup-kind" data-id="book" aria-pressed="' + (setupKind === 'book') + '">My full book</button></div>';
+    '<button class="chip" data-act="setup-kind" data-id="book" aria-pressed="' + (setupKind === 'book') + '">My full book</button>' +
+    '<button class="chip" data-act="setup-kind" data-id="pack" aria-pressed="' + (setupKind === 'pack') + '">The floor pack</button></div>';
   if (setupKind === 'inv') h += '<p class="hint">You’ll get the Count tab: the order sheet, saved counts and order status, shared with everyone else who orders. Ask whoever set it up for the repo name.</p>' + connForm('inv', true) + keyHelp('inv');
   else if (setupKind === 'book') h += '<p class="hint">Connect your private Floor repo to load the book and inventory, and to back up your edits.</p>' + connForm('book', true) + keyHelp('book');
   return h + '</section>';
 }
 
+/* First open, "The floor pack": the file comes from team chat, and opens through Import (importText). */
+function packOpenCard() {
+  return '<section class="panel"><div class="row-h"><h2 class="sec-h">' + ICON.upload + ' The floor pack</h2></div>' +
+    '<p>Your lead posts the floor pack in team chat. Save it to your phone, then open it here.</p><p class="hint">No account and no password. Nothing on this phone is sent anywhere.</p>' +
+    '<div class="row-actions"><button class="btn primary big" data-act="pack-open">' + ICON.upload + ' Open the floor pack</button></div>' +
+    '<p class="hint">It holds today’s sidework, How-to cards, the floor plans and the training packet’s cards. Nothing in it names anyone.</p></section>';
+}
 const knownRepo = (which) => { const c = conn(which); return !!(c.owner && c.repo); };
 function syncCard() {
   // A restored backup brings the repo names but not the keys: show the rows so only the keys need pasting.
@@ -137,7 +146,7 @@ function printedCard() {
   h += P.length ? '<ul class="asks">' + P.map((p) => {
     const st0 = isStale(p), by = !st0.gone && replacedBy(p), st = by ? { replaced: true } : st0;
     return '<li class="ask' + (st.stale ? ' stale' : '') + '"><div class="ask-main"><div class="ask-meta mono">' + (st.gone ? '<span class="pill">Gone</span> ' : st.replaced ? '<span class="pill">Replaced</span> ' : st.stale ? '<span class="pill late">Out of date</span> ' : '<span class="pill ok">Current</span> ') + 'Printed ' + esc(fmtShort(p.date)) + ' · rev ' + esc(fmtRev(p.rev)) + (st.stale ? ' → now ' + esc(fmtRev(st.rev)) : st.replaced ? ' · a newer copy went up ' + esc(fmtShort(by.date)) : '') + '</div><div class="ask-t">' + esc(p.label) + '</div><div class="ask-a">' + esc(p.where) + '</div></div>' +
-      '<div class="ask-acts">' + (st.stale ? '<button class="btn small" data-act="printed-reprint" data-id="' + esc(p.id) + '" aria-label="Reprint ' + esc(p.label) + '">' + ICON.print + ' Reprint</button>' : '') + '<button class="icon-b" data-act="printed-del" data-id="' + esc(p.id) + '" aria-label="Remove ' + esc(p.label) + ' from the log">' + ICON.trash + '</button></div></li>';
+      '<div class="ask-acts">' + (st.stale ? (p.what === 'pack' ? makeButton(p) : '<button class="btn small" data-act="printed-reprint" data-id="' + esc(p.id) + '" aria-label="Reprint ' + esc(p.label) + '">' + ICON.print + ' Reprint</button>') : '') + '<button class="icon-b" data-act="printed-del" data-id="' + esc(p.id) + '" aria-label="Remove ' + esc(p.label) + ' from the log">' + ICON.trash + '</button></div></li>';
   }).join('') + '</ul>' : empty('Nothing logged yet. When you print, say where it’s going and it shows up here.', true);
   return h + '</section>';
 }
@@ -187,8 +196,11 @@ function aboutCard() {
 }
 
 export function render() {
+  if (staffMode()) return staffMoreHTML(); // a floor pack phone: the pack, the Look, About, Erase. Nothing else.
+  if (appMode() === 'none' && setupKind === 'pack') return setupCard() + packOpenCard() + lookCard();
   if (persistState == null) persisted().then((v) => { persistState = !!v; if (app.route.tab === 'more') app.renderView(); });
-  return modeCard() + syncCard() + printedCard() + backupCard() + phoneCard() + linksCard() + aboutCard();
+  const floor = appMode() === 'full' && hasBook() && canSetup() && !setupOn() ? floorPackCard() : '';
+  return modeCard() + floor + syncCard() + printedCard() + backupCard() + phoneCard() + linksCard() + aboutCard();
 }
 
 /* ---------- backup and import ---------- */
@@ -372,7 +384,14 @@ export const acts = {
   'conflicts-clear': () => { S.conflicts = []; save('conflicts'); app.renderView(); },
   'backup-share': async () => { if (staffMode()) { toast(previewing() ? NOT_IN_PREVIEW : NO_BACKUP, 7000); return; } const name = 'the-sheet-backup-' + todayKey() + '.json'; const r = await shareFile(name, backupJSON()); if (r !== 'cancelled') { S.settings.lastExport = new Date().toISOString(); save('settings'); toast(r === 'shared' ? 'Backup shared.' : 'Backup saved to Downloads.'); app.renderView(); } },
   'import': () => importFile(),
-  'erase': async (el) => { if (previewing()) { toast(NOT_IN_PREVIEW); return; } if (!armed(el, 'Erase everything here?')) return; if (!confirm('Erase everything The Sheet has stored on this phone? Anything not synced or backed up is gone for good.')) return; await eraseAll(); toast('Erased.'); app.go('#now'); },
+  'pack-open': () => importFile(),
+  'erase': async (el) => {
+    if (previewing()) { toast(NOT_IN_PREVIEW); return; }
+    const staff = staffMode();
+    if (!armed(el, 'Erase everything here?')) return;
+    if (!confirm(staff ? 'Erase the floor pack and today’s ticks from this phone? You can open a floor pack again from team chat.' : 'Erase everything The Sheet has stored on this phone? Anything not synced or backed up is gone for good.')) return;
+    await eraseAll(); toast('Erased.'); app.go(staff ? '#more' : '#now');
+  },
   'check-update': async () => { try { const reg = await navigator.serviceWorker.getRegistration(); if (reg) { await reg.update(); toast(reg.waiting || reg.installing ? 'Update found. It’s getting ready.' : 'You have the latest version.'); } else toast('Updates work once the app is installed.'); } catch (e) { toast('Couldn’t check. Are you online?'); } }
 };
 export function onInput(el, ev) {

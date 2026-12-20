@@ -78,7 +78,7 @@ mark.blank{background:var(--lamp-soft);color:var(--ink);border-bottom:2px dashed
 .setup-bar .btn{flex:none}
 .setup-over{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));left:16px;right:16px;margin:0;z-index:1}
 .sheet-wrap.with-top .sheet{max-height:calc(100% - var(--top-b,76px) - 8px)}
-html:has(body.setup){scroll-padding-top:130px}
+html:has(body.setup),html:has(body.previewing){scroll-padding-top:130px}
 
 .view{display:block;padding-top:14px;padding-bottom:calc(96px + env(safe-area-inset-bottom,0px));outline:none}
 
@@ -1119,3 +1119,14 @@ body.quick .view{padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
 .t-who{flex:none;max-width:40%;margin-left:auto;padding-left:6px;font-size:13px;line-height:1.35;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nc-line{margin:0 2px}
 @media (prefers-reduced-motion:reduce){.grp-b>svg.i{transition:none}}
+
+/* the floor pack (views/now.js staffRender, views/staff.js): "I'm on today", the procedures under Everyone else, and the lead's panel */
+.pick-l{margin:2px 2px 0;font-size:14px;color:var(--muted);font-weight:700}
+.pick-chips{margin-top:6px}
+.e-proc{margin:12px 4px 6px;font-size:13px;color:var(--muted);font-weight:700}
+.e-proc:first-child{margin-top:4px}
+.made{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 6px;font-size:14.5px}
+.inlist{list-style:none;margin:8px 0;padding:0}
+.inlist li{display:flex;justify-content:space-between;gap:12px;padding:9px 2px;border-top:1px solid var(--line);font-size:15px}
+.inlist li:first-child{border-top:0}
+.inlist .v{color:var(--muted);text-align:right}

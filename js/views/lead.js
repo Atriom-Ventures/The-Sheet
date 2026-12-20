@@ -12,6 +12,7 @@ import { blanks as sideBlanks } from '../sidework.js';
 import { blanks as packetBlanks } from '../packet.js';
 import { floorPanel, posOptions, posLabel, hasPositions } from './side.js';
 import { setupOn, setSetup } from '../mode.js';
+import { makeButton } from './staff.js';
 
 const SUBS = [['asks', 'Follow-ups'], ['crew', 'Crew'], ['msgs', 'Messages'], ['signoffs', 'Sign-offs'], ['wins', 'Wins']];
 const people = () => (B().people || []);
@@ -220,7 +221,7 @@ function staleView() {
   if (!old.length) return '';
   return '<div class="row-h"><h2 class="sec-h">Out of date on paper <span class="mono small">' + old.length + '</span></h2></div><p class="hint">Printed copies older than what they print. Reprint and swap them. The full log is in <button class="link inline" data-act="go" data-id="#more/printed">More</button>.</p><ul class="asks stale-list">' +
     old.map((p) => '<li class="ask stale"><div class="ask-main"><div class="ask-meta mono"><span class="pill late">Out of date</span> Printed ' + esc(fmtShort(p.date)) + ' · rev ' + esc(fmtRev(p.rev)) + ' → now ' + esc(fmtRev(isStale(p).rev)) + '</div><div class="ask-t">' + esc(p.label) + '</div>' + (p.where ? '<div class="ask-a">' + esc(p.where) + '</div>' : '') + '</div>' +
-      '<div class="ask-acts"><button class="btn small" data-act="printed-reprint" data-id="' + esc(p.id) + '" aria-label="Print a fresh copy of ' + esc(p.label) + '">' + ICON.print + '</button></div></li>').join('') + '</ul>';
+      '<div class="ask-acts">' + (p.what === 'pack' ? makeButton(p) : '<button class="btn small" data-act="printed-reprint" data-id="' + esc(p.id) + '" aria-label="Print a fresh copy of ' + esc(p.label) + '">' + ICON.print + '</button>') + '</div></li>').join('') + '</ul>';
 }
 
 export function render(route) {

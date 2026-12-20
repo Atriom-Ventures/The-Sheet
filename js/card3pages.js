@@ -12,6 +12,8 @@
 import { app } from './app.js';
 import { S, M } from './state.js';
 import { esc, todayKey } from './util.js';
+import { appMode } from './sync.js';
+import { packChecked } from './floorpack.js';
 import { ALLERGENS, PAGES, DIETS, cardOf, guideOf, kitchenOf, backPage, frontLines, menuPage, stampOf, isChecked, rowsOf, fingerprint, exampleWords, howLines, schemaOf } from './card3.js';
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -32,12 +34,19 @@ export function dietBox(k, state, lines, grow) {
   return '<span class="c3-dbox ' + k + ' none' + (grow ? ' grow' : '') + '"></span>';
 }
 
+/* What the pages say about the kitchen's check. On a floor pack phone (staff mode) it's the pack's own record: a
+   date, never a name (floorpack.js packChecked). Everywhere else it's the card's stamp, as before. */
+const staff = () => appMode() === 'staff';
+function checkedOf(doc) {
+  if (staff()) { const k = packChecked(); return k ? { name: '', date: k.date } : null; }
+  return isChecked(doc) ? stampOf(doc) : null;
+}
 function draftTag(doc) {
-  return isChecked(doc) ? '<span class="c3-draft ok">Kitchen checked</span>' : '<span class="c3-draft">Draft · kitchen to check</span>';
+  return checkedOf(doc) ? '<span class="c3-draft ok">Kitchen checked</span>' : '<span class="c3-draft">Draft · kitchen to check</span>';
 }
 function signLine(doc) {
-  const s = stampOf(doc);
-  if (isChecked(doc)) return '<div class="c3-sign">Kitchen checked: ' + esc(s.name) + ' · ' + esc(day(s.date)) + '</div>';
+  const s = checkedOf(doc);
+  if (s) return '<div class="c3-sign">Kitchen checked: ' + (s.name ? esc(s.name) + ' · ' : '') + esc(day(s.date)) + '</div>';
   return '<div class="c3-sign"><span>Kitchen checked <i class="c3-rule w84"></i></span><span>Date <i class="c3-rule w52"></i></span></div>';
 }
 function head(doc, eyebrow, title, right, big) {

@@ -11,7 +11,7 @@ import { app } from '../app.js';
 import { S, B, W, edit, whoAmI, sign } from '../state.js';
 import { esc, fmt12, todayKey, uid, clone, same, withBlanks, copyText, dayLabel, fmtRev, $ } from '../util.js';
 import { ICON, chip, seg, empty, openSheet, closeSheet, setSheetBody, toast, armed, announce, field, input, textarea, opts } from '../ui.js';
-import { canWrite, connOf } from '../sync.js';
+import { canWrite, connOf, appMode } from '../sync.js';
 import { PRIOS, FREQS, KINDS, hm, weekday, daysOf, positions, procedures, lineups, tasksOf, lineupOn, fromBoard, coverage, removeItem } from '../sidework.js';
 import { setupOn, setSetup } from '../mode.js';
 
@@ -55,6 +55,8 @@ const ed = () => setupOn() && !ro();
 const hasPlan = () => KINDS.some((k) => Array.isArray(W()[k]) && W()[k].length);
 const touch = (x) => { x.updated = todayKey(); const w = whoAmI(); if (w) x.by = w; };
 const isDraft = (p) => !!(p && p.draft === true);
+/* A floor pack phone (staff mode) reads the plan: no Print, no notes about connecting, no pointers to setup mode. */
+const staff = () => appMode() === 'staff';
 
 /* ---------- writing: one field at a time ---------- */
 /* Only the fields that changed since a sheet opened are written, so whatever a sync brought in meanwhile
@@ -217,13 +219,14 @@ export function bookView(id, o) {
   o = o || {};
   const setup = setupOn(), sub = setup && ['checklists', 'setup', 'plan'].includes(id) ? id : 'tasks';
   let h = '';
-  if (!connOf('side')) h += '<p class="note">Sidework is kept on this phone only for now. Connect the Training repo in <button class="link inline" data-act="tab" data-id="more">More → Sync</button> to keep it safe and share it.</p>';
+  if (staff()) { /* nothing to connect */ } else if (!connOf('side')) h += '<p class="note">Sidework is kept on this phone only for now. Connect the Training repo in <button class="link inline" data-act="tab" data-id="more">More → Sync</button> to keep it safe and share it.</p>';
   else if (ro()) h += '<p class="note">View only. Your access to the training repo can’t change the sidework, but you can look and print.</p>';
   // Daily mode is a plain list. Setup mode adds the tabs, the filters, the drafts and what's still to confirm.
   if (setup) h += seg('sw-sub', [['tasks', 'Tasks'], ['checklists', 'Checklists'], ['setup', 'Setup'], ['plan', 'Plan a day']], sub);
   h += undoBar();
   if (sub === 'checklists') return h + '<p class="muted">Lists the procedures don’t cover. Ticks reset daily, as before.</p>' + (o.lists ? o.lists(false) : '');
   if (!hasPlan()) {
+    if (staff()) return h + empty('There’s no sidework in this floor pack.') + (o.leftover ? o.leftover() : '');
     h += empty('No sidework plan yet. To bring in the sidework planner’s plan, save its backup there, then use <button class="link inline" data-act="tab" data-id="more">More → Import a file</button>.');
     if (ed()) h += '<div class="edit-row"><button class="btn small" data-act="sw-pos-edit">' + ICON.plus + ' Position</button><button class="btn small" data-act="sw-proc">' + ICON.plus + ' Procedure</button></div>';
     else if (!ro()) h += '<p class="hint">Or start one here in setup mode (More → Setup mode).</p>';
@@ -241,7 +244,7 @@ function dailyView() {
     const ts = tasksOf(pid);
     if (!ts.length) return '';
     let g = '<section class="sw-grp"><div class="row-h"><h2 class="sec-h">' + esc(p ? nm(p) : 'Other tasks') + (p && hm(p.start) != null ? ' <span class="mono small">' + esc(span(p.start, p.end)) + '</span>' : '') + '</h2>' +
-      (p && hm(p.start) != null ? '<div class="row-acts"><button class="btn small ghost" data-act="print" data-kind="swcard" data-id="' + esc(pid) + '"' + (isDraft(p) ? ' data-drafts="1"' : '') + ' aria-label="Print the ' + esc(nm(p)) + ' card">' + ICON.print + '</button></div>' : '') + '</div>';
+      (p && hm(p.start) != null && !staff() ? '<div class="row-acts"><button class="btn small ghost" data-act="print" data-kind="swcard" data-id="' + esc(pid) + '"' + (isDraft(p) ? ' data-drafts="1"' : '') + ' aria-label="Print the ' + esc(nm(p)) + ' card">' + ICON.print + '</button></div>' : '') + '</div>';
     if (p && str(p.note).trim()) g += '<p class="hint">' + withBlanks(p.note) + '</p>';
     return g + '<ul class="sw-rows">' + ts.map((t) => dailyRow(t, pm)).join('') + '</ul></section>';
   };

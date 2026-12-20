@@ -14,13 +14,14 @@
 //     packet -> packet.json     the training packet: the new-hire cards as data (see packet.js)
 // Phone only, never synced:
 //   count (counts in progress, one per place), day (today's ticks), shift (shift notes), floor (who's on, breaks),
-//   trainees, priv (staffing plan and private cards), msgs (message drafts), settings (incl. GitHub key)
+//   trainees, priv (staffing plan and private cards), msgs (message drafts), settings (incl. GitHub key),
+//   pack (on a staff phone: the floor pack it holds, see floorpack.js)
 
 import * as db from './db.js';
 import { clone, same, todayKey, toMin, nowMin, uid } from './util.js';
 
 export const SYNCED = ['book', 'state', 'inv', 'counts', 'plans', 'menu', 'side', 'packet'];
-const KEYS = ['book', 'inv', 'state', 'counts', 'plans', 'menu', 'side', 'packet', 'count', 'day', 'shift', 'floor', 'trainees', 'priv', 'msgs', 'settings', 'conflicts'];
+const KEYS = ['book', 'inv', 'state', 'counts', 'plans', 'menu', 'side', 'packet', 'count', 'day', 'shift', 'floor', 'trainees', 'priv', 'msgs', 'settings', 'conflicts', 'pack'];
 
 const EMPTY_BOOK = { schema: 3, title: 'Floor Book', subtitle: '', updated: null, outlets: [], people: [], messaging: '', posName: '', day: { end: '21:00', pmStart: '13:00', blocks: [] }, roles: [], lists: [], cats: [], cards: [], tasks: [], assignments: [], training: [], links: [] };
 const EMPTY_INV = { schema: 1, title: 'Inventory', updated: null, messaging: '', cats: [], lines: [], seen: null };
@@ -48,7 +49,8 @@ const defaults = () => ({
   priv: { staffPlan: null, cards: [] },
   msgs: {},
   settings: { owner: '', repo: '', branch: 'main', token: '', invOwner: '', invRepo: '', invBranch: 'main', invToken: '', trainOwner: '', trainRepo: '', trainBranch: 'main', trainToken: '', name: '', initials: '', lastSyncError: '', invShared: false, perm: {}, role: '', theme: 'auto', quick: true, showJobs: false, lastExport: null, lastSync: null, setupDone: false, created: new Date().toISOString() },
-  conflicts: []
+  conflicts: [],
+  pack: null
 });
 
 /* A count in progress. `place` says which place it's for (none: the first; see stock.js). The other
@@ -113,16 +115,53 @@ export function rollDay() {
 }
 
 const timers = {};
+const waiting = new Set(); // keys whose save hasn't gone to storage yet
 export function save(key) {
+  if (held) { emit(key); return; } // "See it as staff": nothing is saved
   clearTimeout(timers[key]);
-  timers[key] = setTimeout(() => { db.put(key, S[key]).catch((e) => { S.storageError = String(e && e.message || e); emit('error'); }); }, 150);
+  waiting.add(key);
+  timers[key] = setTimeout(() => { waiting.delete(key); db.put(key, S[key]).catch((e) => { S.storageError = String(e && e.message || e); emit('error'); }); }, 150);
   emit(key);
 }
 export async function flush() {
+  if (held) return;
   const pending = Object.keys(timers);
+  waiting.clear();
   await Promise.all(pending.map((k) => { clearTimeout(timers[k]); delete timers[k]; return db.put(k, S[k]); }));
 }
-export async function eraseAll() { await db.clearAll(); Object.assign(S, defaults()); emit('all'); }
+export async function eraseAll() {
+  if (held) throw new Error('Not while you’re seeing it as staff. Tap Done first.');
+  await db.clearAll(); Object.assign(S, defaults()); emit('all');
+}
+
+/* ---------- "See it as staff" (floorpack.js) ----------
+   While it's on, S holds a staff phone made in memory, and this phone's own data waits here, untouched. Nothing
+   is saved: save() and edit() do nothing, flush() writes nothing, Erase is refused, and the storage itself is
+   shut (db.lock), so nothing tapped meanwhile can reach this phone's storage. It's never stored anywhere, so a
+   reload or a closed app ends it. */
+let held = null;
+export const previewing = () => !!held;
+/* Takes the phone over with `view` (a value for any key in KEYS; the rest start as on a new phone). Refused
+   while something is still waiting to be saved: flush() first. */
+export function holdPhone(view) {
+  if (held || waiting.size) return false;
+  const v = view && typeof view === 'object' ? view : {}, d = defaults();
+  held = {};
+  for (const k of KEYS) { held[k] = S[k]; S[k] = v[k] !== undefined ? v[k] : d[k]; }
+  S.settings = Object.assign(d.settings, v.settings || {});
+  if (typeof db.lock === 'function') db.lock(true);
+  emit('all');
+  return true;
+}
+/* Gives the phone its own data back, exactly as it was. */
+export function releasePhone() {
+  if (!held) return false;
+  for (const k of KEYS) S[k] = held[k];
+  held = null;
+  if (typeof db.lock === 'function') db.lock(false);
+  emit('all');
+  return true;
+}
 
 /* ---------- synced documents ---------- */
 export const B = () => S.book.local || EMPTY_BOOK;
@@ -135,9 +174,12 @@ export const W = () => S.side.local || EMPTY_SIDE;
 export const K = () => S.packet.local || EMPTY_PACKET; // the training packet (P is the floor plans)
 export const hasBook = () => !!S.book.local;
 export const hasInv = () => !!S.inv.local;
+/* A staff phone: it holds a floor pack (floorpack.js). So does the phone while See it as staff is on. */
+export const hasPack = () => !!(S.pack && typeof S.pack === 'object' && typeof S.pack.id === 'string' && S.pack.id);
 const EMPTY = { book: EMPTY_BOOK, inv: EMPTY_INV, state: EMPTY_STATE, counts: EMPTY_COUNTS, plans: EMPTY_PLANS, menu: EMPTY_MENU, side: EMPTY_SIDE, packet: EMPTY_PACKET };
 
 export function edit(key, fn) {
+  if (held) return; // See it as staff: nothing changes
   if (!S[key].local) S[key].local = clone(EMPTY[key]);
   fn(S[key].local);
   S[key].local.updated = todayKey();

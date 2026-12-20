@@ -9,7 +9,8 @@
 // Closing an editor by hand while setup mode is on (a tap outside it, its close button, Escape, Back) keeps
 // what's typed the same way, and leaves setup mode on (dismissSheet in ui.js).
 //
-// Floor-staff mode, later, will be a phone setting that keeps setup mode off: canSetup() is where it goes.
+// A floor pack phone (staff mode, floorpack.js) can't use setup mode at all, and nor can a phone while See it as
+// staff is on: canSetup() says no, and everything below follows.
 //
 // A new editor: draw it only when setupOn() (and its file's write access) allows, put its actions in
 // SETUP_ONLY and any field or handle that writes without a Save in SETUP_FIELDS, and give its sheet a `keep`
@@ -17,6 +18,7 @@
 
 import { app } from './app.js';
 import { isSheetOpen, closeSheet, keepSheet, keepsOnClose, sheetTop, toast } from './ui.js';
+import { appMode } from './sync.js';
 
 /* Every action (data-act) that only setup mode draws. Daily screens draw none of them, and app.register
    makes each one do nothing while setup mode is off, however it's reached. */
@@ -49,9 +51,9 @@ export const isSetupAct = (a) => SET.has(a);
 
 let on = false; // never saved anywhere: the app always opens in daily mode
 
-/* Whether this phone may use setup mode at all. Always, for now. A floor-staff phone (a phone setting, not
-   built yet) will say no here, and everything below follows. */
-export const canSetup = () => true;
+/* Whether this phone may use setup mode at all: not on a floor pack phone, and not while See it as staff is on
+   (both are staff mode). Everything below follows. */
+export const canSetup = () => appMode() !== 'staff';
 export const setupOn = () => on && canSetup();
 
 /* Turn setup mode on or off and draw the app again. Returns whether it's on. */

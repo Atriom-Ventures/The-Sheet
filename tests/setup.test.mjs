@@ -23,7 +23,9 @@ const STEPS = [
   ['blanks', 'A [bracket] blank turns setup mode on'],
   ['viewonly', 'A view-only key, in setup mode'],
   ['reload1', 'Setup mode on, with an edit, then the app closes'],
-  ['reload2', '…and opens again in daily mode']
+  ['reload2', '…and opens again in daily mode'],
+  ['staff', 'A floor pack phone: setup mode can’t turn on, and no screen has an editor'],
+  ['preview', 'See it as staff: the same, and the whole phone is untouched']
 ];
 
 /* The parent runs one child process per part: main.js can only boot once per process. */
@@ -131,7 +133,8 @@ let hash = '';
 globalThis.location = { get hash() { return hash; }, set hash(h) { hash = h.startsWith('#') ? h : '#' + h; (handlers['win:hashchange'] || []).forEach((f) => f()); }, replace(h) { hash = h; }, reload() {} };
 globalThis.history = { state: null, replaceState: (a, b, h) => { hash = h; }, pushState() {}, back() {} };
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: 'test', platform: 'Linux', maxTouchPoints: 0, onLine: false, storage: null } });
-globalThis.fetch = async () => { throw new TypeError('offline'); };
+const ghCalls = [];
+globalThis.fetch = async (u) => { ghCalls.push(String(u)); throw new TypeError('offline'); };
 // Anything the app keeps between visits would go through one of these: setup mode must not.
 const kept = [];
 const store = (name) => ({ setItem: (k, v) => kept.push(name + ' ' + k + '=' + v), getItem: () => null, removeItem() {}, clear() {}, key: () => null, length: 0 });
@@ -144,6 +147,7 @@ let mem;
 if (MODE === 'reload2') { if (!fs.existsSync(MEM_FILE)) { check(false, 'the part before wrote the phone’s storage'); T.done(); } mem = JSON.parse(fs.readFileSync(MEM_FILE, 'utf8')); }
 else if (MODE === 'inv') mem = invPhone();
 else if (MODE === 'viewonly') { mem = fullPhone({ clash: false }); mem.settings.perm = { book: { push: true }, inv: { push: false }, train: { push: false } }; }
+else if (MODE === 'staff') mem = {}; // a phone that isn't set up: it opens a floor pack below
 else mem = fullPhone({ clash: false });
 // A blank on the assignment sheet too (made up), so every kind of blank is in Follow-ups.
 if (MODE === 'blanks') mem.book.local.assignments[0].text += ' [which tray?]';
@@ -162,6 +166,15 @@ let M = null;
 try { M = await import(path.join(dir, 'js/mode.js')); } catch (e) { /* checked below */ }
 check(!!M && Array.isArray(M.SETUP_ONLY) && Array.isArray(M.SETUP_FIELDS) && typeof M.setupOn === 'function' && typeof M.setSetup === 'function', 'the switch is in js/mode.js: setupOn, setSetup and the lists SETUP_ONLY and SETUP_FIELDS');
 if (!M) T.done();
+/* A floor pack, made on another phone with the sample book (the lead's), for the staff phone to open. */
+let packText = '';
+if (MODE === 'staff') {
+  const maker = makePhone('SetupMaker', out);
+  globalThis.__mem_SetupMaker = fullPhone({ clash: false });
+  const ms = await import(path.join(maker, 'js/state.js'));
+  await ms.load();
+  try { packText = JSON.stringify((await import(path.join(maker, 'js/floorpack.js'))).makePack()); } catch (e) { check(false, 'js/floorpack.js makes a pack: ' + e.message); T.done(); }
+}
 
 /* ---------- helpers ---------- */
 const page = () => ['top-in', 'setup-root', 'banner-root', 'view', 'nav-in', 'sheet-root'].map((x) => mk(x).innerHTML).join('\n');
@@ -715,5 +728,94 @@ if (MODE === 'reload2') {
   const list = books().lists[0];
   await go('#book/list/' + list.id);
   check(setupIn(page()).length === 0 && !hasAct(view(), 'task-add'), 'and the book shows no editors');
+}
+/* ======================================================================== */
+if (MODE === 'staff') {
+  console.log('\n1. A phone that isn’t set up opens a floor pack');
+  const more = await import(path.join(dir, 'js/views/more.js')), sy = await import(path.join(dir, 'js/sync.js'));
+  await more.importText(packText); await wait(50);
+  check(sy.appMode() === 'staff' && st.hasPack(), 'it runs as a staff phone');
+  check(!M.canSetup() && M.setSetup(true) === false && !M.setupOn(), 'canSetup() is false: setup mode can’t turn on');
+  act('setup-on'); await wait();
+  check(!M.setupOn() && bar() === '' && !mk('body').classList.contains('setup'), 'More’s Turn on setup mode does nothing, and there’s no bar');
+  console.log('\n2. Every screen and sheet, trying to keep setup mode on all the way');
+  const leaks = [], turnedOn = [], broke = [];
+  const r = await crawl(routesOf(), (where, html) => {
+    const s = setupIn(html);
+    if (s.length) leaks.push(where + ': ' + s.join(', '));
+    if (M.setupOn() || bar()) turnedOn.push(where);
+    if (/Something went wrong/.test(html)) broke.push(where);
+  }, true);
+  check(r.routes >= 30 && r.drawn > 150, 'swept ' + r.routes + ' screens and ' + r.drawn + ' states of them and their sheets');
+  check(leaks.length === 0, 'none of them draws a setup-only action or field' + (leaks.length ? ': ' + leaks.slice(0, 6).join(' | ') : ''));
+  check(turnedOn.length === 0, 'setup mode never came on' + (turnedOn.length ? ': ' + turnedOn.slice(0, 4).join(', ') : ''));
+  check(broke.length === 0, 'no screen fell over' + (broke.length ? ': ' + broke.slice(0, 4).join(', ') : ''));
+  console.log('\n3. A [bracket] blank in Follow-ups, a setup-only action called directly');
+  await go('#lead');
+  const blanks = actsIn(view()).filter((a) => ['book-blank', 'sw-blank', 'pk-blank'].includes(a.act));
+  for (const a of blanks) { await shut(); act(a.act, a.data); await wait(); }
+  check(blanks.length >= 2 && !M.setupOn() && setupIn(sheet()).length === 0, 'tapping a blank (' + blanks.length + ' of them) doesn’t start setup mode or open an editor');
+  await shut();
+  for (const a of ['card-new', 'sw-task', 'pk-card', 'map-start', 'c3-row-new', 'blocks-edit']) act(a, { id: 'x' });
+  await wait();
+  check(!ui.isSheetOpen() && !M.setupOn(), 'setup-only actions do nothing, however they’re called');
+  check(ghCalls.length === 0, 'and nothing reached GitHub');
+}
+
+/* ======================================================================== */
+if (MODE === 'preview') {
+  const fp = await import(path.join(dir, 'js/floorpack.js')), sy = await import(path.join(dir, 'js/sync.js')), more = await import(path.join(dir, 'js/views/more.js'));
+  await st.flush(); await wait(300);
+  const KEYS = ['book', 'inv', 'state', 'counts', 'plans', 'menu', 'side', 'packet', 'count', 'day', 'shift', 'floor', 'trainees', 'priv', 'msgs', 'settings', 'conflicts', 'pack'];
+  const canon = (v) => (Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v === undefined ? null : v));
+  const memNow = () => canon(globalThis['__mem_' + name]), sNow = () => canon(Object.fromEntries(KEYS.map((k) => [k, S[k]])));
+  const writes = () => (globalThis['__writes_' + name] || []).length;
+  console.log('\n1. A full phone turns on See it as staff');
+  await go('#book/howto'); act('open-card', { id: books().cards[0].id }); await wait();
+  const withSheet = await fp.startPreview();
+  check(ui.isSheetOpen() && withSheet.ok === false && !fp.previewing(), 'not with a sheet open (“' + withSheet.error + '”)');
+  await shut(); await go('#more');
+  const ownPack = JSON.stringify(fp.makePack()), backup = more.backupJSON();
+  const mem0 = memNow(), s0 = sNow(), refs = KEYS.map((k) => S[k]);
+  const r0 = await fp.startPreview();
+  const w0 = writes(), c0 = ghCalls.length;
+  check(r0.ok && fp.previewing() && sy.appMode() === 'staff', 'it’s on, and the phone runs as a staff phone' + (r0.ok ? '' : ': ' + r0.error));
+  check(!M.canSetup() && M.setSetup(true) === false, 'setup mode can’t turn on');
+  console.log('\n2. Every screen and sheet, with every kind of button tapped');
+  const leaks = [], turnedOn = [], broke = [];
+  const r = await crawl(routesOf(), (where, html) => {
+    const s = setupIn(html);
+    if (s.length) leaks.push(where + ': ' + s.join(', '));
+    if (M.setupOn() || bar()) turnedOn.push(where);
+    if (/Something went wrong/.test(html)) broke.push(where);
+  }, true);
+  check(r.routes >= 30 && r.drawn > 150, 'swept ' + r.routes + ' screens and ' + r.drawn + ' states of them and their sheets');
+  check(leaks.length === 0 && turnedOn.length === 0 && broke.length === 0, 'no setup-only action or field anywhere, setup mode never on, no screen fell over' + (leaks.concat(turnedOn, broke).length ? ': ' + leaks.concat(turnedOn, broke).slice(0, 6).join(' | ') : ''));
+  console.log('\n3. Ticks, a pick, a sync, a backup, Erase and Import, all tried');
+  await go('#now');
+  const tasks = S.side.local.tasks.slice(0, 3).map((t) => 'sw:' + t.id);
+  const was = tasks.map((id) => st.isTicked(id)); // the sweep may have ticked one already
+  tasks.forEach((id) => act('tick', { id }));
+  fp.pickPos(S.side.local.positions[0].id);
+  check(tasks.every((id, i) => st.isTicked(id) !== was[i]) && fp.pickedPos() === S.side.local.positions[0].id, 'ticks tick and a position is picked, in the preview');
+  navigator.onLine = true;
+  act('sync-now'); await wait(50);
+  for (const why of ['open', 'save', 'online']) sy.autoSync(why, 0);
+  await wait(80);
+  const rs = await sy.syncAll();
+  navigator.onLine = false;
+  globalThis.confirm = () => true;
+  act('erase', { armed: '1' }); act('backup-share'); await wait(50);
+  await more.importText(ownPack); await more.importText(backup);
+  globalThis.confirm = () => false;
+  await st.flush(); await wait(300);
+  check(rs.off === 'preview' && ghCalls.length === c0, 'no sync reached GitHub');
+  check(writes() === w0, 'nothing tried to write to the phone’s storage' + (writes() > w0 ? ': ' + globalThis['__writes_' + name].slice(w0).join(', ') : ''));
+  console.log('\n4. Done');
+  check(fp.endPreview() && !fp.previewing() && sy.appMode() === 'full' && M.canSetup(), 'endPreview(): back to the full phone');
+  check(KEYS.every((k, i) => S[k] === refs[i]) && sNow() === s0, 'the whole phone is as it was: every key in memory…');
+  check(memNow() === mem0 && writes() === w0, '…and in storage');
+  check(kept.length === 0, 'nothing went into localStorage or sessionStorage');
+  check(errors.filter((e) => !/offline|clipboard|getBoundingClientRect/i.test(e)).length === 0, 'no errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
 }
 T.done();

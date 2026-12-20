@@ -1,7 +1,7 @@
 // More: setup mode, sync with the three connections, the printed-copies log, backups, imports, phone settings, links, and erase.
 
 import { app } from '../app.js';
-import { S, B, L, save, flush, eraseAll, dirty, anyDirty, hasBook, hasInv, SYNCED, migrateHistory, whoAmI } from '../state.js';
+import { S, B, L, save, flush, eraseAll, dirty, anyDirty, hasBook, hasInv, SYNCED, migrateHistory, whoAmI, previewing } from '../state.js';
 import { esc, ago, todayKey, fmtShort, fmtRev, downloadFile, shareFile, pickFile, clone, $ } from '../util.js';
 import { ICON, empty, toast, armed, field, input, opts } from '../ui.js';
 import { syncAll, testConnection, configured, isSyncing, FILES, conn, bookConfigured, invConfigured, connConfigured, SETTING, repoLabel, appMode, iosBrowserTab, perm, canWrite } from '../sync.js';
@@ -12,9 +12,16 @@ import { readPlan, replacePlan, KINDS as SIDE_KINDS } from '../sidework.js';
 import { readPacket, replacePacket, isPacket, cards as packetCards } from '../packet.js';
 import { setupOn, canSetup } from '../mode.js';
 import { nowRoles } from '../today.js';
+import { isPackFile, readPack, loadPack, packRefusal, packAge, packOnPhone } from '../floorpack.js';
 
 let lastResult = null, persistState = null, showConn = null, setupKind = null;
 const NAMES = { book: 'Book', state: 'Follow-ups and logs', inv: 'Inventory items', counts: 'Saved counts and orders', plans: 'Floor plans', menu: 'Allergen card', side: 'Sidework', packet: 'Training packet' };
+/* A floor pack phone (staff mode, floorpack.js) holds the pack and today's ticks: no connections, no backups, no
+   other files. See it as staff (also staff mode) refuses them too, and saves nothing. */
+const staffMode = () => appMode() === 'staff';
+const NOT_IN_PREVIEW = 'Not while you’re seeing it as staff. Tap Done first.';
+const NO_CONNECT = 'A floor pack phone doesn’t connect to GitHub. To set this phone up another way, erase its data first (More, at the bottom).';
+const NO_BACKUP = 'A floor pack phone has no backup to save: the pack is all it holds. If it’s lost, open the pack from team chat again.';
 // The three connections, by the names the team uses, each with a line on what it holds.
 const CONN_LABEL = { book: 'Floor', inv: 'Inventory', train: 'Training' };
 const CONN_HOLDS = { book: 'Checklists, cards, the day', inv: 'Items, counts, orders', train: 'Floor plans, sidework, the packet, the allergen card' };
@@ -190,23 +197,29 @@ export function render() {
    (incident notes included) and clash notes (copies of both sides' values). They're daily, and they
    can name people; a backup file goes to Downloads or wherever it's shared. Keys never go in. */
 const BACKUP_KEYS = ['book', 'inv', 'state', 'counts', 'plans', 'menu', 'side', 'packet', 'count', 'day', 'trainees', 'settings'];
-// Older backups may still have these. The staffing plan (priv) comes only from its own phone-only file.
-const NEVER_RESTORE = ['shift', 'floor', 'msgs', 'conflicts', 'priv'];
+// Older backups may still have these. The staffing plan (priv) comes only from its own phone-only file. A floor pack
+// (pack) only ever comes in as a pack file, checked in full: never from a backup, which would make this a staff phone.
+const NEVER_RESTORE = ['shift', 'floor', 'msgs', 'conflicts', 'priv', 'pack'];
 const NO_BACKUP_SETTINGS = ['token', 'invToken', 'trainToken', 'floorNames'];
 export function backupJSON() {
+  if (previewing()) throw new Error(NOT_IN_PREVIEW);
+  if (staffMode()) throw new Error(NO_BACKUP);
   const data = {};
   BACKUP_KEYS.forEach((k) => { data[k] = clone(S[k]); });
   NO_BACKUP_SETTINGS.forEach((k) => { delete data.settings[k]; });
   return JSON.stringify({ type: 'multitool-backup', schema: 1, exported: new Date().toISOString(), app: app.version, data }, null, 1);
 }
-/* Put a backup's data on this phone. Keys, connections and today's phone-only things stay as they are. */
+/* Put a backup's data on this phone. Keys, connections and today's phone-only things stay as they are. False, and
+   nothing changes, on a floor pack phone or while seeing it as staff. */
 export function restoreBackupData(data) {
+  if (staffMode() || previewing()) return false;
   const keep = { token: S.settings.token, owner: S.settings.owner, repo: S.settings.repo, invToken: S.settings.invToken, invOwner: S.settings.invOwner, invRepo: S.settings.invRepo, trainToken: S.settings.trainToken, trainOwner: S.settings.trainOwner, trainRepo: S.settings.trainRepo, floorNames: S.settings.floorNames };
   Object.keys(data).forEach((k) => { if (k in S && !NEVER_RESTORE.includes(k)) { S[k] = data[k]; save(k); } });
   S.settings = Object.assign({}, S.settings, { token: keep.token || '', owner: S.settings.owner || keep.owner, repo: S.settings.repo || keep.repo, invToken: keep.invToken || '', invOwner: S.settings.invOwner || keep.invOwner || '', invRepo: S.settings.invRepo || keep.invRepo || '', trainToken: keep.trainToken || '', trainOwner: S.settings.trainOwner || keep.trainOwner || '', trainRepo: S.settings.trainRepo || keep.trainRepo || '', setupDone: true });
   if (keep.floorNames) S.settings.floorNames = keep.floorNames; else delete S.settings.floorNames;
   migrateHistory();
   save('settings');
+  return true;
 }
 async function importFile() {
   const f = await pickFile();
@@ -217,6 +230,10 @@ const isPlan = (j) => !!j && typeof j === 'object' && (j.app === 'sidework-plann
 /* Everything Import a file takes, worked out from what's in the file. */
 export async function importText(text) {
   let j; try { j = JSON.parse(text); } catch (e) { toast('That file isn’t JSON.'); return; }
+  if (previewing()) { toast(NOT_IN_PREVIEW, 5000); return; }
+  // A floor pack comes first, known by its type: a staff phone opens a newer one and refuses every other file.
+  if (isPackFile(j)) { await importPack(j); return; }
+  if (staffMode()) { toast('This phone holds a floor pack, so it only opens a newer floor pack.', 7000); return; }
   if (j && j.type === 'multitool-private') {
     S.priv = S.priv || { staffPlan: null, cards: [] };
     if (j.staffPlan) S.priv.staffPlan = j.staffPlan;
@@ -279,8 +296,27 @@ export async function importText(text) {
   }
   toast('Didn’t recognize that file.');
 }
+/* A floor pack: on a phone that isn't set up, or a staff phone (it replaces the pack there, and today's ticks stay).
+   Checked in full first, so a bad file changes nothing. An older pack than the one here asks first. */
+async function importPack(j) {
+  const why = packRefusal();
+  if (why) { toast(why, 7000); return; }
+  const r = readPack(j);
+  if (!r.ok) { toast('Not opened. ' + r.error, 7000); return; }
+  const age = packAge(r.pack), was = packOnPhone();
+  const made = (iso) => { const d = new Date(iso); return isNaN(d.getTime()) ? 'an unknown day' : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }); };
+  if (age === 'older' && !confirm('This floor pack is older than the one on this phone: it’s from ' + made(r.pack.made) + ', and this phone has one from ' + made(was.made) + '. Open it anyway? Today’s ticks stay.')) return;
+  const replaces = age === 'first' ? ['plans', 'menu', 'side', 'packet'].filter((k) => S[k] && S[k].local).map((k) => NAMES[k].toLowerCase()) : [];
+  if (replaces.length && !confirm('Open this floor pack? It replaces the ' + replaces.join(', ') + ' on this phone.')) return;
+  const done = loadPack(r.pack);
+  if (!done.ok) { toast(done.error, 7000); return; }
+  await flush(); // the whole pack at once: on to storage now, not after the usual short wait
+  toast(age === 'first' ? 'Floor pack opened.' : 'Floor pack updated. Today’s ticks stay.', 4000);
+  app.go('#now'); app.render();
+}
 
 async function doSync() {
+  if (staffMode()) { toast(previewing() ? NOT_IN_PREVIEW : NO_CONNECT, 5000); return; }
   lastResult = null; app.renderView();
   try {
     const r = await syncAll();
@@ -303,6 +339,7 @@ export const acts = {
   'setup-kind': (el) => { setupKind = el.dataset.id; app.renderView(); },
   'conn-toggle': (el) => { const w = el.dataset.which || 'book'; showConn = showConn === w ? null : w; app.renderView(); },
   'conn-save': async (el) => {
+    if (staffMode()) { toast(previewing() ? NOT_IN_PREVIEW : NO_CONNECT, 7000); return; }
     const which = el.dataset.which || 'book', inv = which === 'inv', K = SETTING[which];
     if (!K) return;
     const parsed = parseRepo($('#cf-repo-' + which).value);
@@ -333,9 +370,9 @@ export const acts = {
     save('settings'); showConn = null; toast('Key removed from this phone. Your data stays.'); app.render();
   },
   'conflicts-clear': () => { S.conflicts = []; save('conflicts'); app.renderView(); },
-  'backup-share': async () => { const name = 'the-sheet-backup-' + todayKey() + '.json'; const r = await shareFile(name, backupJSON()); if (r !== 'cancelled') { S.settings.lastExport = new Date().toISOString(); save('settings'); toast(r === 'shared' ? 'Backup shared.' : 'Backup saved to Downloads.'); app.renderView(); } },
+  'backup-share': async () => { if (staffMode()) { toast(previewing() ? NOT_IN_PREVIEW : NO_BACKUP, 7000); return; } const name = 'the-sheet-backup-' + todayKey() + '.json'; const r = await shareFile(name, backupJSON()); if (r !== 'cancelled') { S.settings.lastExport = new Date().toISOString(); save('settings'); toast(r === 'shared' ? 'Backup shared.' : 'Backup saved to Downloads.'); app.renderView(); } },
   'import': () => importFile(),
-  'erase': async (el) => { if (!armed(el, 'Erase everything here?')) return; if (!confirm('Erase everything The Sheet has stored on this phone? Anything not synced or backed up is gone for good.')) return; await eraseAll(); toast('Erased.'); app.go('#now'); },
+  'erase': async (el) => { if (previewing()) { toast(NOT_IN_PREVIEW); return; } if (!armed(el, 'Erase everything here?')) return; if (!confirm('Erase everything The Sheet has stored on this phone? Anything not synced or backed up is gone for good.')) return; await eraseAll(); toast('Erased.'); app.go('#now'); },
   'check-update': async () => { try { const reg = await navigator.serviceWorker.getRegistration(); if (reg) { await reg.update(); toast(reg.waiting || reg.installing ? 'Update found. It’s getting ready.' : 'You have the latest version.'); } else toast('Updates work once the app is installed.'); } catch (e) { toast('Couldn’t check. Are you online?'); } }
 };
 export function onInput(el, ev) {
@@ -357,6 +394,7 @@ export function parseRepo(text) {
 }
 /* From a setup link: #setup=owner/repo (book) or #setup=inv:owner/repo (inventory only). */
 export function prefill(owner, repo, which) {
+  if (staffMode()) return; // a floor pack phone connects to nothing
   if (which === 'inv') { if (owner && !S.settings.invOwner) S.settings.invOwner = owner; if (repo && !S.settings.invRepo) S.settings.invRepo = repo; setupKind = 'inv'; }
   else { if (owner && !S.settings.owner) S.settings.owner = owner; if (repo && !S.settings.repo) S.settings.repo = repo; setupKind = 'book'; }
   save('settings');

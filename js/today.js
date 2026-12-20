@@ -28,6 +28,8 @@
 //   job due as it starts (or before), from 30 minutes before that job is due, so the job shows in time;
 //   otherwise 'later'. Groups with no time are 'later'.
 // Open: 'now', 'running' and 'next' groups; a 'past' group while it holds an unticked item; never a 'later' one.
+// Pos (since 1.21): each item says which position owns it, so a floor pack phone's Now (floorpack.js) can show a
+//   position its own tasks first, under these same rules, by asking for only those (opts below).
 
 import { S, B, W, blocks, card, tasksOf as listItems } from './state.js';
 import { keyOf } from './util.js';
@@ -69,28 +71,36 @@ function namer(wd, people, plan) {
 /* Today's groups, in time order, for the moment `now` (a Date; now without one). `doc`: a sidework plan other
    than this phone's. Each group: { id, kind: 'proc' | 'list' | 'needed', name, start, end (minutes after
    midnight, or null), state: 'past' | 'now' | 'running' | 'next' | 'later', open, items, done, total }. Each item:
-   { id, tick, name, how, always, who, done }; how is { act, id } for the How button (the task's How sheet,
-   or a list item's card), or null. */
-export function today(now, doc) {
+   { id, tick, name, how, always, who, pos, done }; how is { act, id } for the How button (the task's How sheet,
+   or a list item's card), or null; pos is the id of the position that owns the task ('' for none, or for a list
+   item).
+   `opts` (all optional): tasks, a function given each of today's tasks that says which to keep (the rest are
+   left out before anything is worked out, so the groups, their states and counts are those of the tasks kept);
+   lists: false leaves out the role list; board: false leaves out today's Crew board, so `who` is never a name,
+   only the owner position's. */
+export function today(now, doc, opts) {
   const d = now && typeof now.getTime === 'function' && !isNaN(now.getTime()) ? now : new Date();
   const plan = doc || W();
+  const o = opts && typeof opts === 'object' ? opts : {};
   const key = keyOf(d), t = d.getHours() * 60 + d.getMinutes(), wd = d.getDay();
   const ticks = new Set(S.day && S.day.date === key && Array.isArray(S.day.ticks) ? S.day.ticks : []);
-  const people = S.floor && S.floor.date === key && Array.isArray(S.floor.people) ? S.floor.people : [];
+  const people = o.board !== false && S.floor && S.floor.date === key && Array.isArray(S.floor.people) ? S.floor.people : [];
   const who = namer(wd, people, plan);
+  const owners = new Set(positions(plan).map((p) => p.id));
 
   // Today's sidework, by procedure.
   const procs = procedures(plan), known = new Set(procs.map((p) => p.id));
-  const { tasks, needed } = tasksForDay(wd, plan);
+  const day = tasksForDay(wd, plan), keep = typeof o.tasks === 'function' ? o.tasks : () => true;
+  const tasks = day.tasks.filter((x) => keep(x)), needed = day.needed.filter((x) => keep(x));
   const byProc = new Map(), loose = [];
   tasks.forEach((x) => { if (known.has(x.proc)) { if (!byProc.has(x.proc)) byProc.set(x.proc, []); byProc.get(x.proc).push(x); } else loose.push(x); });
-  const swItem = (x) => ({ id: x.id, tick: 'sw:' + x.id, name: str(x.name), how: str(x.how).trim() || str(x.note).trim() ? { act: 'sw-how', id: x.id } : null, always: x.prio === 'always', who: who(x), done: ticks.has('sw:' + x.id) });
-  const listItem = (x) => ({ id: x.id, tick: x.id, name: str(x.text), how: typeof x.card === 'string' && card(x.card) ? { act: 'open-card', id: x.card } : null, always: false, who: '', done: ticks.has(x.id) });
+  const swItem = (x) => ({ id: x.id, tick: 'sw:' + x.id, name: str(x.name), how: str(x.how).trim() || str(x.note).trim() ? { act: 'sw-how', id: x.id } : null, always: x.prio === 'always', who: who(x), pos: typeof x.pos === 'string' && owners.has(x.pos) ? x.pos : '', done: ticks.has('sw:' + x.id) });
+  const listItem = (x) => ({ id: x.id, tick: x.id, name: str(x.text), how: typeof x.card === 'string' && card(x.card) ? { act: 'open-card', id: x.card } : null, always: false, who: '', pos: '', done: ticks.has(x.id) });
 
   // The role list's items, by block.
   const bl = blocks(), inBlock = new Map();
   const put = (bid, x) => { if (!bl.some((b) => b.id === bid)) return; if (!inBlock.has(bid)) inBlock.set(bid, []); inBlock.get(bid).push(x); };
-  roleLists().forEach((l) => {
+  (o.lists === false ? [] : roleLists()).forEach((l) => {
     const xs = listItems(l.id).filter((x) => isObj(x) && typeof x.id === 'string');
     if (l.byBlock) xs.forEach((x) => put(x.block, x));
     else { const b = bl.find((y) => Array.isArray(l.blocks) && l.blocks.includes(y.id)); if (b) xs.forEach((x) => put(b.id, x)); }

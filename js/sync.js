@@ -9,8 +9,11 @@
 // stops syncing and says so. So adding or removing someone is a change on GitHub only.
 // Until a shared inventory repo has been connected, inventory and counts sync to the book repo.
 // Sync runs when you tap Sync, and quietly on its own when the app opens or a count is saved.
+// A staff phone (it holds a floor pack, floorpack.js) never reaches GitHub, whatever its settings say, and nor
+// does a phone while See it as staff is on (it's a staff phone then too): noGitHub() stops every call before
+// it's made.
 
-import { S, save, flush, migrateHistory, whoAmI, SYNCED, dirty, hasBook, hasInv } from './state.js';
+import { S, save, flush, migrateHistory, whoAmI, SYNCED, dirty, hasBook, hasInv, hasPack, previewing } from './state.js';
 import { mergeDoc, getAtPath, dropGone } from './merge.js';
 import { clone, same } from './util.js';
 import { MERGE as MENU_MERGE } from './card3.js';
@@ -37,8 +40,10 @@ export const invConfigured = () => ok(conn('inv'));
 export const trainConfigured = () => ok(conn('train'));
 export const connConfigured = (which) => ok(conn(which));
 export const configured = () => bookConfigured() || invConfigured();
-/* full: the whole app (a book is loaded or connected). inv: count and order only. none: not set up. */
+/* staff: a floor pack phone (worked out first: a pack's book would read as full). full: the whole app (a book is
+   loaded or connected). inv: count and order only. none: not set up. */
 export function appMode() {
+  if (hasPack()) return 'staff';
   if (bookConfigured() || hasBook()) return 'full';
   if (invConfigured() || hasInv()) return 'inv';
   return 'none';
@@ -52,6 +57,9 @@ export function iosBrowserTab() {
   const standalone = navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
   return !standalone;
 }
+/* A staff phone (See it as staff included): nothing here talks to GitHub. */
+export const noGitHub = () => hasPack();
+const NO_GITHUB = 'A floor pack phone doesn’t connect to GitHub.';
 const repoId = (c) => (String(c.owner) + '/' + String(c.repo)).toLowerCase();
 export const repoLabel = (c) => c.owner + '/' + c.repo;
 
@@ -93,6 +101,7 @@ function b64decode(b64) {
 export class SyncError extends Error { constructor(msg, status) { super(msg); this.status = status; } }
 
 async function gh(method, path, body, c) {
+  if (noGitHub()) throw new SyncError(NO_GITHUB, 0);
   let res;
   try {
     res = await fetch(API + '/repos/' + encodeURIComponent(c.owner) + '/' + encodeURIComponent(c.repo) + path, {
@@ -333,6 +342,8 @@ async function syncOne(key, report, meta, attempt = 0) {
 let running = null;
 /* Sync every file that has a connection. One file failing doesn't stop the others. */
 export function syncAll() {
+  // A staff phone, or See it as staff: nothing to sync, and nothing on this phone changes.
+  if (noGitHub()) return Promise.resolve({ pulled: [], pushed: [], conflicts: 0, review: 0, errors: [], readOnly: [], off: previewing() ? 'preview' : 'staff' });
   if (running) return running;
   running = (async () => {
     const report = { pulled: [], pushed: [], conflicts: 0, review: 0, errors: [], readOnly: [] };

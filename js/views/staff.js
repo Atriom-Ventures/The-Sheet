@@ -41,7 +41,7 @@ function staffPackCard() {
 /* The Look only: a floor pack phone has no name, initials or role. */
 export function lookCard() {
   return '<section class="panel"><div class="row-h"><h2 class="sec-h">This phone</h2></div><div class="form">' +
-    field('st-theme', 'Look', '<select id="st-theme" data-setting="theme">' + opts(THEME, S.settings.theme) + '</select>', '', 'half') + '</div>' +
+    field('st-theme', 'Look', '<select id="st-theme" data-setting="theme">' + opts(THEME, S.settings.theme) + '</select>', '') + '</div>' +
     '<p class="hint">Ticks stay on this phone and start fresh each day. Nothing here is sent anywhere.</p></section>';
 }
 function staffAboutCard() {

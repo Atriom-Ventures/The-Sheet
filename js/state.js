@@ -189,8 +189,10 @@ export const dirty = (key) => !!S[key].local && !same(S[key].local, S[key].base)
 export const anyDirty = () => SYNCED.some(dirty);
 
 /* ---------- book helpers ---------- */
-export const card = (id) => B().cards.find((c) => c.id === id) || (S.priv.cards || []).find((c) => c.id === id) || null;
-export const allCards = () => B().cards.concat((S.priv.cards || []).map((c) => Object.assign({}, c, { private: true })));
+/* Private cards (phone only) never show on a floor pack phone, whatever is in its storage. */
+const privCards = () => (hasPack() ? [] : S.priv.cards || []);
+export const card = (id) => B().cards.find((c) => c.id === id) || privCards().find((c) => c.id === id) || null;
+export const allCards = () => B().cards.concat(privCards().map((c) => Object.assign({}, c, { private: true })));
 export const list = (id) => B().lists.find((l) => l.id === id) || null;
 export const tasksOf = (lid) => B().tasks.filter((t) => t.list === lid);
 export const catName = (id) => { const c = B().cats.find((x) => x.id === id); return c ? c.name : (id || ''); };

@@ -1,0 +1,54 @@
+# Runs the whole test suite (node tests/run-all.mjs) on every push, to every branch. A pull request then shows
+# a pass or a fail on its latest commit before Mitch merges it, whoever wrote the change.
+# Everything the suite uses is installed here, Chrome for the real-browser steps included (the runner has it),
+# so a step that reports "skipped" fails the run instead of passing quietly.
+name: Tests
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Full test suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # tests/version.test.mjs compares this commit with origin/main
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Python packages for the markup and real-browser checks
+        run: python -m pip install --disable-pip-version-check lxml==6.1.3 playwright==1.63.0
+
+      - name: Chrome is where the browser checks look for it
+        run: |
+          for c in /usr/bin/google-chrome /usr/bin/chromium /usr/bin/chromium-browser; do
+            if [ -x "$c" ]; then "$c" --version; exit 0; fi
+          done
+          echo "::error::No Chrome on this runner, so the real-browser checks would be skipped."
+          exit 1
+
+      - name: node tests/run-all.mjs
+        run: |
+          node tests/run-all.mjs | tee "$RUNNER_TEMP/run-all.txt"
+          if sed -n '/######## Summary/,$p' "$RUNNER_TEMP/run-all.txt" | grep -q '^  – '; then
+            echo "::error::A step was skipped. Everything it needs is installed here, so a skip means something is missing."
+            exit 1
+          fi

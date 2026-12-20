@@ -1,0 +1,49 @@
+# On a pull request: no work-specific word in its files, its commit messages, its title or its description.
+# The words are one extended regular expression in the repository secret WORK_WORDS, kept out of this public
+# repo. pull_request_target runs this file as it is on main, so a pull request can't change the check, and
+# nothing here runs the pull request's code: it's only searched, and no match is ever printed. Without the
+# secret the check is off and says so.
+name: Work words
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  words:
+    name: No work-specific words
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Search the files, commit messages, title and description
+        env:
+          WORDS: ${{ secrets.WORK_WORDS }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if [ -z "$WORDS" ]; then
+            echo "::notice::The WORK_WORDS secret isn't set, so this check is off."
+            exit 0
+          fi
+          bad=0
+          if git grep -qE "$WORDS" -- . ':!fonts'; then
+            echo "::error::A work-specific word is in the files."; bad=1
+          fi
+          msgs=$(git log --format=%B "$BASE..HEAD")
+          if grep -qE "$WORDS" <<< "$msgs"; then
+            echo "::error::A work-specific word is in a commit message."; bad=1
+          fi
+          if grep -qE "$WORDS" <<< "$TITLE"$'\n'"$BODY"; then
+            echo "::error::A work-specific word is in the pull request's title or description."; bad=1
+          fi
+          exit $bad

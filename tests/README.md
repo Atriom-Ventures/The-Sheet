@@ -8,6 +8,8 @@ node tests/run-all.mjs
 
 Needs Node 20 or newer. The two accessibility scripts need Python 3, and the markup check also needs `lxml` (`pip install lxml`); without them those steps are skipped, not failed. Nothing to install for the Node tests, and nothing is written into the repo (scratch files go to the system temp folder).
 
+**On GitHub:** `.github/workflows/tests.yml` runs this same command on every push to every branch, with Node 22, Python 3.13, `lxml`, Playwright for Python and the runner's Chrome, so every step runs; there, a step that reports skipped fails the run. A pull request shows the result on its latest commit. `.github/workflows/words.yml` checks a pull request's files, commit messages, title and description for work-specific words, using the list in the repository secret `WORK_WORDS`; without the secret it's off and says so.
+
 All data here is made up (`fixtures/`). This repo is public, so keep it that way: no real names, places, items or notes.
 
 ## What's covered

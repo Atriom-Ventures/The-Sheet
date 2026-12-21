@@ -90,7 +90,7 @@ function othersHTML(sn, date) {
   const total = sn.others.reduce((n, g) => n + g.items.length, 0);
   if (!total) return '';
   const open = openOf({ id: 'others', state: 'x', open: false }, date);
-  const body = sn.others.map((g) => { const time = timeText(g); return '<p class="e-proc">' + withBlanks(g.name) + (time ? ' · <span class="mono">' + esc(time) + '</span>' : '') + '</p><ul class="tasks">' + g.items.map(itemRow).join('') + '</ul>'; }).join('');
+  const body = sn.others.map((g) => { const time = timeText(g); return '<h4 class="e-proc">' + withBlanks(g.name) + (time ? ' · <span class="mono">' + esc(time) + '</span>' : '') + '</h4><ul class="tasks">' + g.items.map(itemRow).join('') + '</ul>'; }).join('');
   return '<section class="grp' + (open ? ' open' : '') + '" data-grp="others" data-kind="others" data-state="x"><h3 class="grp-h"><button class="grp-b" data-act="now-fold" data-id="others" aria-expanded="' + open + '" aria-controls="grp-others">' + ICON.chevR +
     '<span class="g-head"><span class="g-name">' + (sn.pos ? 'Everyone else' : 'All sidework') + '</span><span class="g-time mono">By position, no names</span></span><span class="g-cnt mono">' + esc(cntText('others', 'x', 0, total)) + '</span></button></h3>' +
     '<div class="grp-body" id="grp-others"' + (open ? '' : ' hidden') + '>' + body + '</div></section>';

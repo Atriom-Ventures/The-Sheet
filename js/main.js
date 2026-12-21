@@ -22,7 +22,7 @@ import * as pack from './views/pack.js';
 import * as staff from './views/staff.js';
 import * as mode from './mode.js';
 
-app.version = '1.22.3';
+app.version = '1.22.4';
 const VIEWS = { now, book, count, lead, more, quick };
 const TABS = [['now', 'Now', ICON.now], ['book', 'Book', ICON.book], ['count', 'Count', ICON.count], ['lead', 'Lead', ICON.lead], ['more', 'More', ICON.more]];
 const INV_TABS = ['count', 'more'];

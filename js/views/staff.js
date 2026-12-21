@@ -9,7 +9,7 @@
 import { app } from '../app.js';
 import { S, L, previewing } from '../state.js';
 import { esc, todayKey, fmtShort, fmtDateKey, shareFile } from '../util.js';
-import { ICON, toast, field, opts, closeSheet, isSheetOpen } from '../ui.js';
+import { ICON, toast, field, opts, closeSheet, isSheetOpen, announce } from '../ui.js';
 import { appMode } from '../sync.js';
 import { isStale, replacedBy } from '../print.js';
 import { makePack, logPack, startPreview, endPreview, packOnPhone } from '../floorpack.js';
@@ -113,6 +113,7 @@ async function previewIt() {
   if (!r.ok) { toast(r.error, 5000); return; }
   forgetFolds();
   app.go('#now');
+  announce('Seeing it as staff. Exactly what the floor pack shows. Done, at the top, goes back.');
 }
 /* Done: the phone's own data back exactly as it was, then More → Floor pack, drawn again. */
 function doneIt() {

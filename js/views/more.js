@@ -77,7 +77,7 @@ function packOpenCard() {
     '<p>Your lead posts the floor pack in team chat. Save it to your phone, then open it here.</p><p class="hint">No account and no password. Nothing on this phone is sent anywhere.</p>' +
     (why ? '<p class="note">' + esc(why) + '</p><div class="row-actions"><button class="btn small danger" data-act="erase" data-to="more">' + ICON.trash + ' Erase this phone’s data</button></div>' : '') +
     '<div class="row-actions"><button class="btn primary big" data-act="pack-open">' + ICON.upload + ' Open the floor pack</button></div>' +
-    '<p class="hint">It holds today’s sidework, How-to cards, the floor plans and the training packet’s cards. Nothing in it names anyone.</p></section>';
+    '<p class="hint">It holds today’s sidework, the day’s jobs, How-to cards, checklists, the floor plans and the training packet’s cards (the allergen card once the kitchen has checked it). Nothing in it names anyone.</p></section>';
 }
 const knownRepo = (which) => { const c = conn(which); return !!(c.owner && c.repo); };
 function syncCard() {

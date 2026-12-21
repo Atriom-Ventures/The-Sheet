@@ -12,6 +12,8 @@ Needs Node 20 or newer. The two accessibility scripts need Python 3, and the mar
 
 All data here is made up (`fixtures/`). This repo is public, so keep it that way: no real names, places, items or notes.
 
+**Looking at screens:** `python3 tests/screens.py --pair now count/items` writes light and dark pictures of those routes at 384px with the made-up data, for a before-and-after while changing how things look. It’s a tool, not a test, so `run-all` doesn’t run it. `--setup`, `--cover` and `--first` shoot setup mode, the cover screen and a phone that isn’t set up; the file’s first lines say the rest. It exits 2 without Chrome and Playwright.
+
 ## What's covered
 
 | File | What it checks |

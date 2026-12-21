@@ -1,6 +1,6 @@
 # Notes for coding agents
 
-The house rules are in `CLAUDE.md`. They apply to every agent, not only Claude: read it first, then `README.md` and `tests/README.md` (what each test checks). This file adds what an agent needs for a UI polish pass, the usual job handed to agents other than Claude. The file names below are as of 1.22.1; if the code has moved on, go by the code.
+The house rules are in `CLAUDE.md`. They apply to every agent, not only Claude: read it first, then `README.md` and `tests/README.md` (what each test checks). This file adds what an agent needs for a UI polish pass, the usual job handed to any agent. The file names below are as of 1.22.1; if the code has moved on, go by the code.
 
 ## What this is
 

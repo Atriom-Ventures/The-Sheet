@@ -22,7 +22,7 @@ import * as pack from './views/pack.js';
 import * as staff from './views/staff.js';
 import * as mode from './mode.js';
 
-app.version = '1.22.2';
+app.version = '1.22.3';
 const VIEWS = { now, book, count, lead, more, quick };
 const TABS = [['now', 'Now', ICON.now], ['book', 'Book', ICON.book], ['count', 'Count', ICON.count], ['lead', 'Lead', ICON.lead], ['more', 'More', ICON.more]];
 const INV_TABS = ['count', 'more'];
@@ -68,7 +68,7 @@ function statusChip() {
 function renderHeader() {
   const t = $('#top-in'); if (!t) return;
   const d = new Date();
-  t.innerHTML = '<div class="brand"><span class="brand-name">The Sheet</span><span class="brand-sub mono">' + esc(d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })) + '</span></div>' + statusChip();
+  t.innerHTML = '<div class="brand"><span class="brand-name">The Sheet</span><span class="brand-sub mono">' + esc(d.toLocaleDateString(undefined, { weekday: 'short', month: 'numeric', day: 'numeric' }).replace(',', '')) + '</span></div>' + statusChip();
 }
 /* Setup mode's bar, under the header while it's on (mode.js). Drawn only when it changes, so Done keeps focus. */
 let barOn = null;

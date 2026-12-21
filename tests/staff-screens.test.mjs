@@ -158,7 +158,7 @@ if (MODE === 'staff') {
   check(st.isTicked('sw:t-reset') && /id="now-cnt">1 of 1 done</.test(view()) && /All done/.test(view()), 'a tick lands on the phone and counts: 1 of 1 done');
   await page.act(app, 'now-fold', { id: 'others' }); app.renderView();
   v = view();
-  check(expanded('others') === true && /class="e-proc">Opening · <span class="mono">6:00a–7:00a<\/span><\/p>/.test(v) && /<span class="t-who">Opener<\/span>/.test(v), 'Everyone else opens to each procedure with its time, and each task shows its position’s name');
+  check(expanded('others') === true && /<h4 class="e-proc">Opening · <span class="mono">6:00a–7:00a<\/span><\/h4>/.test(v) && /<span class="t-who">Opener<\/span>/.test(v), 'Everyone else opens to each procedure with its time, and each task shows its position’s name');
   check(!/Morning server<\/span><\/button>/.test(v.slice(v.indexOf('data-grp="others"'))), 'and none of Everyone else is yours');
   // The same procedure in both: a position that owns some of Opening.
   await page.act(app, 'pick-pos', { id: 'p-open-a' }); app.renderView();
@@ -356,6 +356,7 @@ if (MODE === 'preview') {
   await page.act(app, 'setup-done');
   await page.act(app, 'pack-preview'); await wait(60);
   check(fp.previewing() && sy.appMode() === 'staff' && location.hash === '#now', 'See it as staff starts, on Now');
+  check(/^Seeing it as staff\./.test(mk('sr-live').textContent), 'and says so to a screen reader');
   check(/id="preview-bar"/.test(page.bar()) && /<b>Seeing it as staff<\/b>/.test(page.bar()) && /Exactly what the floor pack shows\./.test(page.bar()) && /data-act="preview-done"[^>]*>Done</.test(page.bar()) && !/setup-done/.test(page.bar()), 'a bar under the header says “Seeing it as staff”, with Done: not setup mode’s bar');
   check(mk('body').classList.contains('previewing') && !mode.setupOn() && !mode.canSetup(), 'the page is marked, and setup mode is off and can’t come on');
   check(page.tabs().join() === 'now,book,more' && /Floor pack · /.test(page.top()), 'Now, Book and More, and the Floor pack chip');
@@ -413,7 +414,7 @@ if (MODE === 'first') {
   check(!/Open the floor pack/.test(v) && /Backup/.test(v), '(nothing picked yet: First open as it was)');
   await page.act(app, 'setup-kind', { id: 'pack' }); v = view();
   check(/data-id="pack" aria-pressed="true"/.test(v) && /<h2 class="sec-h">[^]*? The floor pack<\/h2>/.test(v), 'picking it presses its chip and opens its panel');
-  check(/Your lead posts the floor pack in team chat\. Save it to your phone, then open it here\./.test(v) && /No account and no password\. Nothing on this phone is sent anywhere\./.test(v) && /data-act="pack-open"[^>]*>[^<]*<svg[^]*?<\/svg> Open the floor pack</.test(v) && /Nothing in it names anyone\./.test(v), 'it says what it is, with “Open the floor pack”');
+  check(/Your lead posts the floor pack in team chat\. Save it to your phone, then open it here\./.test(v) && /No account and no password\. Nothing on this phone is sent anywhere\./.test(v) && /data-act="pack-open"[^>]*>[^<]*<svg[^]*?<\/svg> Open the floor pack</.test(v) && /Nothing in it names anyone\./.test(v) && /the day’s jobs, How-to cards, checklists, .*\(the allergen card once the kitchen has checked it\)/.test(v), 'it says what it is, with “Open the floor pack”');
   check(/id="st-theme"/.test(v) && !/Backup|Import a file|Sign messages as|connection/i.test(v.replace(/Counting and ordering|My full book/g, '')), 'This phone shows the Look alone, and the Backup and import panels are not on this screen');
   await page.act(app, 'setup-kind', { id: 'book' }); v = view();
   check(/data-id="book" aria-pressed="true"/.test(v) && /cf-repo-book/.test(v) && !/Open the floor pack/.test(v), 'the other choices work as they did');

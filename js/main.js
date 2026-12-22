@@ -10,6 +10,7 @@ import * as book from './views/book.js';
 import * as count from './views/count.js';
 import * as order from './views/order.js';
 import * as lead from './views/lead.js';
+import * as crew from './views/crew.js';
 import * as more from './views/more.js';
 import * as quick from './views/quick.js';
 import * as cards from './cardsheet.js';
@@ -23,14 +24,14 @@ import * as pack from './views/pack.js';
 import * as staff from './views/staff.js';
 import * as mode from './mode.js';
 
-app.version = '1.24.0';
+app.version = '1.25.0';
 const VIEWS = { now, book, count, lead, more, quick };
 const TABS = [['now', 'Now', ICON.now], ['book', 'Book', ICON.book], ['count', 'Order', ICON.count], ['lead', 'Lead', ICON.lead], ['more', 'More', ICON.more]];
 const INV_TABS = ['count', 'more'];
 // A floor pack phone (staff mode, floorpack.js) has Now, Book and More: Count, Lead and the quick view land on Now.
 const STAFF_TABS = ['now', 'book', 'more'];
 const tabsNow = () => (appMode() === 'inv' ? TABS.filter((t) => INV_TABS.includes(t[0])) : appMode() === 'staff' ? TABS.filter((t) => STAFF_TABS.includes(t[0])) : TABS);
-[now, book, count, order, lead, more, quick, cards, shift, msgs, print, maps, card, side, pack, staff, mode].forEach((m) => app.register(m));
+[now, book, count, order, lead, crew, more, quick, cards, shift, msgs, print, maps, card, side, pack, staff, mode].forEach((m) => app.register(m));
 
 let booted = false;
 /* ---------- routing ---------- */
@@ -127,6 +128,7 @@ function route() {
   }
   if (app.route.tab === 'now' && !app.route.sub && S.settings.quick !== false && smallScreen() && !app.ui.leftQuick && appMode() === 'full') app.route = { tab: 'quick', sub: '', id: '' };
   if (prev.tab !== app.route.tab || prev.sub !== app.route.sub) side.leave();
+  if (prev.tab === 'lead' && prev.sub === 'crew' && (app.route.tab !== 'lead' || app.route.sub !== 'crew')) crew.leave();
   if (prev.tab !== app.route.tab || prev.sub !== app.route.sub || prev.id !== app.route.id) pack.leave();
   if (prev.tab !== app.route.tab && app.route.tab === 'now') now.resetNow();
   if (prev.tab !== app.route.tab) order.reset();
@@ -176,6 +178,7 @@ document.addEventListener('change', onField);
 document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Enter' && !ev.shiftKey && ev.target && ev.target.id === 'note-text') { ev.preventDefault(); app.acts['note-add'](); }
   if (ev.key === 'Enter' && ev.target && ev.target.classList && ev.target.classList.contains('qty')) { ev.target.blur(); }
+  if (ev.key === 'Enter' && crew.onEnter(ev.target)) ev.preventDefault();
   if (ev.key === 'Escape' && isSheetOpen()) dismissSheet();
 });
 window.addEventListener('hashchange', route);
@@ -191,18 +194,19 @@ setInterval(() => {
   const m = new Date().getMinutes(); if (m === lastMin) return; lastMin = m;
   rollDay();
   const typing = document.activeElement && document.activeElement.matches && document.activeElement.matches('input,textarea,select');
-  // Now, the quick view and Lead → Crew (its breaks) change with the clock.
+  // Now, the quick view, Lead → Crew and Now's Crew sheet (its breaks) change with the clock.
+  crew.refresh();
   if ((app.route.tab === 'now' || app.route.tab === 'quick' || (app.route.tab === 'lead' && app.route.sub === 'crew')) && !isSheetOpen() && !typing) app.renderView();
   renderHeader();
 }, 15000);
 /* Going to the background (another app, a locked screen) or closing: save anything still waiting,
    now. iOS can close a backgrounded app without warning, and saves normally wait a moment. */
 function saveNow() {
-  try { count.flushEdits(); } catch (e) { console.error(e); }
+  try { count.flushEdits(); crew.keepPlan(); } catch (e) { console.error(e); }
   flush().catch((e) => { S.storageError = String(e && e.message || e); });
 }
 window.addEventListener('pagehide', saveNow);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { saveNow(); return; } if (document.visibilityState === 'visible') { rollDay(); if (!isSheetOpen()) app.render(); autoSync('open'); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { saveNow(); return; } if (document.visibilityState === 'visible') { rollDay(); crew.refresh(); if (!isSheetOpen()) app.render(); autoSync('open'); } });
 window.addEventListener('online', () => { renderHeader(); autoSync('online', 1500); });
 window.addEventListener('offline', renderHeader);
 

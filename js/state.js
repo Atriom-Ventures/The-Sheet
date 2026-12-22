@@ -13,7 +13,7 @@
 //     side   -> sidework.json   sidework: positions, procedures, tasks and lineups (see sidework.js)
 //     packet -> packet.json     the training packet: the new-hire cards as data (see packet.js)
 // Phone only, never synced:
-//   count (counts in progress, one per place), day (today's ticks), shift (shift notes), floor (who's on, breaks),
+//   count (counts in progress, one per place), day (today's ticks), shift (shift notes), floor (the Crew board, see views/crew.js),
 //   trainees, priv (staffing plan and private cards), msgs (message drafts), settings (incl. GitHub key),
 //   pack (on a staff phone: the floor pack it holds, see floorpack.js)
 

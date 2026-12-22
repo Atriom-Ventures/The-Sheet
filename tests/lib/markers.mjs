@@ -33,7 +33,8 @@ export function markerPhone() {
   ['positions', 'procedures', 'tasks', 'lineups'].forEach((k) => s.side.local[k].forEach((x) => { x.name += ' ' + mark('the sidework plan’s ' + k); }));
   const pl = s.plans.local;
   pl.versions.filter((v) => v.id !== pl.live).forEach((v) => { v.name += ' ' + mark('a floor plan version not in use'); (v.rooms || []).forEach((r) => { r.name += ' ' + mark('a room in a version not in use'); }); });
-  s.floor.people.forEach((p) => { p.name = mark('a name on the Crew board'); p.station += ' ' + mark('a Crew station'); });
+  s.floor.people.forEach((p) => { p.name = mark('a name on the Crew board'); p.station += ' ' + mark('a Crew station'); p.brk = '12:00'; });
+  s.floor.draft = { in: '6', name: mark('a name typed for the Crew board and not added yet'), brk: '' };
   s.trainees.forEach((t) => { t.name = mark('a trainee'); t.signoffs = { 'k-calls': '2026-01-17', [mark('a sign-off')]: '2026-01-18' }; });
   s.state.local.follow.forEach((f) => { f.text += ' ' + mark('a follow-up'); f.to = mark('who a follow-up is for'); });
   s.state.local.wins = [{ id: 'w1', text: mark('a win'), date: '2026-01-17', updated: '2026-01-17' }];

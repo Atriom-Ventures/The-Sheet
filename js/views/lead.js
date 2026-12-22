@@ -1,16 +1,19 @@
 // Lead tools: follow-ups (incl. blanks in the book and printed copies that have gone out of date), the crew board
-// with breaks, messages, training sign-offs and a wins log. The printed-copies log itself is in More (more.js).
+// (crew.js, the same board Now's Crew button opens), messages, training sign-offs and a wins log. The printed-copies
+// log itself is in More (more.js).
 
 import { app } from '../app.js';
-import { S, B, L, save, edit, card, allCards, sign, signName, hasBook } from '../state.js';
-import { esc, fmt12, toMin, nowMin, hhmmNow, todayKey, fmtShort, fmtRev, daysSince, uid, blanksIn, withBlanks, copyText, shareText, $, dayLabel } from '../util.js';
-import { ICON, seg, empty, openSheet, closeSheet, toast, armed, field, input, textarea, opts } from '../ui.js';
+import { S, B, L, save, edit, card, allCards, sign, signName } from '../state.js';
+import { esc, todayKey, fmtShort, fmtRev, daysSince, uid, blanksIn, withBlanks, copyText, shareText, $, dayLabel } from '../util.js';
+import { ICON, seg, empty, openSheet, closeSheet, toast, armed, field, input, textarea } from '../ui.js';
 import { tmplList } from '../msgs.js';
 import { isStale, staleCopies } from '../print.js';
 import { blanks as sideBlanks } from '../sidework.js';
 import { blanks as packetBlanks } from '../packet.js';
 import { setupOn, setSetup } from '../mode.js';
 import { makeButton } from './staff.js';
+import { crewView } from './crew.js';
+export { floorSummary } from './crew.js';
 
 const SUBS = [['asks', 'Follow-ups'], ['crew', 'Crew'], ['msgs', 'Messages'], ['signoffs', 'Sign-offs'], ['wins', 'Wins']];
 const people = () => (B().people || []);
@@ -91,82 +94,6 @@ function answerAsk(id) {
 }
 const editFollow = (id, fn) => edit('state', (s) => { const f = (s.follow || []).find((x) => x.id === id); if (f) { fn(f); f.updated = todayKey(); } });
 
-/* ---------- the Crew board and breaks ---------- */
-function stations() { return (B().outlets || []).concat(['Expo', 'Runner', 'Busser', 'Host', 'Break cover', 'Lead / PIC', 'Back']); }
-function personStatus(p) {
-  const t = nowMin(), inM = toMin(p.in), outM = toMin(p.out);
-  const brk = p.breaks || [], onBreak = brk.find((b) => !b.end);
-  if (onBreak) return { cls: 'on', text: (onBreak.type === 'meal' ? 'Meal' : 'Rest') + ' since ' + fmt12(toMin(onBreak.start)) + ' · ' + Math.max(0, t - toMin(onBreak.start)) + ' min', sort: -1, onBreak };
-  if (inM == null) return { cls: '', text: 'Add a start time to see breaks', sort: 9999 };
-  if (t < inM) return { cls: '', text: 'Starts ' + fmt12(inM), sort: 5000 + inM };
-  if (outM != null && t >= outM) return { cls: 'off', text: 'Off at ' + fmt12(outM), sort: 9000 };
-  const parts = []; let sort = 8000, cls = '';
-  const lastEnd = brk.filter((b) => b.end).map((b) => toMin(b.end)).sort((a, b) => b - a)[0];
-  const restDue = Math.max(inM, lastEnd || inM) + 180;
-  if (outM == null || restDue < outM) {
-    parts.push('Rest due by ' + fmt12(restDue)); sort = Math.min(sort, restDue);
-    if (t > restDue) cls = 'late'; else if (restDue - t <= 20) cls = cls || 'soon';
-  }
-  const len = outM != null ? outM - inM : null, hadMeal = brk.some((b) => b.type === 'meal');
-  if (len != null && len > 300 && !hadMeal) {
-    const a = inM + 120, z = inM + 300;
-    parts.push('Meal ' + fmt12(a) + '–' + fmt12(z)); sort = Math.min(sort, z);
-    if (t > z) cls = 'late'; else if (t >= a && z - t <= 30 && cls !== 'late') cls = 'soon';
-  }
-  return { cls, text: parts.join(' · ') || 'No breaks due', sort };
-}
-function floorView() {
-  const ppl = S.floor.people.slice().sort((a, b) => personStatus(a).sort - personStatus(b).sort);
-  let h = '<p class="muted">Who’s on today, where, and when their breaks are due. Phone only, and it clears overnight.</p>';
-  h += ppl.length ? '<ul class="floor">' + ppl.map((p) => {
-    const st = personStatus(p);
-    return '<li class="fp ' + st.cls + '"><div class="fp-main"><div class="fp-n">' + esc(p.name || 'Someone') + ' <span class="fp-s">' + esc(p.station || '') + '</span></div><div class="fp-t mono">' + (p.in ? fmt12(toMin(p.in)) : '?') + '–' + (p.out ? fmt12(toMin(p.out)) : '?') + ' · ' + esc(st.text) + '</div></div>' +
-      '<div class="fp-acts">' + (st.onBreak ? '<button class="btn small primary" data-act="brk-end" data-id="' + esc(p.id) + '">Back</button>' : '<button class="btn small" data-act="brk-start" data-id="' + esc(p.id) + '" data-type="rest">Rest</button><button class="btn small" data-act="brk-start" data-id="' + esc(p.id) + '" data-type="meal">Meal</button>') +
-      '<button class="icon-b" data-act="fp-edit" data-id="' + esc(p.id) + '" aria-label="Edit">' + ICON.pencil + '</button></div></li>';
-  }).join('') + '</ul>' : empty('Add who’s on to keep track of stations and breaks.', true);
-  h += '<div class="row-actions"><button class="btn" data-act="fp-new">' + ICON.plus + ' Add person</button>' + (ppl.length ? '<button class="btn ghost" data-act="floor-copy">' + ICON.copy + ' Copy status</button>' : '') + '</div>';
-  const bc = card('breaks');
-  h += '<p class="hint">Rest by the 3-hour mark, meal between the 2nd and 5th hour on shifts over 5 hours: the summary on the ' + (bc ? '<button class="link inline" data-act="open-card" data-id="breaks">Covering breaks</button>' : 'Covering breaks') + ' card. HR has the final word.</p>';
-  return h;
-}
-export function floorSummary() {
-  if (!hasBook()) return '';
-  const ppl = S.floor.people;
-  if (!ppl.length) return '<button class="glance-b" data-act="go" data-id="#lead/crew"><span class="g-k">' + ICON.people + ' Crew</span><span class="g-v">Add who’s on</span></button>';
-  const st = ppl.map((p) => ({ p, s: personStatus(p) }));
-  const onB = st.filter((x) => x.s.onBreak).length, late = st.filter((x) => x.s.cls === 'late'), soon = st.filter((x) => x.s.cls === 'soon');
-  const working = st.filter((x) => x.s.cls !== 'off').length;
-  let v = working + ' on' + (onB ? ' · ' + onB + ' on break' : '');
-  if (late.length) v += ' · <b class="warn-t">' + esc(late[0].p.name) + ' break overdue</b>';
-  else if (soon.length) v += ' · ' + esc(soon[0].p.name) + ' due soon';
-  return '<button class="glance-b" data-act="go" data-id="#lead/crew"><span class="g-k">' + ICON.people + ' Crew</span><span class="g-v">' + v + '</span></button>';
-}
-function floorText() {
-  const out = ['Crew · ' + fmt12(nowMin())];
-  S.floor.people.slice().sort((a, b) => personStatus(a).sort - personStatus(b).sort).forEach((p) => { const s = personStatus(p); out.push('• ' + (p.name || 'Someone') + (p.station ? ' (' + p.station + ')' : '') + ': ' + s.text); });
-  sign(out); return out.join('\n');
-}
-function editPerson(id) {
-  const p = id ? S.floor.people.find((x) => x.id === id) : { id: '', name: '', station: '', in: '', out: '' };
-  if (!p) return;
-  const names = Array.from(new Set((S.settings.floorNames || []).concat(S.floor.people.map((x) => x.name)).filter(Boolean)));
-  openSheet({ eyebrow: 'Crew', title: id ? p.name : 'Add person',
-    body: '<div class="form">' + field('fp-name', 'Name', input('fp-name', p.name, 'list="fp-names" autocomplete="off"')) + '<datalist id="fp-names">' + names.map((n) => '<option value="' + esc(n) + '">').join('') + '</datalist>' +
-      field('fp-station', 'Station', '<select id="fp-station"><option value="">—</option>' + opts(stations().map((s) => [s, s]), p.station) + '</select>') +
-      field('fp-in', 'In', '<input id="fp-in" type="time" value="' + esc(p.in) + '">', '', 'half') + field('fp-out', 'Out', '<input id="fp-out" type="time" value="' + esc(p.out) + '">', '', 'half') +
-      ((p.breaks || []).length ? '<div class="full"><span class="lbl">Breaks today</span><ul class="plain-list">' + p.breaks.map((b) => '<li>' + (b.type === 'meal' ? 'Meal' : 'Rest') + ' ' + fmt12(toMin(b.start)) + '–' + (b.end ? fmt12(toMin(b.end)) : 'now') + '</li>').join('') + '</ul></div>' : '') +
-    '</div>',
-    foot: (id ? '<button class="btn danger" data-act="fp-del" data-id="' + esc(id) + '" aria-label="Remove from Crew">' + ICON.trash + '</button>' : '') + '<button class="btn primary" data-act="fp-save" data-id="' + esc(id || '') + '">Save</button>', keep: () => savePerson(id || '') });
-}
-function savePerson(id) {
-  const name = $('#fp-name').value.trim(); if (!name) { toast('Add a name.'); return; }
-  const data = { name, station: $('#fp-station').value, in: $('#fp-in').value, out: $('#fp-out').value };
-  if (id) Object.assign(S.floor.people.find((x) => x.id === id) || {}, data);
-  else S.floor.people.push(Object.assign({ id: uid('p'), breaks: [] }, data));
-  S.settings.floorNames = Array.from(new Set([name].concat(S.settings.floorNames || []))).slice(0, 40); save('settings');
-  save('floor'); closeSheet(); app.renderView();
-}
-
 /* ---------- training (people are phone only; skills live in the book) ---------- */
 function trProgress(p) { const sk = B().training || [], so = p.signoffs || {}; return [sk.filter((s) => so[s.id]).length, sk.length]; }
 function trainView() {
@@ -224,7 +151,7 @@ export function render(route) {
   const n = openAsks().length + staleCount();
   const labels = SUBS.map(([k, l]) => [k, k === 'asks' && n ? l + ' (' + n + ')' : l]);
   let h = '<div class="view-top lead-top">' + seg('go-lsub', labels, sub) + '</div>';
-  if (sub === 'crew') h += floorView();
+  if (sub === 'crew') h += crewView();
   else if (sub === 'msgs') h += tmplList() + '<p class="hint">Every message is plain text. Copy it, then paste it into any chat.</p>';
   else if (sub === 'signoffs') h += trainView();
   else if (sub === 'wins') h += winsView();
@@ -255,13 +182,6 @@ export const acts = {
     if (!act || !setSetup(true)) return;
     app.acts[act]({ dataset: { id: el.dataset.id } });
   },
-  'fp-new': () => editPerson(null),
-  'fp-edit': (el) => editPerson(el.dataset.id),
-  'fp-save': (el) => savePerson(el.dataset.id || ''),
-  'fp-del': (el) => { if (!armed(el, 'Remove?')) return; S.floor.people = S.floor.people.filter((x) => x.id !== el.dataset.id); save('floor'); closeSheet(); app.renderView(); },
-  'brk-start': (el) => { const p = S.floor.people.find((x) => x.id === el.dataset.id); if (!p) return; p.breaks = (p.breaks || []).concat([{ type: el.dataset.type, start: hhmmNow() }]); save('floor'); app.renderView(); toast(p.name + ' on ' + (el.dataset.type === 'meal' ? 'meal' : 'rest') + ' break.'); },
-  'brk-end': (el) => { const p = S.floor.people.find((x) => x.id === el.dataset.id); if (!p) return; const b = (p.breaks || []).find((x) => !x.end); if (b) b.end = hhmmNow(); save('floor'); app.renderView(); toast(p.name + ' is back.'); },
-  'floor-copy': async () => { if (await copyText(floorText())) toast('Crew status copied.'); },
   'tr-add': () => { const n = $('#tr-name').value.trim(); if (!n) { toast('Type a name.'); return; } S.trainees.push({ id: uid('tr'), name: n, start: todayKey(), signoffs: {} }); save('trainees'); app.renderView(); },
   'tr-open': (el) => openTrainee(el.dataset.id),
   'tr-sign': (el) => { const p = S.trainees.find((x) => x.id === el.dataset.p); if (!p) return; p.signoffs = p.signoffs || {}; if (p.signoffs[el.dataset.id]) delete p.signoffs[el.dataset.id]; else p.signoffs[el.dataset.id] = todayKey(); save('trainees'); $('#tr-skills').innerHTML = trSkills(p); },

@@ -87,9 +87,23 @@ setSetup(false);
 save('sheet-notes', act('notes', {}));
 const f = (S.state.local && S.state.local.follow || [])[0];
 if (f) save('sheet-ask-edit', act('ask-edit', { id: f.id }));
-save('sheet-floor-add', act('fp-edit', {}));
-const fp = (S.floor.people || [])[0];
-if (fp) save('sheet-floor-edit', act('fp-edit', { id: fp.id }));
+// The Crew sheet from Now: with nobody on yet, and names to tap; then with people on, one on a break, one overdue and
+// one gone home, the Add boxes open; and a person's sheet with a second actual break.
+{
+  const D0 = Date, noon = new D0(); noon.setHours(12, 0, 0, 0);
+  globalThis.Date = class extends D0 { constructor(...a) { if (a.length) super(...a); else super(noon.getTime()); } static now() { return noon.getTime(); } };
+  const people = S.floor.people; S.settings.floorNames = ['Casey', 'Drew', 'Sam'];
+  S.floor.people = []; save('sheet-crew-empty', act('now-crew'));
+  S.floor.people = people.concat([{ id: 'fp3', name: 'Casey', station: '', in: '06:00', out: '', brk: '10:30', breaks: [] }, { id: 'fp4', name: 'Drew', station: '', in: '07:00', out: '', brk: '11:45', breaks: [{ start: '11:45' }] }, { id: 'fp5', name: 'Kit', station: '', in: '06:00', out: '11:00', brk: '', breaks: [{ start: '08:00', end: '08:10' }, { start: '09:00', end: '09:30' }] }]);
+  S.floor.draft = { in: '6', name: '', brk: '' };
+  const html = act('now-crew');
+  if (!/class="fp on"/.test(html) || !/class="fp late"/.test(html) || !/class="fp off"/.test(html) || !/id="crew-in"/.test(html)) throw new Error('The Crew sheet didn’t draw what this step is here to check');
+  save('sheet-crew', html);
+  location.hash = '#lead/crew'; app.renderView(); save('lead-crew-adding', mk('view').innerHTML);
+  act('fp-edit', { id: 'fp5' }); mk('sheet-b').innerHTML = ''; app.acts['fp-more']({ dataset: {} });
+  save('sheet-crew-person', act('fp-edit', { id: 'fp5' })); save('sheet-crew-person-more', mk('sheet-b').innerHTML);
+  S.floor.people = people; delete S.floor.draft; globalThis.Date = D0;
+}
 const tr = (S.trainees || [])[0];
 if (tr) save('sheet-trainee', act('tr-open', { id: tr.id }));
 const asg = (B().assignments || [])[0];

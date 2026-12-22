@@ -327,6 +327,8 @@ textarea{resize:vertical;line-height:1.4}
 .sheet-b{overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:16px max(18px,env(safe-area-inset-right,0px)) 18px max(18px,env(safe-area-inset-left,0px));min-height:0}
 .sheet-f{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;border-top:1px solid var(--line);padding:12px max(18px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px))}
 .sheet-f .btn.primary{flex:1 1 160px}
+.sheet.tall{height:100%}
+.sheet.tall .sheet-b{flex:1 1 auto}
 @keyframes rise{from{transform:translateY(24px);opacity:.4}to{transform:none;opacity:1}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 
@@ -358,19 +360,41 @@ textarea{resize:vertical;line-height:1.4}
 .ask.stale{background:var(--stop-soft)}
 .age.soon{color:var(--lamp);font-weight:700}.age.late{color:var(--stop);font-weight:700}
 
-/* floor board */
+/* the Crew board (views/crew.js): the Add boxes, then a line a person in the whiteboard's columns: in, name, break, actual */
+.crew-new{margin:0 0 20px}
+.crew-add{display:grid;grid-template-columns:68px minmax(0,1fr) 74px auto;gap:8px;align-items:end}
+.crew-add .field{grid-column:auto;gap:4px}
+.crew-add input{padding-inline:8px}
+.crew-add .btn{padding-inline:14px}
+.crew-names{margin:10px 0 0;gap:6px}
+p.crew-said{margin:8px 2px 0}
+p.crew-said.bad{color:var(--stop)}
+.crew-h,.fp{display:grid;grid-template-columns:50px minmax(0,1fr) 60px 82px;column-gap:8px;align-items:center}
+.crew-h{padding:0 10px 5px 13px;font-family:var(--f-mono);font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .floor{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.fp{display:flex;gap:8px;align-items:center;padding:12px 10px 12px 14px;border-top:1px solid var(--line);border-left:4px solid transparent}
+.fp{--dash:var(--field-line);min-height:58px;padding:5px 10px 5px 8px;border-top:1px solid var(--line);border-left:4px solid transparent}
 .fp:first-child{border-top:0}
+.fp.on,.fp.late{--dash:var(--muted)}
 .fp.on{border-left-color:var(--go);background:var(--go-soft)}
 .fp.soon{border-left-color:var(--lamp)}
 .fp.late{border-left-color:var(--stop);background:var(--stop-soft)}
-.fp.off{opacity:.6}
-.fp-main{flex:1;min-width:0}
-.fp-n{font-weight:700;font-size:16.5px}
-.fp-s{font-weight:400;color:var(--muted);font-size:14px}
-.fp-t{font-size:12.5px;color:var(--muted);margin-top:2px}
-.fp-acts{display:flex;gap:6px;align-items:center;flex:none}
+.fp-who{grid-column:1/3;display:grid;grid-template-columns:50px minmax(0,1fr);column-gap:8px;align-items:center;min-height:46px;padding:0;border:0;background:none;text-align:left}
+.fp-in{font-size:13.5px}
+.fp-n{font-weight:700;font-size:16.5px;line-height:1.2;overflow-wrap:anywhere}
+.fp-s{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.fp.off .fp-n,.fp.off .fp-in{color:var(--muted);font-weight:400}
+/* a blank to write on, like the board's: the dashes sit just under the words, in a box as tall as a thumb */
+.fp-brk{width:100%;min-width:0;min-height:44px;padding:0;border:0;border-radius:0;font-size:16px;background:repeating-linear-gradient(90deg,var(--dash) 0 4px,transparent 4px 7px) 0 calc(50% + 13px)/100% 1.5px no-repeat}
+.fp-brk[aria-invalid="true"]{color:var(--stop);background:linear-gradient(var(--stop),var(--stop)) 0 calc(50% + 13px)/100% 2px no-repeat}
+.fp-act{display:grid;gap:1px;justify-items:start;min-width:0}
+.fp-act .btn{min-height:44px}
+.fp-times{display:grid;align-content:center;gap:1px;min-height:44px;padding:0;border:0;background:none;text-align:left}
+.fp-bh{margin:4px 0 -6px}
+.fp-span{font-size:13px;line-height:1.35;letter-spacing:-.01em;white-space:nowrap}
+.fp-len{font-size:12.5px;line-height:1.3;color:var(--muted)}
+.fp-t{grid-column:2/-1;margin:1px 0 6px;font-size:13px;line-height:1.35;color:var(--muted)}
+@media (max-width:370px){ .crew-h,.fp,.fp-who{column-gap:6px} }
+@media (max-width:350px){ .crew-h,.fp{grid-template-columns:46px minmax(0,1fr) 54px 78px;column-gap:6px} .fp-who{grid-template-columns:46px minmax(0,1fr);column-gap:6px} .crew-add{grid-template-columns:60px minmax(0,1fr) 64px auto;gap:6px} }
 
 /* training */
 .tr-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
@@ -1112,8 +1136,11 @@ body.quick .view{padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
   .pk-fold{display:none}
 }
 
-/* ---------- Now (1.23): Note and Order, the block that's on, one line for what's left from earlier ---------- */
-.now-acts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}
+/* ---------- Now (1.23): Note, Order and Crew, the block that's on, one line for what's left from earlier ---------- */
+.now-acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+/* Crew's line is the longest, so it has the whole width, and so does Note on a phone with nothing to order from. */
+.now-act.wide,.now-act:first-child:nth-last-child(2){grid-column:1/-1}
+.now-act.wide{min-height:58px;padding-block:7px}
 .banner+.now-acts{margin-top:12px}
 .now-act{display:flex;align-items:center;gap:10px;min-height:64px;background:var(--surface);border:1px solid var(--line-strong);border-radius:12px;padding:10px 12px;text-align:left;color:var(--ink)}
 .now-act:active{background:var(--sunk)}

@@ -40,6 +40,8 @@ export function installPage({ toasts } = {}) {
     page: () => ['top-in', 'setup-root', 'banner-root', 'view', 'nav-in', 'sheet-root', 'toast'].map((x) => mk(x).innerHTML + mk(x).textContent).join('\n'),
     fake: (data) => ({ dataset: Object.assign({}, data), disabled: false, innerHTML: '', textContent: '', value: '', className: '', classList: classes(), setAttribute() {}, removeAttribute() {}, getAttribute: () => null, hasAttribute: () => false, focus() {}, closest: () => null, contains: () => false, querySelector: () => null, querySelectorAll: () => [] }),
     go: async (h) => { location.hash = h; await wait(5); },
+    /* Runs what's listening for an event: fire('doc:visibilitychange'), fire('win:popstate'). */
+    fire: (t, ev = {}) => (handlers[t] || []).forEach((f) => f(ev)),
     /* The tab lit in the nav, and the tabs there. */
     tabOn: () => (/class="nav-b on"[^>]*data-id="(\w+)"/.exec(mk('nav-in').innerHTML) || [])[1],
     tabs: () => (mk('nav-in').innerHTML.match(/data-id="(\w+)"/g) || []).map((x) => x.slice(9, -1))

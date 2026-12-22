@@ -127,8 +127,8 @@ console.log('\n5. The screen at 3:00');
 setTicks(['t1', 't4']); at(15, 0);
 S.shift.key = '2026-01-19|PM'; S.shift.notes = [{ id: 'n1', t: '14:15', tag: '86', text: 'Out of oat milk' }]; S.shift.held = [];
 v = await go('#now');
-const order = ['data-act="notes"', 'data-act="now-order"', 'class="now-blk"', 'data-id="left"'].map((x) => v.indexOf(x));
-check(order.every((x, i) => x >= 0 && (!i || x > order[i - 1])), 'from the top: Note, Order, the block that’s on, then what’s left from earlier');
+const order = ['data-act="notes"', 'data-act="now-order"', 'data-act="now-crew"', 'class="now-blk"', 'data-id="left"'].map((x) => v.indexOf(x));
+check(order.every((x, i) => x >= 0 && (!i || x > order[i - 1])), 'from the top: Note, Order, Crew, the block that’s on, then what’s left from earlier');
 check(/<b>Note<\/b><span class="na-l">1 note · not sent<\/span>/.test(v) && /<b>Order<\/b><span class="na-l">1 on the list<\/span>/.test(v), 'Note says how many notes there are and that they aren’t sent; Order, how many are on the list');
 let s = blk(v);
 check(/<section class="now-blk" data-when="now"><div class="row-h"><h2 class="sec-h">Afternoon<\/h2><span class="mono cnt" id="now-cnt">1 of 2 done<\/span>/.test(s) && /2:00p–4:30p/.test(s) && ticksIn(s) === 't4,t5', 'the block: its name, its times, how many are done, and only its own checks');
@@ -157,7 +157,7 @@ const own = new Set(S.book.local.tasks.map((t) => t.text)); // a word both the p
 const planWords = [].concat(S.side.local.procedures, S.side.local.tasks, S.side.local.positions).map((x) => x.name).filter((x) => !own.has(x));
 const jobs = S.book.local.assignments.map((a) => a.text), seen = [];
 for (const role of ['floor', 'lead']) for (let h = 0; h < 24; h++) { S.settings.role = role; at(h, 45); const t = text(view()); seen.push(...planWords.concat(jobs, ['As needed', 'Sam', 'Riley']).filter((w) => t.includes(w)).map((w) => h + ':45 ' + w)); }
-check(planWords.length > 15 && !seen.length, 'at every hour, for both roles: no procedure, task, position, job or person’s name' + (seen.length ? ': ' + seen.slice(0, 4).join(' | ') : ''));
+check(planWords.length > 15 && !seen.length, 'at every hour, for both roles: no procedure, task, position or job, and nobody’s name while no break is scheduled (Crew’s line: crew.test.mjs)' + (seen.length ? ': ' + seen.slice(0, 4).join(' | ') : ''));
 S.settings.role = 'floor'; S.floor.people.forEach((p) => { delete p.pos; });
 
 console.log('\n7. What’s left from earlier: a line that opens to the items');
@@ -199,7 +199,7 @@ await go('#now'); focused.length = 0; act('now-order', {}); await new Promise((r
 check(location.hash === '#count' && /id="po-list"/.test(v) && !focused.includes('ord-q'), 'Order goes to the order pad, without opening the keyboard');
 check(/id="ord-q"[^>]* value=""/.test(v) && /data-act="ord-usual"/.test(v), '…with an old search cleared');
 const inv0 = S.inv; S.inv = { base: null, local: null, sha: null, syncedAt: null };
-v = await go('#now'); check(!/now-order/.test(v) && /data-act="notes"/.test(v), 'no inventory on this phone: no Order button'); S.inv = inv0;
+v = await go('#now'); check(!/now-order/.test(v) && /data-act="notes"/.test(v), 'no inventory on this phone: no Order button'); check(/data-act="now-crew"/.test(v), '…and Crew is still there'); S.inv = inv0;
 
 console.log('\n9. A book shaped like the real one: nine blocks, a lead’s list with checks in every one');
 const B1 = JSON.stringify(S.book.local), role1 = S.settings.role;

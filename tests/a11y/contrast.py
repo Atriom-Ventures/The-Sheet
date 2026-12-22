@@ -20,6 +20,7 @@ def ratio(a, b):
 # (foreground, background, minimum, where it's used)
 PAIRS = [
  ('muted','bg',4.5,'Now: the block’s times and count, an earlier block’s name, a floor pack’s job counts'), ('muted','surface',4.5,'Now: where Note and Order stand'), ('lamp','sunk',3,'Now: Note’s and Order’s icons while pressed'), ('muted','surface',4.5,'floor pack: the “made on” lines and the hints in the pack panels'), ('ink','surface',4.5,'floor pack: what’s in it, the list in More'),
+ ('muted','go-soft',4.5,'Crew: on break since, and the dashes under a scheduled break on that line'), ('stop','go-soft',4.5,'Crew: a scheduled break that isn’t a time, on that line'), ('stop','stop-soft',4.5,'Crew: the same on an overdue line'),
  ('ink','bg',4.5,'body text'), ('ink','surface',4.5,'panels'), ('ink','sunk',4.5,'inputs'),
  ('muted','bg',4.5,'hints on page'), ('muted','surface',4.5,'hints in panels'), ('muted','sunk',4.5,'placeholders/sunk'),
  ('lamp','surface',4.5,'lamp text / links?'), ('lamp','lamp-soft',4.5,'Low pill, notes'), ('on-lamp','lamp',4.5,'buttons on lamp'),

@@ -72,7 +72,7 @@ for (const h of ['#now', '#quick', '#book', '#book/day', '#book/day/jobs', '#boo
 check(planWords.length > 15 && !daily.length, 'none of its words or buttons on Now, the quick view, Book, Lead or More' + (daily.length ? ': ' + daily.join(' | ') : ''));
 v = await go('#book/sidework');
 check(app.route.sub === 'day' && app.route.id === 'jobs' && /The jobs on the daily assignment sheet\./.test(v), 'its old address shows the day’s real sidework: the assignment sheet’s jobs');
-v = await go('#lead/crew');
+at(8, 0); v = await go('#lead/crew'); at(6, 35);
 check(/class="fp-n">Sam /.test(v) && /data-act="brk-start"/.test(v) && !/Sidework today|Opener|Morning server/.test(v), 'Crew: who’s on and their breaks, with no positions and no lists');
 act('fp-edit', { id: 'fp1' });
 check(/id="fp-station"/.test(sheetHTML()) && !/fp-pos|Sidework position/.test(sheetHTML()), '…and a person’s editor asks for no position');

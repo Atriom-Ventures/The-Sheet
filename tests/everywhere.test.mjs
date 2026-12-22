@@ -278,7 +278,7 @@ if (!MODE) {
   (B().assignments || []).forEach((a) => sheet('asg-edit', { id: a.id }));
   (B().lists || []).forEach((l) => sheet('list-edit', { id: l.id }));
   (B().tasks || []).forEach((t) => sheet('task-edit', { id: t.id }));
-  for (const a of ['card-new', 'asg-new', 'list-new', 'blocks-edit', 'skills-edit', 'fp-edit', 'print-menu']) sheet(a);
+  for (const a of ['card-new', 'asg-new', 'list-new', 'blocks-edit', 'skills-edit', 'now-crew', 'print-menu']) sheet(a);
   setSetup(false);
   await go('#lead/msgs');
   Array.from(mk('view').innerHTML.matchAll(/data-act="open-tmpl" data-id="([^"]+)"/g)).forEach((m) => sheet('open-tmpl', { id: m[1].replace(/&lt;u&gt;MARK&lt;\/u&gt;/g, MARK) }));

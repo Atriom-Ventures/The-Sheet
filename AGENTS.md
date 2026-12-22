@@ -6,7 +6,7 @@ The house rules are in `CLAUDE.md`. They apply to every agent, not only Claude: 
 
 The Sheet is a phone web app (an offline PWA) a lead server uses to run dining-room shifts:
 
-- **Now:** a note, an order, and the checks for the time block that's on.
+- **Now:** a note, an order, the day's crew, and the checks for the time block that's on.
 - **Book:** a reference library.
 - **Order:** ordering and counting stock.
 - **Lead:** the lead's tools.
@@ -70,9 +70,9 @@ It's plain HTML, CSS and ES modules, with no build step and no dependencies. Thi
 - **Calm, with the smallest learning curve.**
   - Daily mode records the day.
   - Setup mode holds every editor: one switch in More → Setup mode, with a bar and Done.
-  - Daily screens get no boxes, dropdowns or toggles to fiddle with.
-- **No warnings about unassigned work.** No Late, Soon, Needs someone or similar labels. Now has no tags at all. An overdue break on Lead → Crew is the one red.
-- **Now shows one time block.** Note and Order on top, then the block that's on with the lead's own checks, then one line for whatever is left from earlier. No later blocks, and no jobs.
+  - Daily screens get no boxes, dropdowns or toggles to fiddle with. The Crew board (1.25) is the one Mitch asked for: it's typed like his whiteboard, so its boxes are few, read short times, and stay put.
+- **No warnings about unassigned work.** No Late, Soon, Needs someone or similar labels. Now has no tags at all. An overdue break on the Crew board is the one red, and Now's Crew button only says whose break is next.
+- **Now shows one time block.** Note and Order on top, Crew under them, then the block that's on with the lead's own checks, then one line for whatever is left from earlier. No later blocks, and no jobs.
 - **The assignment sheet decides sidework.** Its typed copy is Book → Day → Jobs. The sidework plan is parked in setup mode, whole: don't bring any of it back to a daily screen, and don't delete it.
 - **The look's identity is "the pass":**
   - a dark heat-lamp panel for what's happening now
@@ -151,7 +151,7 @@ Otherwise, write the idea up as a proposal and leave the code alone.
   - `everywhere`: every screen and sheet, drawn with markup in every value.
   - `setup`: taps every button in daily mode, and fails if an editor appears.
   - `shell`: boots all five kinds of phone.
-  - `now-phone.py`: Now at 384px, and taps straight after typing.
+  - `now-phone.py`: Now at 384px, and taps straight after typing. `crew-phone.py`: the same for the Crew board.
   - `book-lead-more.py`: the section rows at 384px.
   - `a11y/markup.py` and `a11y/contrast.py`.
 - **If a test fails, fix your change, not the test.** Change a test only when it checks the exact behavior Mitch asked you to change, and say so.

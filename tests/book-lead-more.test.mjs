@@ -207,7 +207,9 @@ act('go-lsub', { id: 'crew' }); await new Promise((r) => setTimeout(r, 5)); chec
 
 console.log('\n6. Crew: who’s on and their breaks');
 S.floor.people[0].pos = 'p-open-a'; S.floor.people[0].in = '07:00'; S.floor.people[1].pos = 'p-server-am'; S.floor.people[1].in = '07:00';
+NOW = new RealDate(2026, 0, 19, 8, 0).getTime(); // once they're in: nobody starts a break before that (crew.test.mjs)
 v = await go('#lead/crew');
+NOW = new RealDate(2026, 0, 19, 6, 35).getTime();
 check(/class="view-top lead-top"/.test(v) && /data-act="brk-start"/.test(v) && /data-act="floor-copy"/.test(v), 'the breaks board, with Copy status');
 check(!/sw-|Sidework|Opener|Morning server|Needs someone|nobody on/.test(v), 'no positions, no sidework lists, nothing about work nobody has');
 S.floor.people.forEach((p) => { delete p.pos; });

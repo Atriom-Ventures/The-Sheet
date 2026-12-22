@@ -17,7 +17,7 @@ import { today, nowRole } from '../today.js';
 import { appMode } from '../sync.js';
 import { orderList } from '../stock.js';
 import { staffNow } from '../floorpack.js';
-import { findToOrder } from './count.js';
+import { openPad } from './order.js';
 
 /* Book's checklist screens draw their rows with these. */
 export function howBtn(cardId) {
@@ -66,7 +66,7 @@ const checkRow = (i) => tickRow(i.id, withBlanks(i.text), i.card, i.done);
 function actsHTML() {
   const b = (act, icon, name, line) => '<button class="now-act" data-act="' + act + '">' + icon + '<span class="na-t"><b>' + name + '</b><span class="na-l">' + esc(line) + '</span></span></button>';
   const n = hasInv() ? orderList().length : 0;
-  return '<div class="now-acts">' + b('notes', ICON.note, 'Note', noteLine()) + (hasInv() ? b('now-order', ICON.count, 'Order', n ? n + ' on the list' : 'Mark an item') : '') + '</div>';
+  return '<div class="now-acts">' + b('notes', ICON.note, 'Note', noteLine()) + (hasInv() ? b('now-order', ICON.count, 'Order', n ? n + ' on the list' : 'Start a list') : '') + '</div>';
 }
 /* The block that's on, with its checks. */
 function blockHTML(t) {
@@ -143,8 +143,8 @@ export function tickInPlace(id) {
 
 export const acts = {
   'tick': (el) => { toggleTick(el.dataset.id); tickInPlace(el.dataset.id); if (navigator.vibrate) try { navigator.vibrate(8); } catch (e) { /* ignore */ } },
-  // Order: straight to finding the item, on Count.
-  'now-order': () => findToOrder(),
+  // Order: the pad of lines ordered most.
+  'now-order': () => openPad(),
   // Fold or unfold. The person's choice holds while the group's state does (see openOf).
   'now-fold': (el) => {
     const id = el.dataset.id, was = shown.by[id];

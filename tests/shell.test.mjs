@@ -80,7 +80,7 @@ if (LINK) {
 T.check(appMode() === (mode === 'preview' ? 'staff' : mode), 'mode is ' + appMode());
 const tabs = (mk('nav-in').innerHTML.match(/data-id="(\w+)"/g) || []).map((x) => x.slice(9, -1));
 T.check(mode === 'inv' ? tabs.join() === 'count,more' : mode === 'staff' || mode === 'preview' ? tabs.join() === 'now,book,more' : tabs.length === 5, 'tabs: ' + tabs.join(', '));
-for (const h of ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#book/day/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/map/v-now/r-main', '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan', '#book/packet', '#book/packet/k-start', '#book/packet/k-when', '#book/packet/k-when/pages', '#book/packet/k-start/pages', '#book/packet/not-a-card', '#book/packet/not-a-card/pages']) {
+for (const h of ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/stock', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#book/day/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/map/v-now/r-main', '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan', '#book/packet', '#book/packet/k-start', '#book/packet/k-when', '#book/packet/k-when/pages', '#book/packet/k-start/pages', '#book/packet/not-a-card', '#book/packet/not-a-card/pages']) {
   location.hash = h;
   await new Promise((r) => setTimeout(r, 10));
   const v = mk('view').innerHTML;
@@ -91,7 +91,7 @@ for (const h of ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#c
 }
 if (mode === 'staff' || mode === 'preview') {
   // The routes that aren't the staff's land on Now, with Now's tab lit; Book and More keep theirs.
-  for (const [h, tab] of [['#count', 'now'], ['#count/order', 'now'], ['#lead', 'now'], ['#lead/crew', 'now'], ['#quick', 'now'], ['#now', 'now'], ['#book', 'book'], ['#book/packet', 'book'], ['#book/maps', 'book'], ['#more', 'more']]) {
+  for (const [h, tab] of [['#count', 'now'], ['#count/stock', 'now'], ['#count/order', 'now'], ['#lead', 'now'], ['#lead/crew', 'now'], ['#quick', 'now'], ['#now', 'now'], ['#book', 'book'], ['#book/packet', 'book'], ['#book/maps', 'book'], ['#more', 'more']]) {
     location.hash = h; await wait(10);
     const on = (/class="nav-b on"[^>]*data-id="(\w+)"/.exec(mk('nav-in').innerHTML) || [])[1];
     T.check(on === tab && (tab !== 'now' || /Today’s jobs/.test(mk('view').innerHTML)), h.padEnd(13) + ' lights ' + tab + (tab === 'now' ? ' and draws Now' : ''));

@@ -38,7 +38,7 @@ const { setSetup } = await import(path.join(dir, 'js/mode.js'));
 const shell = () => mk('top-in').innerHTML + '\n' + mk('nav-in').innerHTML;
 const save = (name, html) => fs.writeFileSync(path.join(out, name + '.html'), '<!doctype html><html lang="en"><body>' + html + '</body></html>');
 save('_shell', shell());
-const routes = ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#book/day/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/map/v-now/r-main', '#book/map/v-next/r-patio', '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan', '#book/packet', '#book/packet/k-start', '#book/packet/k-when', '#book/packet/k-start/pages', '#book/packet/k-when/pages'];
+const routes = ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/stock', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#book/day/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/map/v-now/r-main', '#book/map/v-next/r-patio', '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan', '#book/packet', '#book/packet/k-start', '#book/packet/k-when', '#book/packet/k-start/pages', '#book/packet/k-when/pages'];
 for (const h of routes) { location.hash = h; await new Promise((r) => setTimeout(r, 10)); save(h.slice(1).replace(/\//g, '-'), mk('view').innerHTML); }
 // Setup mode: the bar under the header with a screen below it, More's panel on and off, and the book.
 location.hash = '#more'; save('more-setup-off', mk('view').innerHTML);
@@ -107,10 +107,10 @@ save('sheet-print', act('print', { kind: 'book' }));
 const tm = /data-act="open-tmpl" data-id="([^"]+)"/.exec((location.hash = '#lead/msgs', mk('view').innerHTML));
 if (tm) save('sheet-tmpl', act('open-tmpl', { id: tm[1] }));
 // Count in the second room, with its Start over question open.
-location.hash = '#count'; app.acts['count-room']({ dataset: { id: 'kitchen' } }); app.acts['count-new']({ dataset: {} }); save('count-kitchen', mk('view').innerHTML);
+location.hash = '#count/stock'; app.acts['count-room']({ dataset: { id: 'kitchen' } }); app.acts['count-new']({ dataset: {} }); save('count-kitchen', mk('view').innerHTML);
 app.acts['count-new-no']({ dataset: {} }); app.acts['count-room']({ dataset: { id: 'servery' } });
 // How a line is counted (one in sleeves with a per-case number, one in cases), and a section's name.
-location.hash = '#count'; setSetup(true);
+location.hash = '#count/stock'; setSetup(true);
 save('sheet-how-sleeves', act('inv-how', { line: 'ln-cups' }));
 save('sheet-how-cases', act('inv-how', { line: 'ln-napkins' }));
 save('sheet-section-rename', act('cat-rename', { id: 'paper' }));

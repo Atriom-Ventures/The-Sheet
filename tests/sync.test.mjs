@@ -219,7 +219,7 @@ await A.sy.syncAll(); r = await B.sy.syncAll();
 check(r.review === 1, 'B gets one clash to review');
 const clash = B.S.conflicts.find((c) => c.review);
 check(clash && clash.ours === 6 && clash.theirs === 4 && clash.who === 'AA', 'clash shows yours 6, AA’s 4');
-const bCount = B.count.render({ sub: 'count' });
+const bCount = B.count.render({ sub: 'stock' });
 check(/1 change clashed/.test(bCount) && new RegExp(L2.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ': minimum').test(bCount) && /Use AA’s/.test(bCount), 'Count tab shows the clash with the item name and buttons');
 check(B.S.inv.local.lines.find((l) => l.id === L2.id).par === 6, 'B’s value kept until they choose');
 B.act('clash-theirs', { id: clash.id });
@@ -275,8 +275,8 @@ check(L.S.inv.local && L.S.counts.local.history.length === A.S.counts.local.hist
 check(L.sy.canWrite('counts') === false && L.sy.canWrite('inv') === false, 'app knows it can’t write');
 const lOrder = L.count.render({ sub: 'order' });
 check(/View only/.test(lOrder) && !/data-act="count-save"/.test(lOrder) && !/data-act="order-place"/.test(lOrder) && !/Mark placed|Mark received/.test(lOrder), 'Order tab: view-only note, no Save count, no Order placed, no order buttons');
-check(!/data-act="inv-flag"/.test(L.count.render({ sub: 'count' })), 'no Order buttons on the lines');
-check(!/data-act="count-save"|data-act="ord-inc"|data-oline=/.test(L.count.render({ sub: 'count' })) && !/data-act="inv-flag"/.test(L.count.render({ sub: 'totals' })), 'Count: no Save button or order steppers; Totals: no Order buttons');
+check(!/data-act="inv-flag"/.test(L.count.render({ sub: 'stock' })), 'no Order buttons on the lines');
+check(!/data-act="count-save"|data-act="ord-inc"|data-oline=/.test(L.count.render({ sub: 'stock' })) && !/data-act="inv-flag"/.test(L.count.render({ sub: 'totals' })), 'Count: no Save button or order steppers; Totals: no Order buttons');
 L.act('inv-flag', { line: L1.id });
 check(!L.S.inv.local.lines.some((l) => l.flag), 'flagging refuses');
 L.mode.setSetup(true);
@@ -295,11 +295,11 @@ console.log('\n12. Access removed, then given back');
 GH.tokens['tok-b-inv'] = [];
 r = await B.sy.syncAll();
 check(r.errors.length === 1 && /access was removed/.test(r.errors[0].message), 'clear message: ' + (r.errors[0] && r.errors[0].message.slice(0, 80)) + '…');
-check(/can’t reach the shared inventory anymore/.test(B.count.render({ sub: 'count' })) && B.sy.canWrite('counts') === false, 'Count tab says access is gone and goes view only');
+check(/can’t reach the shared inventory anymore/.test(B.count.render({ sub: 'stock' })) && B.sy.canWrite('counts') === false, 'Count tab says access is gone and goes view only');
 check(/no access/.test(B.more.render()), 'More shows “no access”');
 GH.tokens['tok-b-inv'] = ['team/inventory'];
 r = await B.sy.syncAll();
-check(!r.errors.length && B.sy.canWrite('counts') && !/can’t reach/.test(B.count.render({ sub: 'count' })), 'access back → normal again');
+check(!r.errors.length && B.sy.canWrite('counts') && !/can’t reach/.test(B.count.render({ sub: 'stock' })), 'access back → normal again');
 
 console.log('\n13. Organization renamed (same repo id)');
 renameRepo('team/inventory', 'renamed-team/inventory');
@@ -544,7 +544,7 @@ console.log('\n23. Review fixes: a unit and a minimum changed apart, a menu mark
   await E.sy.syncAll(); r = await F.sy.syncAll(); await E.sy.syncAll();
   check(nap(invOnGH()).unit === 'sleeve' && nap(invOnGH()).par === 40 && nap(F.S.inv.local).par === 40, 'one phone changes the unit, the other the minimum: the minimum isn’t left as 3 sleeves (it’s ' + nap(invOnGH()).par + ' ' + nap(invOnGH()).unit + 's)');
   const note = F.S.conflicts.find((c) => c.review && /ln-napkins\]\.par$/.test(c.path));
-  check(r.review === 1 && note && /old unit/.test(note.note) && /Check the minimum/.test(F.count.render({ sub: 'count' })), '…and the phone whose number wasn’t used is told to check the minimum');
+  check(r.review === 1 && note && /old unit/.test(note.note) && /Check the minimum/.test(F.count.render({ sub: 'stock' })), '…and the phone whose number wasn’t used is told to check the minimum');
   F.act('clash-mine', { id: note.id });
   // The other way round: the phone that changed the unit syncs second.
   await setNap((n) => { n.unit = 'case'; n.inner = 'sleeve'; n.par = 2; });
@@ -552,7 +552,7 @@ console.log('\n23. Review fixes: a unit and a minimum changed apart, a menu mark
   E.st.edit('inv', (inv) => { nap(inv).par = 3; });
   await E.sy.syncAll(); r = await F.sy.syncAll(); await E.sy.syncAll();
   const note2 = F.S.conflicts.find((c) => c.review && /ln-napkins\]\.par$/.test(c.path));
-  check(nap(invOnGH()).par === 40 && note2 && !!note2.note && !/Use EE/.test(F.count.render({ sub: 'count' })), 'whichever syncs second: still 40 sleeves, and no “use theirs” button that would put 3 back');
+  check(nap(invOnGH()).par === 40 && note2 && !!note2.note && !/Use EE/.test(F.count.render({ sub: 'stock' })), 'whichever syncs second: still 40 sleeves, and no “use theirs” button that would put 3 back');
   if (note2) F.act('clash-mine', { id: note2.id });
 
   // The allergen card: one phone takes a gluten-free mark off, the other changes it to "yes".
@@ -630,7 +630,7 @@ console.log('\n25. The shared order list: flags, clashes, and a cleared flag sta
   await E.sy.syncAll(); r = await F.sy.syncAll();
   const fc = F.S.conflicts.find((c) => c.review && /ln-lids\]\.flag\.n$/.test(c.path)) || {};
   check(r.review === 1 && fc.ours === 2 && fc.theirs === 3 && fc.who === 'EE' && flag(F, 'ln-lids').n === 2, 'different amounts on the same flag: this phone’s 2 stays, with a clash to settle against EE’s 3');
-  const fCount = F.count.render({ sub: 'count' });
+  const fCount = F.count.render({ sub: 'stock' });
   check(/: order amount/.test(fCount) && /Yours: <b>2<\/b>/.test(fCount) && /Use EE’s/.test(fCount), 'the Count tab asks “Keep mine / Use EE’s”');
   F.act('clash-theirs', { id: fc.id });
   await both(F, E);
@@ -639,7 +639,7 @@ console.log('\n25. The shared order list: flags, clashes, and a cleared flag sta
   E.stock.setFreq('ln-tea', 'week'); F.stock.setFreq('ln-tea', 'month');
   await E.sy.syncAll(); r = await F.sy.syncAll();
   const qc = F.S.conflicts.find((c) => c.review && /ln-tea\]\.freq$/.test(c.path)) || {};
-  check(r.review === 1 && qc.ours === 'month' && qc.theirs === 'week' && /how often/.test(F.count.render({ sub: 'count' })) && /Yours: <b>Monthly<\/b>/.test(F.count.render({ sub: 'count' })), 'how often set two ways: a clash to settle, shown by name');
+  check(r.review === 1 && qc.ours === 'month' && qc.theirs === 'week' && /how often/.test(F.count.render({ sub: 'stock' })) && /Yours: <b>Monthly<\/b>/.test(F.count.render({ sub: 'stock' })), 'how often set two ways: a clash to settle, shown by name');
   F.act('clash-mine', { id: qc.id }); await both(F, E);
   check(E.stock.freqOf(lineIn(E.S.inv.local, 'ln-tea')) === 'month', '…keep mine → monthly everywhere');
 
@@ -658,7 +658,7 @@ console.log('\n25. The shared order list: flags, clashes, and a cleared flag sta
   check(!flag(E, 'ln-lids') && !flag(F, 'ln-lids') && !lineIn(invGH(), 'ln-lids').flag && !!lineIn(invGH(), 'ln-lids').cleared, '…and the flag it used is cleared on GitHub and on the other phone');
   check(!flag(E, 'ln-tea') && !lineIn(E.S.inv.local, 'ln-tea').flag && !lineIn(invGH(), 'ln-tea').flag, 'a phone that changed an amount after the order went in elsewhere doesn’t bring the flag back');
   const told = E.S.conflicts.find((c) => c.review && /ln-tea\]\.flag$/.test(c.path)) || {};
-  check(/You flagged this for 2 boxes/.test(told.note || '') && /went on an order/.test(E.count.render({ sub: 'count' })), '…and it’s told, on the Count tab, that its 2 boxes weren’t kept');
+  check(/You flagged this for 2 boxes/.test(told.note || '') && /went on an order/.test(E.count.render({ sub: 'stock' })), '…and it’s told, on the Count tab, that its 2 boxes weren’t kept');
   GH.tokens['tok-h'] = [SHARED];
   const H = await boot('H', Object.assign(invOnly('tok-h', 'HH'), { inv: { base: null, local: backup, sha: null, src: null } }));
   const putsH = puts();
@@ -720,7 +720,7 @@ console.log('\n26. From the cold review: two phones file the same order before s
   check(orders(readJSON(SHARED, 'counts.json')).length === before + 2 && orders(E.S.counts.local).length === before + 2, 'both orders are kept, on GitHub and on both phones: each person did say one went in');
   const note = twin(F)[0] || {};
   check(twin(F).length === 1 && r.review >= 1 && note.review === true && /You and EE each filed an order/.test(note.note) && /Cup lids/.test(note.note) && /Tea/.test(note.note), 'the phone that syncs second is told both orders hold the same lines: ' + (note.note || 'no note'));
-  const fTab = F.count.render({ sub: 'count' });
+  const fTab = F.count.render({ sub: 'stock' });
   check(/Order from [^<]*<\/div><div class="clash-v">You and EE each filed an order/.test(fTab) && /data-act="clash-mine"/.test(fTab), '…on the Count tab, with an OK button');
   check(!flag(E, 'ln-lids') && !flag(F, 'ln-tea') && !lineIn(readJSON(SHARED, 'inventory.json'), 'ln-tea').flag, 'the flags stay cleared everywhere');
   F.act('clash-mine', { id: note.id });

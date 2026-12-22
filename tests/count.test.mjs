@@ -49,7 +49,7 @@ const orderRowOf = (P, id) => { const h = P.count.render({ sub: 'order' }), i = 
 console.log('\n1. Orders are flagged by hand, and an amount keeps its unit');
 const P = await phone('Ord', invPhone()); // count in progress: cups 2, lids 0, napkins ½; tea is flagged
 check(lineOf(P, 'Cup lids') === '(not on the order)' && /^• Tea, assorted: 2 boxes/.test(lineOf(P, 'Tea, assorted')), 'nothing goes on the order by itself: 0 lids on hand under a minimum of 3 isn’t ordered, the flagged tea is');
-check(!/min \d|no min set|>Low<|>Plenty<|>No min</.test(P.count.render({ sub: 'count' }) + P.count.render({ sub: 'order' })), 'Count and Order show no minimums');
+check(!/min \d|no min set|>Low<|>Plenty<|>No min</.test(P.count.render({ sub: 'stock' }) + P.count.render({ sub: 'order' })), 'Count and Order show no minimums');
 P.act('inv-flag', { line: 'ln-lids' });
 check(/^• Cup lids: 1 sleeve /.test(lineOf(P, 'Cup lids')) && /have 0 sleeves/.test(orderRowOf(P, 'ln-lids')), 'Order on a line puts it on the list, for 1: ' + lineOf(P, 'Cup lids') + ' | ' + orderRowOf(P, 'ln-lids'));
 for (let i = 0; i < 3; i++) P.act('ord-inc', { line: 'ln-lids' });
@@ -92,8 +92,8 @@ const counts = { schema: 1, updated: today, history: [{ id: 'h-odd', date: today
 const slot = (doc) => ({ base: JSON.parse(JSON.stringify(doc)), local: JSON.parse(JSON.stringify(doc)), sha: 'x', src: 'id:1' });
 const Q = await phone('Odd', Object.assign(invPhone(), { inv: slot(inv), counts: slot(counts), count: { id: 'c', started: nowIso, counts: { 'p-lids': 2 }, units: { 'p-lids': 'sleeve' + MARK }, orders: {} } })); // 2 lids counted, in a unit with markup in it
 check(Q.stock.orderList().length === 2, '(setup: two lines flagged, with markup in the amount, unit and name)');
-const screens = { Count: Q.count.render({ sub: 'count' }), Totals: Q.count.render({ sub: 'totals' }), Order: Q.count.render({ sub: 'order' }), History: Q.count.render({ sub: 'history' }), 'Printed count sheet': Q.print.countHTML() };
-Q.stock.setRoom('kitchen'); screens['Count, second room'] = Q.count.render({ sub: 'count' }); Q.stock.setRoom('servery');
+const screens = { Count: Q.count.render({ sub: 'stock' }), Totals: Q.count.render({ sub: 'totals' }), Order: Q.count.render({ sub: 'order' }), History: Q.count.render({ sub: 'history' }), 'Printed count sheet': Q.print.countHTML() };
+Q.stock.setRoom('kitchen'); screens['Count, second room'] = Q.count.render({ sub: 'stock' }); Q.stock.setRoom('servery');
 check(/Counted [^<]*by B&lt;u&gt;/.test(screens.Totals) && /id="oq-ln-coffee"/.test(screens.Count), '(setup: Totals shows who counted, and a flagged line’s stepper is on Count)');
 for (const so of ['often', 'az', 'order']) { Q.act('item-sort', { id: so }); screens['Items, sorted ' + so] = Q.count.render({ sub: 'items' }); }
 for (const l of inv.lines) screens['Item panel, ' + l.id] = Q.count.itemPanel(l.id, true);
@@ -103,7 +103,7 @@ for (const [name, h] of Object.entries(screens)) {
 }
 
 /* ---------- 4 to 7: added in 1.6 ---------- */
-const countHTML = (P) => P.count.render({ sub: 'count' });
+const countHTML = (P) => P.count.render({ sub: 'stock' });
 // Section bands are h2 on Items and h3 on Count (under a how-often group); line names h3 or h4.
 const bands = (h) => Array.from(h.matchAll(/<h([23]) class="band">([^<]*)<\/h\1>/g)).map((m) => m[2]);
 const linesIn = (h) => Array.from(h.matchAll(/<h([34]) class="lname">([^<]*)<\/h\1>/g)).map((m) => unesc(m[2]));
@@ -542,7 +542,7 @@ console.log('\n13. The Order tab, History and the printed count sheet');
 
   // Nothing flagged: say how things get on the list, and offer nothing to send or place.
   let h = order();
-  check(/Nothing is flagged yet\. Go to Count and tap Order on any line\. Nothing lands here on its own\./.test(h) && /data-act="go" data-id="#count">Go to Count</.test(h), 'with nothing flagged, the Order tab says how lines get there and has a button to Count');
+  check(/Nothing is flagged yet\. Tap \+ on anything on Order\. Nothing lands here on its own\./.test(h) && /data-act="go" data-id="#count">Find items</.test(h), 'with nothing flagged, Review says how lines get there and has a button back to the pad');
   check(!/id="order-text"|data-act="order-place"|data-act="ord-copy"/.test(h) && /<h2 class="sub-title go" id="ord-h" tabindex="-1">To order <span class="n">0</.test(h), '…and no message, Copy or Order placed (nothing to send), under a To order heading at 0');
 
   // Three lines flagged: cups (20 a case, so by the case), straws (two products, one picked), boxes (two products, none picked).
@@ -561,7 +561,7 @@ console.log('\n13. The Order tab, History and the printed count sheet');
   O.act('inv-flag', { line: 'ln-lids' });
   O.st.edit('counts', (c) => { c.history.push({ id: 'h-lids', date: today, savedAt: new Date(Date.now() - 864e5).toISOString(), by: 'AA', place: 'servery', counts: { 'p-lids': 8 }, units: { 'p-lids': 'sleeve' }, per: {}, orderCount: 0, text: 'x' }); });
   O.st.edit('inv', (inv) => { inv.lines.find((l) => l.id === 'ln-lids').unit = 'case'; });
-  check(words(rowHTML(order(), 'ln-lids')).includes('Cup lids count again ·'), 'a line whose count can’t be read in today’s unit says “count again”: ' + words(rowHTML(order(), 'ln-lids')).slice(0, 40));
+  check(/Cup lids Acme A-lids · flagged by/.test(words(rowHTML(order(), 'ln-lids'))) && !/count again|not counted|have /.test(words(rowHTML(order(), 'ln-lids'))), 'a line whose count can’t be read in today’s unit shows no amount on hand, and asks for no count: ' + words(rowHTML(order(), 'ln-lids')).slice(0, 60));
   O.act('inv-flag', { line: 'ln-lids' });
   O.st.edit('counts', (c) => { c.history = c.history.filter((x) => x.id !== 'h-lids'); });
   O.st.edit('inv', (inv) => { inv.lines.find((l) => l.id === 'ln-lids').unit = 'sleeve'; });
@@ -611,7 +611,7 @@ console.log('\n13. The Order tab, History and the printed count sheet');
   check(heads.length > 0 && heads.every((x) => x === 'Item Servery Kitchen To order'), 'every table on the count sheet has Item, a column per room, and To order: ' + heads[0]);
   check(!/Min|minimum/i.test(sheet) && /Servery: date _+ by _+ &nbsp; &nbsp; Kitchen: date _+ by _+/.test(sheet), 'no minimum column, and a date and name to fill in for each room');
   const printed = Array.from(sheet.matchAll(/<tr><td>([^<]*) <span class="pv-small">([^<]*)<\/span>/g)).map((m) => [unesc(m[1]), unesc(m[2])]);
-  const onScreen = linesIn(O.count.render({ sub: 'count' }).split('<details class="more">')[0]);
+  const onScreen = linesIn(O.count.render({ sub: 'stock' }).split('<details class="more">')[0]);
   check(JSON.stringify(printed.map((x) => x[0])) === JSON.stringify(onScreen), 'lines print in the Count screen’s order (how often, then section, then A to Z): ' + printed.map((x) => x[0]).join(', '));
   const how = Object.fromEntries(printed);
   check(how['Paper cups, 12 oz'] === 'cases + loose sleeves' && how['Napkins'] === 'cases' && how['To-go boxes'] === '2 products · sleeves' && how['Dish soap'] === 'each', 'under each name, what it’s counted in: ' + ['Paper cups, 12 oz', 'Napkins', 'To-go boxes', 'Dish soap'].map((n) => how[n]).join(' | '));
@@ -639,7 +639,7 @@ console.log('\n14. From the cold review: a line read whole, a flag that leaves w
   step('p-box-a', 1);
   const live = K.totals({ live: 'servery' }).lines['ln-boxes'];
   check(live.servery.v === 1 && live.servery.n === 1 && !live.servery.counted && live.servery.live === true && live.sum.v === 1, 'one product counted again: the line reads 1, with 1 of 2 products counted, not 1 plus the other product’s old 4 (got ' + live.servery.v + ')');
-  const shown = B2.count.render({ sub: 'count' }), at = shown.indexOf('id="LA-ln-boxes"');
+  const shown = B2.count.render({ sub: 'stock' }), at = shown.indexOf('id="LA-ln-boxes"');
   check(/Servery: 1 sleeve \(1 of 2 products\)/.test(unesc(shown.slice(at, at + 400))), 'the room tab says so: 1 sleeve (1 of 2 products)');
   check(K.totals({ live: 'servery' }).lines['ln-cups'].servery.v === null && K.totals().lines['ln-boxes'].servery.v === 7, 'a line not counted again still shows its last saved count, and the saved totals aren’t touched');
   B2.act('count-save');

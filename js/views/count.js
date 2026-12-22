@@ -14,9 +14,13 @@ const STATES = [['active', 'On the order sheet'], ['disc', 'Crossed off the shee
 const STATE_SHORT = { disc: 'Crossed off', ask: 'Ask first', useup: 'Use up', remove: 'Remove' };
 // The shared files can be edited by anyone with access, even by hand on github.com, so every value
 // from them is shown as text. A status the app doesn't know gets a plain tag.
-const stateTag = (s) => '<span class="tag t-' + (STATE_SHORT[s] ? s : 'other') + '">' + esc(STATE_SHORT[s] || '') + '</span>';
+export const stateTag = (s) => '<span class="tag t-' + (STATE_SHORT[s] ? s : 'other') + '">' + esc(STATE_SHORT[s] || '') + '</span>';
 const STATUS_LABEL = { todo: 'Not counted', partial: 'Partly', ok: 'Counted' };
-const SUBS = [['count', 'Count'], ['order', 'Order'], ['history', 'History'], ['items', 'Items']];
+/* The row across the top. 'home' is the Order home (views/order.js), at #count; Review (#count/order) sits under it
+   and Totals under Stock. */
+const SUBS = [['home', 'Order'], ['history', 'History'], ['stock', 'Stock'], ['items', 'Items']];
+/* What the Order home gives this file, so a flag changed here shows there too. views/order.js fills it in. */
+export const pad = { render: () => '', draw: () => {}, bar: () => {}, focus: () => {} };
 
 let filter = 'all', q = '', confirmNew = false;
 let typedIn = null; // { id, n }: the order box being typed in, and the amount it had before
@@ -34,7 +38,7 @@ export function sections() {
   if (lines().some((l) => !ids.has(l.cat))) cats.push({ id: '', name: 'No section', missing: true });
   return cats;
 }
-const inSection = (l, c) => (c.missing ? !I().cats.some((x) => x.id === l.cat) : l.cat === c.id);
+export const inSection = (l, c) => (c.missing ? !I().cats.some((x) => x.id === l.cat) : l.cat === c.id);
 
 const hist = () => (C().history || []).slice().sort((a, b) => String(b.savedAt || b.date).localeCompare(String(a.savedAt || a.date)));
 
@@ -140,31 +144,10 @@ function orderText(list) {
   return out.join('\n');
 }
 
-/* For the Now screen. */
-export function countSummary() {
-  if (!hasInv()) return '';
-  reconcileUnits();
-  const p = progress();
-  if (!p.counted && !p.flagged) return '<button class="glance-b" data-act="go" data-id="#count"><span class="g-k">' + ICON.count + ' Count</span><span class="g-v">Not started</span></button>';
-  return '<button class="glance-b" data-act="go" data-id="#count/order"><span class="g-k">' + ICON.count + ' Count</span><span class="g-v">' + p.counted + '/' + p.total + (p.flagged ? ' · <b>' + p.flagged + ' to order</b>' : '') + '</span></button>';
-}
-
-/* Now's Order button: every line, with an empty search box ready to type in, so marking one item is a few letters and
-   a tap. The box goes to the top of the screen, so what it finds starts above the keyboard. The wait is for the
-   screen to be drawn. */
-export function findToOrder() {
-  q = ''; filter = 'all';
-  app.go('#count');
-  setTimeout(() => {
-    const el = app.route.tab === 'count' && $('#inv-q'); if (!el) return;
-    try { el.scrollIntoView({ block: 'start' }); el.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
-  }, 60);
-}
-
 /* ---------- access ----------
    What this phone may do with the shared inventory comes from GitHub (see sync.js). View only:
    counting and copying the order still work, but nothing is saved to the shared copy. */
-const ro = () => !canWrite('counts');
+export const ro = () => !canWrite('counts');
 /* Changing items (lines, how they're counted, products, sections, How often) and deleting saved counts is
    setup mode's (mode.js). Counting, flagging, ordering and receiving stay in daily mode. */
 const ed = () => !ro() && setupOn();
@@ -210,7 +193,7 @@ function orderButtons(e, st, small) {
   return '';
 }
 /* Orders anyone has saved or placed in the last two weeks that haven't arrived yet. */
-function openOrders() {
+export function openOrders() {
   const H = hist();
   return H.filter((e) => { const st = orderState(e, H); return (st === 'saved' || st === 'placed') && daysSince(e.date || String(e.savedAt).slice(0, 10)) <= 14; });
 }
@@ -373,11 +356,11 @@ function totalsRows(line, t) {
 
 /* The Order button on a line: on means it's on the shared order list. When it's on, the amount to
    order shows beside it, with its own stepper (the same actions the Order tab uses). */
-function orderStepper(line, f, bare) {
+export function orderStepper(line, f, bare, pre = '') {
   const id = esc(line.id);
   return '<div class="pctl oqty">' + (bare ? '' : '<span class="olabel" aria-hidden="true">To order</span>') + '<div class="stepper"><button class="step" data-act="ord-dec" data-line="' + id + '" aria-label="Order minus one, ' + esc(line.name) + '">−</button>' +
-    '<input class="qty" id="oq-' + id + '" data-oline="' + id + '" inputmode="numeric" enterkeyhint="done" autocomplete="off" value="' + esc(fmtNum(f.n)) + '" aria-label="Order amount for ' + esc(line.name) + '">' +
-    '<button class="step" data-act="ord-inc" data-line="' + id + '" aria-label="Order plus one, ' + esc(line.name) + '">+</button></div><span class="unit" id="OU-' + id + '">' + esc(unitWord(f.unit, f.n)) + '</span></div>';
+    '<input class="qty" id="' + pre + 'oq-' + id + '" data-oline="' + id + '" inputmode="numeric" enterkeyhint="done" autocomplete="off" value="' + esc(fmtNum(f.n)) + '" aria-label="Order amount for ' + esc(line.name) + '">' +
+    '<button class="step" data-act="ord-inc" data-line="' + id + '" aria-label="Order plus one, ' + esc(line.name) + '">+</button></div><span class="unit" id="' + pre + 'OU-' + id + '">' + esc(unitWord(f.unit, f.n)) + '</span></div>';
 }
 function flagRow(line) {
   if (line.state !== 'active') return '';
@@ -503,13 +486,14 @@ function refreshProduct(pid) {
 function refreshTally() {
   const prog = document.getElementById('prog'); if (prog) prog.outerHTML = progressHTML();
   const cs = document.getElementById('csave-n'); if (cs) { const p = progress(); cs.textContent = p.counted + ' of ' + p.total; }
-  const ob = $('[data-act="go-csub"][data-id="order"]'); if (ob) ob.textContent = orderLabel();
+  const ob = $('[data-act="go-csub"][data-id="home"]'); if (ob) ob.textContent = orderLabel();
+  pad.bar();
   const it = document.getElementById('istats-n'); if (it) it.textContent = orderList().length;
 }
 const orderLabel = () => { const n = orderList().length; return 'Order' + (n ? ' (' + n + ')' : ''); };
 /* After a line goes on or off the order list, or its amount changes: its button, its stepper, the tallies.
    The button is updated, not redrawn, so focus stays on it. */
-function refreshFlag(lineId, focusBtn) {
+export function refreshFlag(lineId, focusBtn) {
   const l = lines().find((x) => x.id === lineId); if (!l) return;
   const f = flagOf(l), row = document.getElementById('LF-' + lineId);
   const btn = row && row.querySelector('[data-act="inv-flag"]');
@@ -517,6 +501,7 @@ function refreshFlag(lineId, focusBtn) {
   const q2 = document.getElementById('LQ-' + lineId); if (q2) q2.innerHTML = f ? orderStepper(l, f) : '';
   const card = document.getElementById('L-' + lineId); if (card) card.classList.toggle('flagged', !!f);
   if (focusBtn && btn) try { btn.focus(); } catch (e) { /* ignore */ }
+  pad.draw(lineId);
   refreshRow(lineId);
   refreshTally();
 }
@@ -561,7 +546,7 @@ function refreshChanged() { const el = document.getElementById('ord-changed'); i
    and its amount. Then the message for team chat, and Order placed. */
 function haveWords(l, row) {
   if (!row) return '';
-  if (row.sum.v == null) return PLACES.some(([id]) => row[id].stale) ? 'count again' : 'not counted';
+  if (row.sum.v == null) return '';
   return 'have ' + fmtHave(l, row.sum.v) + (PLACES.some(([id]) => row[id].live) ? ' (counting now, not saved)' : '');
 }
 function orderRow(o, row) {
@@ -574,12 +559,12 @@ function orderRow(o, row) {
 }
 function orderTab() {
   const list = orderList(), have = totals({ live: true }).lines;
-  let h = openOrdersHTML() + '<h2 class="sub-title go" id="ord-h" tabindex="-1">To order <span class="n">' + list.length + '</span></h2>';
+  let h = '<p class="keep-adding"><button class="link" data-act="go" data-id="#count">' + ICON.chevL + ' Keep adding</button></p>' + openOrdersHTML() + '<h2 class="sub-title go" id="ord-h" tabindex="-1">To order <span class="n">' + list.length + '</span></h2>';
   if (!list.length) {
-    return h + '<div class="empty ord-empty"><p>' + (ro() ? 'Nothing is flagged to order.' : 'Nothing is flagged yet. Go to Count and tap Order on any line. Nothing lands here on its own.') + '</p>' +
-      '<div class="row-actions"><button class="btn small" data-act="go" data-id="#count">Go to Count</button></div></div>';
+    return h + '<div class="empty ord-empty"><p>' + (ro() ? 'Nothing is flagged to order.' : 'Nothing is flagged yet. Tap + on anything on Order. Nothing lands here on its own.') + '</p>' +
+      '<div class="row-actions"><button class="btn small" data-act="go" data-id="#count">Find items</button></div></div>';
   }
-  h += '<p class="hint">' + esc(ro() ? 'Flagged by hand, shared by everyone who orders.' : 'Flagged by hand, on Count or Items. Everyone who orders sees the same list.') + '</p>';
+  h += '<p class="hint">' + esc(ro() ? 'Flagged by hand, shared by everyone who orders.' : 'Flagged by hand, on Order, Stock or Items. Everyone who orders sees the same list.') + '</p>';
   h += '<ul class="olist">' + list.map((o) => orderRow(o, have[o.l.id])).join('') + '</ul>';
   h += '<h2 class="sub-title">Message for ' + esc(I().messaging || 'team chat') + '</h2><pre class="chit" id="order-text">' + esc(orderText(list)) + '</pre>';
   h += '<div id="ord-changed" class="ord-changed" role="status">' + changedHTML(list) + '</div>';
@@ -591,20 +576,23 @@ function orderTab() {
 /* Show a line's order amount again (after a change), and the message with it. */
 function showOrderQty(lineId, force) {
   const l = lines().find((x) => x.id === lineId), f = l ? flagOf(l) : null;
-  const inp = document.getElementById('oq-' + lineId); if (inp && f && (force || document.activeElement !== inp)) inp.value = fmtNum(f.n);
-  const u = document.getElementById('OU-' + lineId); if (u && f) u.textContent = unitWord(f.unit, f.n);
+  for (const pre of ['', 'h']) {
+    const inp = document.getElementById(pre + 'oq-' + lineId); if (inp && f && (force || document.activeElement !== inp)) inp.value = fmtNum(f.n);
+    const u = document.getElementById(pre + 'OU-' + lineId); if (u && f) u.textContent = unitWord(f.unit, f.n);
+  }
   const t = $('#order-text'); if (t) t.textContent = orderText(orderList());
   refreshChanged();
   refreshRow(lineId);
 }
-const NO_FLAG = 'View only: changing the order list needs write access.';
-/* Off the list. On Count the line stays, so only its order row changes and focus goes back to its
-   Order button; on the Order tab the row goes, so the tab is drawn again and focus moves to the next
+export const NO_FLAG = 'View only: changing the order list needs write access.';
+/* Off the list. On Stock and on the Order home the line stays, so only its order control changes and focus
+   goes back to its button; on Review the row goes, so the screen is drawn again and focus moves to the next
    line's Remove (or the one before, or the heading when the list is empty). */
 function unflag(lineId) {
-  const onLine = !!document.getElementById('LQ-' + lineId), list = orderList(), i = list.findIndex((o) => o.l.id === lineId);
+  const onLine = !!document.getElementById('LQ-' + lineId), onPad = !!document.getElementById('HC-' + lineId), list = orderList(), i = list.findIndex((o) => o.l.id === lineId);
   setFlag(lineId, false);
   if (onLine) refreshFlag(lineId, true);
+  else if (onPad) { refreshFlag(lineId); pad.focus(lineId, 'ord-usual'); }
   else {
     app.renderView();
     const next = list[i + 1] || list[i - 1], to = (next && document.getElementById('OR-' + next.l.id)) || document.getElementById('ord-h');
@@ -627,7 +615,7 @@ function stepFlag(lineId, d) {
 const clock = (v) => { if (!/T/.test(String(v || ''))) return ''; const d = new Date(v); return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); };
 function historyTab() {
   const H = hist();
-  if (!H.length) return empty('No saved counts or orders yet. Save a count on Count, or place an order from the Order tab, and it shows up here.');
+  if (!H.length) return empty('No saved counts or orders yet. Save a count on Stock, or tap Ordered on Order, and it shows up here.');
   const used = totals().rooms;
   return '<p class="hint">Saved counts and orders from everyone, newest first. Totals adds up the newest count of each room.</p>' + H.map((e) => {
     const n = Object.keys(e.counts || {}).length, st = orderState(e, H), ord = isOrder(e), room = placeOf(e), at = clock(e.savedAt);
@@ -778,7 +766,7 @@ function openPanel(id, more) {
   openSheet({ eyebrow: c ? c.name : 'Item', title: l.name, body: itemPanel(id, more), foot: '<button class="btn primary" data-act="sheet-close">Done</button>', keep: true,
     onClose: () => {
       saveItemField.flush(); panelLine = null; app.renderView();
-      const b = document.getElementById('IN-' + id) || document.getElementById('screen-h'); if (b) try { b.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+      const b = document.getElementById('IN-' + id) || document.getElementById('HN-' + id) || document.getElementById('screen-h'); if (b) try { b.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
     } });
 }
 function catSheet(id) {
@@ -797,7 +785,7 @@ function saveCat(id) {
   const inp = $('#cat-name'), name = inp ? inp.value.trim() : '';
   if (!name) { toast('Type a name first.'); if (inp) inp.focus(); return; }
   edit('inv', (inv) => { if (id) { const c = inv.cats.find((x) => x.id === id); if (c) c.name = name; } else inv.cats.push({ id: uid('cat'), name }); });
-  closeSheet(); app.renderView(); toast(id ? 'Renamed.' : 'Section added. It shows on Count once it has a line.');
+  closeSheet(); app.renderView(); toast(id ? 'Renamed.' : 'Section added. It shows on Stock once it has a line.');
 }
 /* Change the unit a line is counted in. Counts in progress and the minimum are converted with the
    per-case number when it says how (cases to their loose unit, or back); otherwise counts in
@@ -880,26 +868,29 @@ function redrawItem(id) { refreshRow(id); if (panelLine === id) redrawPanel(); }
 export function render(route) {
   if (!hasInv()) return empty('No inventory loaded yet. It comes from the inventory repo once you connect. <button class="link inline" data-act="tab" data-id="more">Set up</button>');
   reconcileUnits();
-  const sub = route.sub || 'count';
-  let h = accessNote() + reviewHTML() + '<div class="view-top">' + seg('go-csub', SUBS.map(([k, l]) => [k, k === 'order' ? orderLabel() : l]), sub === 'totals' ? 'count' : sub) + '<div class="view-acts"><button class="pill-b" data-act="print" data-kind="count">' + ICON.print + ' Sheet</button></div></div>';
+  const sub = ['order', 'history', 'items', 'stock', 'totals'].includes(route.sub) ? route.sub : 'home';
+  const stock = sub === 'stock' || sub === 'totals', lit = sub === 'order' ? 'home' : stock ? 'stock' : sub;
+  let h = accessNote() + reviewHTML() + '<div class="view-top">' + seg('go-csub', SUBS.map(([k, l]) => [k, k === 'home' ? orderLabel() : l]), lit) +
+    (stock ? '<div class="view-acts"><button class="pill-b" data-act="print" data-kind="count">' + ICON.print + ' Sheet</button></div>' : '') + '</div>';
   if (sub === 'order') h += orderTab();
   else if (sub === 'history') h += historyTab();
   else if (sub === 'items') h += itemsTab();
-  else { shown = sub === 'totals' ? 'totals' : 'room'; h += countTab(curView()); }
+  else if (stock) { shown = sub === 'totals' ? 'totals' : 'room'; h += countTab(curView()); }
+  else h += pad.render();
   return h;
 }
 
 const stepOf = (pid) => { const l = findLineOfProduct(pid); const n = l ? Number(l.step) : 1; return n > 0 ? n : 1; };
 function stepBy(pid, d) { const v = S.count.counts[pid]; if (v == null && d < 0) { setCount(pid, 0); return; } setCount(pid, Math.max(0, (v == null ? 0 : v) + d * stepOf(pid))); }
 export const acts = {
-  'go-csub': (el) => app.go('#count/' + el.dataset.id),
+  'go-csub': (el) => app.go(el.dataset.id === 'home' ? '#count' : '#count/' + el.dataset.id),
   // A room tab, or Totals. Each room keeps its own count in progress (setRoom in stock.js).
   'count-room': (el) => {
     const id = el.dataset.id; confirmNew = false;
     if (id === 'totals') { app.go('#count/totals'); return; }
     if (!PLACES.some((p) => p[0] === id)) return;
     setRoom(id);
-    if (shown === 'totals') { app.go('#count'); return; }
+    if (shown === 'totals') { app.go('#count/stock'); return; }
     app.renderView();
     const b = $('[data-act="count-room"][data-id="' + cssEsc(id) + '"]'); if (b) try { b.focus(); } catch (e) { /* ignore */ }
   },
@@ -948,11 +939,15 @@ export const acts = {
   'order-place': (el) => {
     if (ro()) { toast('View only: placing an order needs write access. Copy the order instead.'); return; }
     if (!orderList().length) { toast('Nothing is flagged to order.'); return; }
-    if (!armed(el, sentDiff(orderList()) ? 'Changed since copied. Tap again to file it as shown' : 'Tap again: order placed')) return;
+    if (!armed(el, sentDiff(orderList()) ? 'Changed since copied. Tap again to file it as shown' : el.dataset.arm || 'Tap again: order placed')) return;
+    const n = orderList().length;
     placeOrder(orderText(orderList()));
     forgetSent();
     autoSync('save', 800);
-    toast('Order filed. The list is clear.'); app.go('#count/history');
+    // From Review, on to History. From the Order home, stay: the pad is ready for the next one.
+    if (app.route.sub === 'order') { toast('Order filed. The list is clear.'); app.go('#count/history'); return; }
+    app.renderView(); toast('Ordered: ' + n + (n === 1 ? ' line' : ' lines') + ' filed in History.');
+    const top = document.getElementById('screen-h'); if (top) try { top.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
   },
   'count-save': () => {
     if (ro()) { toast('View only: saving counts needs write access. Copy the order instead.'); return; }
@@ -965,7 +960,7 @@ export const acts = {
   },
   'count-new': () => { confirmNew = true; app.renderView(); },
   'count-new-no': () => { confirmNew = false; app.renderView(); },
-  'count-new-yes': () => { freshCount(); confirmNew = false; toast('Started the ' + placeName(roomNow()) + ' count over.'); app.go('#count'); },
+  'count-new-yes': () => { freshCount(); confirmNew = false; toast('Started the ' + placeName(roomNow()) + ' count over.'); app.go('#count/stock'); },
   'hist-copy': async (el) => { const e = hist().find((x) => x.id === el.dataset.id); if (e && await copyText(e.text || '')) toast('Copied.'); },
   'hist-del': (el) => { if (ro()) return; if (!armed(el, el.dataset.kind === 'order' ? 'Delete this order?' : 'Delete this count?')) return; edit('counts', (c) => { c.history = (c.history || []).filter((x) => x.id !== el.dataset.id); markGone(c, el.dataset.id); }); autoSync('save', 800); app.renderView(); toast('Deleted.'); },
   'ord-placed': (el) => { setOrder(el.dataset.id, (o) => { o.status = 'placed'; o.placedAt = new Date().toISOString(); o.placedBy = whoAmI(); }); app.renderView(); toast('Marked placed.'); },

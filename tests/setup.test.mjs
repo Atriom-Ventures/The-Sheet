@@ -204,7 +204,7 @@ function actsIn(html) {
 }
 const books = () => S.book.local, W = () => S.side.local, P = () => S.plans.local, Mn = () => S.menu.local, K = () => S.packet.local;
 function routesOf() {
-  const r = ['#now', '#book', '#book/lists', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#book/day/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan', '#book/packet'];
+  const r = ['#now', '#book', '#book/lists', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/stock', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#book/day/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan', '#book/packet'];
   if (S.book.local) (books().lists || []).forEach((l) => r.push('#book/list/' + l.id));
   if (S.plans.local) (P().versions || []).forEach((v) => (v.rooms || []).forEach((rm) => r.push('#book/map/' + v.id + '/' + rm.id)));
   if (S.packet.local) (K().cards || []).forEach((c) => r.push('#book/packet/' + c.id, '#book/packet/' + c.id + '/pages'));
@@ -285,7 +285,7 @@ if (MODE === 'sweep' || MODE === 'inv') {
   check(M.setupOn() && mk('body').classList.contains('setup'), 'Turn on setup mode turns it on');
   check(hasAct(bar(), 'setup-done') && /Setup mode/.test(bar()) && /Changes save as you go/.test(bar()), 'the bar is under the header: Setup mode · Changes save as you go · Done');
   check(/Setup mode is on/.test(view()) && hasAct(view(), 'setup-done') && !hasAct(view(), 'setup-on'), 'the panel says it’s on, with a way to turn it off');
-  const tabs = full ? ['#now', '#book', '#count', '#lead', '#more', '#book/sidework', '#lead/train', '#quick'] : ['#count', '#count/items', '#more'];
+  const tabs = full ? ['#now', '#book', '#count', '#count/stock', '#lead', '#more', '#book/sidework', '#lead/train', '#quick'] : ['#count', '#count/stock', '#count/items', '#more'];
   const noBar = [];
   for (const h of tabs) { await go(h); if (!M.setupOn() || !hasAct(bar(), 'setup-done')) noBar.push(h); }
   check(noBar.length === 0, 'it stays on from tab to tab, with the bar on every screen' + (noBar.length ? ': not on ' + noBar.join(', ') : ''));

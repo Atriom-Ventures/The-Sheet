@@ -128,7 +128,7 @@ if (!MODE) {
     await go('#now');
     const isStaff = sy.appMode() === 'staff', hasPack = !!(S.menu.local && S.packet.local && S.book.local);
     const Pl = S.plans.local || { versions: [] }, vv = (Pl.versions || [])[0];
-    const routes = ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/msgs', '#lead/wins', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#book/day/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan', '#book/packet'];
+    const routes = ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/stock', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/msgs', '#lead/wins', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#book/day/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan', '#book/packet'];
     if (vv && Array.isArray(vv.rooms)) vv.rooms.forEach((r) => { if (r && typeof r.id === 'string') routes.push('#book/map/' + vv.id + '/' + r.id); });
     (K().cards || []).forEach((c) => { if (c && typeof c.id === 'string') routes.push('#book/packet/' + c.id, '#book/packet/' + c.id + '/pages'); });
     (B().lists || []).forEach((l) => routes.push('#book/list/' + l.id));
@@ -154,11 +154,15 @@ if (!MODE) {
   }
   const P = S.plans.local, v0 = P.versions[0], M = S.menu.local, inv = S.inv.local;
 
-  const routes = ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#book/day/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/map/' + v0.id + '/' + v0.rooms[0].id, '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan'];
+  const routes = ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/stock', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#book/day/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/map/' + v0.id + '/' + v0.rooms[0].id, '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan'];
   (K().cards || []).forEach((c) => { if (c && typeof c.id === 'string') routes.push('#book/packet/' + c.id, '#book/packet/' + c.id + '/pages'); });
   routes.push('#book/packet');
   (B().lists || []).forEach((l) => routes.push('#book/list/' + l.id));
   for (const h of routes) { await go(h); view(h); }
+  // The order pad's search results (rows drawn only once something is typed), one line added from them.
+  await go('#count');
+  app.inputs.some((fn) => fn(Object.assign(fake({ search: 'ord' }), { value: 'mark' }), { type: 'input' }));
+  scan('order pad, search results', mk('po-list').innerHTML);
   let previewed = false;
   // See it as staff: the same screens, drawn in the preview from the soaked phone's own pack, with its bar.
   {

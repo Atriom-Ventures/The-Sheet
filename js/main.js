@@ -8,6 +8,7 @@ import { configured, appMode, autoSync, onAutoSync, isSyncing, iosBrowserTab } f
 import * as now from './views/now.js';
 import * as book from './views/book.js';
 import * as count from './views/count.js';
+import * as order from './views/order.js';
 import * as lead from './views/lead.js';
 import * as more from './views/more.js';
 import * as quick from './views/quick.js';
@@ -22,20 +23,20 @@ import * as pack from './views/pack.js';
 import * as staff from './views/staff.js';
 import * as mode from './mode.js';
 
-app.version = '1.23.0';
+app.version = '1.24.0';
 const VIEWS = { now, book, count, lead, more, quick };
-const TABS = [['now', 'Now', ICON.now], ['book', 'Book', ICON.book], ['count', 'Count', ICON.count], ['lead', 'Lead', ICON.lead], ['more', 'More', ICON.more]];
+const TABS = [['now', 'Now', ICON.now], ['book', 'Book', ICON.book], ['count', 'Order', ICON.count], ['lead', 'Lead', ICON.lead], ['more', 'More', ICON.more]];
 const INV_TABS = ['count', 'more'];
 // A floor pack phone (staff mode, floorpack.js) has Now, Book and More: Count, Lead and the quick view land on Now.
 const STAFF_TABS = ['now', 'book', 'more'];
 const tabsNow = () => (appMode() === 'inv' ? TABS.filter((t) => INV_TABS.includes(t[0])) : appMode() === 'staff' ? TABS.filter((t) => STAFF_TABS.includes(t[0])) : TABS);
-[now, book, count, lead, more, quick, cards, shift, msgs, print, maps, card, side, pack, staff, mode].forEach((m) => app.register(m));
+[now, book, count, order, lead, more, quick, cards, shift, msgs, print, maps, card, side, pack, staff, mode].forEach((m) => app.register(m));
 
 let booted = false;
 /* ---------- routing ---------- */
 /* Old links, and where they land now. The address is rewritten to the new place, so a bookmark or a link in a
    note keeps working. The allergen card stays where it was: it's Card 3 of the Packet. */
-const MOVED = { 'book/lists': 'book/day/checklists', 'book/sidework/checklists': 'book/day/checklists', 'book/sheet': 'book/day/jobs', 'book/cards': 'book/howto', 'lead/floor': 'lead/crew', 'lead/train': 'lead/signoffs', 'lead/printed': 'more/printed' };
+const MOVED = { 'book/lists': 'book/day/checklists', 'book/sidework/checklists': 'book/day/checklists', 'book/sheet': 'book/day/jobs', 'book/cards': 'book/howto', 'lead/floor': 'lead/crew', 'lead/train': 'lead/signoffs', 'lead/printed': 'more/printed', 'count/count': 'count/stock' };
 /* Where a link scrolls to once its screen is drawn. */
 const LANDS = { 'more/printed': 'printed-copies' };
 function parseHash() {
@@ -91,7 +92,7 @@ function renderNav() {
   n.innerHTML = tabsNow().map(([id, label, icon]) => '<button class="nav-b' + (cur === id ? ' on' : '') + '" data-act="tab" data-id="' + id + '" aria-current="' + (cur === id ? 'page' : 'false') + '">' + icon + '<span>' + label + '</span>' + (id === 'lead' && leadDot() ? '<i class="nav-dot"></i>' : '') + '</button>').join('');
 }
 /* Each screen gets a heading for screen readers and its own page title (WCAG 2.4.2, 1.3.1). */
-const SUB_NAMES = { count: { totals: 'Totals', order: 'Order', history: 'History', items: 'Items' }, book: { howto: 'How-to', day: 'The day', list: 'Checklist', sidework: 'Sidework', maps: 'Floor plans', map: 'Floor plan', allergens: 'Allergen card', packet: 'Packet' }, lead: { asks: 'Follow-ups', crew: 'Crew', msgs: 'Messages', signoffs: 'Sign-offs', wins: 'Wins' }, more: { printed: 'Printed copies' } };
+const SUB_NAMES = { count: { totals: 'Totals', order: 'Review', history: 'History', stock: 'Stock', items: 'Items' }, book: { howto: 'How-to', day: 'The day', list: 'Checklist', sidework: 'Sidework', maps: 'Floor plans', map: 'Floor plan', allergens: 'Allergen card', packet: 'Packet' }, lead: { asks: 'Follow-ups', crew: 'Crew', msgs: 'Messages', signoffs: 'Sign-offs', wins: 'Wins' }, more: { printed: 'Printed copies' } };
 function screenName() {
   const r = app.route, tab = (TABS.find((t) => t[0] === r.tab) || [])[1] || (r.tab === 'quick' ? 'Quick view' : 'The Sheet');
   const sub = SUB_NAMES[r.tab] && SUB_NAMES[r.tab][r.sub];
@@ -128,6 +129,7 @@ function route() {
   if (prev.tab !== app.route.tab || prev.sub !== app.route.sub) side.leave();
   if (prev.tab !== app.route.tab || prev.sub !== app.route.sub || prev.id !== app.route.id) pack.leave();
   if (prev.tab !== app.route.tab && app.route.tab === 'now') now.resetNow();
+  if (prev.tab !== app.route.tab) order.reset();
   if (isSheetOpen()) closeSheet(true);
   app.render();
   // A new screen starts at the top, or where its link lands. So does the first one, when the app opens on a link.
@@ -211,7 +213,7 @@ onAutoSync((report) => {
   if (!report) return;
   const changed = report.pulled.length || report.review || report.errors.length;
   if (changed && !typingNow() && !isSheetOpen()) app.renderView();
-  if (report.review) toast(report.review + ' inventory change' + (report.review === 1 ? '' : 's') + ' clashed. Review on the Count tab.', 4000);
+  if (report.review) toast(report.review + ' inventory change' + (report.review === 1 ? '' : 's') + ' clashed. Review on the Order tab.', 4000);
 });
 
 let headerQueued = false;

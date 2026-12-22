@@ -8,7 +8,7 @@ The Sheet is a phone web app (an offline PWA) a lead server uses to run dining-r
 
 - **Now:** a note, an order, and the checks for the time block that's on.
 - **Book:** a reference library.
-- **Count:** counting and ordering stock.
+- **Order:** ordering and counting stock.
 - **Lead:** the lead's tools.
 - **More:** settings.
 
@@ -78,7 +78,7 @@ It's plain HTML, CSS and ES modules, with no build step and no dependencies. Thi
   - a dark heat-lamp panel for what's happening now
   - quiet ticket-rail lists below
   - navigation under the thumb
-  - Count keeps the blue bands of the paper order sheet
+  - Order keeps the blue bands of the paper order sheet
   - fonts: display headings in Sofia Sans Extra Condensed, body text in Atkinson Hyperlegible, small labels and counts in IBM Plex Mono
 
   Polish this look; don't replace it.
@@ -104,8 +104,8 @@ It's plain HTML, CSS and ES modules, with no build step and no dependencies. Thi
   - Colors are CSS variables at the top of `app.css`.
   - The dark values are written twice, once in the `prefers-color-scheme` block and once in `:root[data-theme="dark"]`. Change both.
 - **Four kinds of phone,** each with its own tabs (`tabsNow()` in `js/main.js`):
-  - **Full:** Now, Book, Count, Lead and More.
-  - **Count-only:** Count and More.
+  - **Full:** Now, Book, Order, Lead and More.
+  - **Count-only:** Order and More.
   - **Staff:** a phone that opened a floor pack. Now, Book and More, with no editors and no names.
   - **Not set up:** More, with three choices.
 

@@ -1147,3 +1147,36 @@ p.jobs-l{margin:0 2px 4px}
 .inlist li{display:flex;justify-content:space-between;gap:12px;padding:9px 2px;border-top:1px solid var(--line);font-size:15px}
 .inlist li:first-child{border-top:0}
 .inlist .v{color:var(--muted);text-align:right}
+
+/* The Order home (views/order.js): rows with the name on the left and one fixed-width control on the right, so
+   nothing reflows when a line goes on or off the order; and the bar above the tabs. */
+.keep-adding{margin:0 0 4px}
+.keep-adding .link{display:inline-flex;align-items:center;gap:4px;min-height:44px}
+.keep-adding svg.i{width:18px;height:18px}
+.po-open{margin:0 0 10px;font-size:14px;color:var(--muted)}
+.po-tools{display:flex;align-items:center;gap:6px}
+.po-tools .search-in{flex:1 1 auto;min-width:0}
+.po-tools [hidden]{display:none}
+.po-list{list-style:none;margin:0;padding:0}
+.po-list.found{border-top:1px solid var(--line);border-radius:12px}
+.po-row{display:grid;grid-template-columns:minmax(0,1fr) 136px;align-items:center;gap:10px;min-height:80px;padding:6px 10px 6px 14px;border-top:1px solid var(--line)}
+.po-row:first-child{border-top:0}
+.po-row.on{box-shadow:inset 4px 0 0 var(--marker)}
+.po-name{display:block;width:100%;min-height:32px;padding:4px 0;border:0;background:none;text-align:left;color:var(--ink);font-weight:700;font-size:16.5px;line-height:1.25;overflow-wrap:anywhere}
+.po-ctl{display:flex;flex-direction:column;align-items:center;gap:2px}
+.po-add{width:100%;min-height:48px;padding:8px 6px}
+.po-ctl .oqty{display:flex;flex-direction:column;align-items:center;gap:2px}
+.po-ctl .oqty .step{width:44px;height:46px}
+.po-ctl .oqty .qty{width:44px;font-size:21px}
+.po-ctl .oqty .unit{font-size:13px;line-height:1.2}
+.po-ctl .link{padding:6px 2px;font-size:13.5px}
+.po-bar{position:fixed;left:0;right:0;bottom:calc(63px + env(safe-area-inset-bottom,0px));z-index:25;background:var(--surface);border-top:2px solid var(--marker)}
+.po-bar-in{display:grid;gap:8px;padding-top:8px;padding-bottom:8px}
+.po-sum{display:flex;gap:8px;min-width:0;margin:0}
+.po-sum b{flex:none}
+.po-sum span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--muted)}
+.po-acts{display:flex;gap:8px}
+.po-acts .btn{flex:1 1 0}
+html:has(.po-bar){scroll-padding-bottom:calc(200px + env(safe-area-inset-bottom,0px))}
+body:has(.po-bar) .view{padding-bottom:calc(200px + env(safe-area-inset-bottom,0px))}
+body:has(.po-bar) .toast{bottom:calc(184px + env(safe-area-inset-bottom,0px))}

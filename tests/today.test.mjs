@@ -4,7 +4,7 @@
 // and Order at the top, that block, one line for what's left from earlier that opens to the items, one line for an
 // earlier shift's notes, and nothing else: no later block, no job from the assignment sheet, and nothing of the
 // sidework plan. Also the quick view's next check, and the role in More. run-all runs it in three time zones. Ticks
-// changing the counts in place, and Order landing in the search box, are in now-phone.py (real Chrome).
+// changing the counts in place, and ordering from the pad, are in now-phone.py (real Chrome).
 import path from 'node:path';
 import { makePhone, outDir, checker } from './lib/phone.mjs';
 import { fullPhone } from './lib/fixtures.mjs';
@@ -193,11 +193,11 @@ S.shift.held = [{ key: '2026-01-18|PM', notes: [{ id: 'h', t: '20:00', tag: 'nex
 v = view(); check(/<button class="nc-held" data-act="notes" data-seg="earlier">Notes from PM · [^<]*18[^<]* not sent yet<\/button>$/.test(v), 'an earlier shift’s notes that never went out: one line, last on the screen');
 S.shift.held.push({ key: '2026-01-19|AM', notes: [{ id: 'h2', t: '09:00', tag: 'next', text: 'w' }], f: {}, sentAt: null });
 check(/Notes from 2 earlier shifts not sent yet/.test(view()), '…and still one line for two shifts'); S.shift.held = [];
-orderList().forEach((o) => setFlag(o.l.id, false)); check(/<b>Order<\/b><span class="na-l">Mark an item</.test(view()), 'an empty order list: Mark an item');
-app.route = { tab: 'now', sub: '', id: '' }; await go('#count'); act('inv-filter', { id: 'flag' }); app.inputs.some((fn) => fn(fake({ search: 'inv' }, { value: 'zzz' }), { type: 'input' }));
+orderList().forEach((o) => setFlag(o.l.id, false)); check(/<b>Order<\/b><span class="na-l">Start a list</.test(view()), 'an empty order list: Start a list');
+app.route = { tab: 'now', sub: '', id: '' }; await go('#count'); app.inputs.some((fn) => fn(fake({ search: 'ord' }, { value: 'zzz' }), { type: 'input' }));
 await go('#now'); focused.length = 0; act('now-order', {}); await new Promise((r) => setTimeout(r, 90)); v = mk('view').innerHTML;
-check(location.hash === '#count' && focused[focused.length - 1] === 'inv-q', 'Order goes to Count, in the search box');
-check(/id="inv-q"[^>]* value=""/.test(v) && /data-act="inv-filter" data-id="all" aria-pressed="true"/.test(v) && (v.match(/data-act="inv-flag"/g) || []).length > 3, '…with an old search and filter cleared, so every line is there to mark');
+check(location.hash === '#count' && /id="po-list"/.test(v) && !focused.includes('ord-q'), 'Order goes to the order pad, without opening the keyboard');
+check(/id="ord-q"[^>]* value=""/.test(v) && /data-act="ord-usual"/.test(v), '…with an old search cleared');
 const inv0 = S.inv; S.inv = { base: null, local: null, sha: null, syncedAt: null };
 v = await go('#now'); check(!/now-order/.test(v) && /data-act="notes"/.test(v), 'no inventory on this phone: no Order button'); S.inv = inv0;
 

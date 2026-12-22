@@ -63,7 +63,7 @@ function setupCard() {
     '<button class="chip" data-act="setup-kind" data-id="inv" aria-pressed="' + (setupKind === 'inv') + '">Counting and ordering</button>' +
     '<button class="chip" data-act="setup-kind" data-id="book" aria-pressed="' + (setupKind === 'book') + '">My full book</button>' +
     '<button class="chip" data-act="setup-kind" data-id="pack" aria-pressed="' + (setupKind === 'pack') + '">The floor pack</button></div>';
-  if (setupKind === 'inv') h += '<p class="hint">You’ll get the Count tab: the order sheet, saved counts and order status, shared with everyone else who orders. Ask whoever set it up for the repo name.</p>' + connForm('inv', true) + keyHelp('inv');
+  if (setupKind === 'inv') h += '<p class="hint">You’ll get the Order tab: the order list, saved counts and order status, shared with everyone else who orders. Ask whoever set it up for the repo name.</p>' + connForm('inv', true) + keyHelp('inv');
   else if (setupKind === 'book') h += '<p class="hint">Connect your private Floor repo to load the book and inventory, and to back up your edits.</p>' + connForm('book', true) + keyHelp('book');
   return h + '</section>';
 }
@@ -100,7 +100,7 @@ function syncCard() {
     h += '<details class="hist"><summary><span class="hdate">' + notes.length + ' merge note' + (notes.length === 1 ? '' : 's') + '</span><span class="hsum">The same thing changed on the phone and on GitHub. The phone’s version was kept unless a note says otherwise.</span></summary><div class="hbody"><ul class="plain-list">' +
       notes.slice().reverse().map((c) => '<li><b>' + esc(c.file) + '</b> ' + esc(c.path.replace(/^\./, '')) + (c.note ? ' · ' + esc(c.note) : '') + ' · ' + esc(ago(c.at)) + '</li>').join('') + '</ul><button class="btn small ghost" data-act="conflicts-clear">Clear notes</button></div></details>';
   }
-  if ((S.conflicts || []).some((c) => c.review)) h += '<p class="note"><button class="link inline" data-act="go" data-id="#count">Inventory changes clashed. Review them on the Count tab.</button></p>';
+  if ((S.conflicts || []).some((c) => c.review)) h += '<p class="note"><button class="link inline" data-act="go" data-id="#count">Inventory changes clashed. Review them on the Order tab.</button></p>';
   return h + '</section>';
 }
 
@@ -342,7 +342,7 @@ async function doSync() {
     const nice = (a) => a.map((f) => F[f] || f).join(', ');
     if (r.pulled.length) parts.push('got updates to ' + nice(r.pulled));
     if (r.pushed.length) parts.push('saved ' + nice(r.pushed) + ' to GitHub');
-    if (r.review) parts.push(r.review + ' clash' + (r.review === 1 ? '' : 'es') + ' to review on the Count tab');
+    if (r.review) parts.push(r.review + ' clash' + (r.review === 1 ? '' : 'es') + ' to review on the Order tab');
     if (r.readOnly.length) parts.push(r.readOnly.map((w) => ({ inv: 'inventory', train: 'the training repo', book: 'the book' })[w] || w).join(' and ') + (r.readOnly.length === 1 ? ' is' : ' are') + ' view only for this key');
     if (r.conflicts - r.review > 0) parts.push((r.conflicts - r.review) + ' merge note' + (r.conflicts - r.review === 1 ? '' : 's'));
     lastResult = parts.length ? 'Synced: ' + parts.join('; ') + '.' : 'Synced. Everything already matched.';

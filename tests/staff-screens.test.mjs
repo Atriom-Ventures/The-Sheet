@@ -99,7 +99,7 @@ async function crawl(app, ui, start, see) {
 }
 /* The screens a staff phone has, from what's in its pack. */
 function staffRoutes(S) {
-  const r = ['#now', '#book', '#book/day', '#book/day/jobs', '#book/day/checklists', '#book/sidework', '#book/sidework/checklists', '#book/sidework/plan', '#book/howto', '#book/maps', '#book/packet', '#book/allergens', '#book/allergens/preview', '#more', '#count', '#lead', '#quick'];
+  const r = ['#now', '#book', '#book/day', '#book/day/jobs', '#book/day/checklists', '#book/sidework', '#book/sidework/checklists', '#book/sidework/plan', '#book/howto', '#book/maps', '#book/packet', '#book/allergens', '#book/allergens/preview', '#more', '#count', '#count/stock', '#lead', '#quick'];
   (S.book.local.lists || []).forEach((l) => r.push('#book/list/' + l.id));
   const v = ((S.plans.local || {}).versions || [])[0];
   if (v) (v.rooms || []).forEach((rm) => r.push('#book/map/' + v.id + '/' + rm.id));
@@ -129,7 +129,7 @@ if (MODE === 'staff') {
   console.log('\n2. Tabs and routes: Now, Book and More');
   check(page.tabs().join() === 'now,book,more', 'the tabs are Now, Book and More (' + page.tabs().join(', ') + ')');
   check(page.tabOn() === 'now' && /aria-current="page"/.test(page.nav()) && (page.nav().match(/aria-current="page"/g) || []).length === 1, 'Now is lit, once, with aria-current');
-  for (const h of ['#count', '#count/order', '#count/items', '#lead', '#lead/crew', '#lead/asks', '#quick', '#now/note']) {
+  for (const h of ['#count', '#count/stock', '#count/order', '#count/items', '#lead', '#lead/crew', '#lead/asks', '#quick', '#now/note']) {
     await page.go(h);
     check(page.tabOn() === 'now' && /<h1 class="sr" id="screen-h" tabindex="-1">Now<\/h1>/.test(view()) && /Today’s jobs/.test(view()) && !ui.isSheetOpen(), h.padEnd(13) + ' lands on Now');
   }

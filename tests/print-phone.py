@@ -55,7 +55,7 @@ try:
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' and 'api.github.com' not in m.text and 'ERR_FAILED' not in m.text else None)
         page.route('https://api.github.com/**', lambda r: r.abort())
         page.goto(base + 'manifest.webmanifest'); page.evaluate(PUT, seed)
-        page.goto(base + 'index.html#count'); page.wait_for_selector('[data-act="print"][data-kind="count"]')
+        page.goto(base + 'index.html#count/stock'); page.wait_for_selector('[data-act="print"][data-kind="count"]')
         page.evaluate(PHONE_PRINT)
 
         print('\n1. The count sheet, printed the way a phone prints')

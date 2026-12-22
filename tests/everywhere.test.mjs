@@ -19,7 +19,7 @@ const MARK = '<u>MARK</u>';
 if (!MODE) {
   const T = checker();
   const me = fileURLToPath(import.meta.url);
-  for (const [mode, what, least] of [['text', 'every word', 400], ['all', 'every id, number, unit and date too', 150], ['staff-text', 'every word, in a floor pack on a staff phone', 1500], ['staff-all', 'every id, number, unit and date too, in a floor pack on a staff phone', 1200]]) {
+  for (const [mode, what, least] of [['text', 'every word', 400], ['all', 'every id, number, unit and date too', 150], ['staff-text', 'every word, in a floor pack on a staff phone', 1500], ['staff-all', 'every id, number, unit and date too, in a floor pack on a staff phone', 700]]) {
     const r = spawnSync(process.execPath, [me, mode], { encoding: 'utf8' });
     let out = null; try { out = JSON.parse(r.stdout.slice(r.stdout.indexOf('{"mode"'))); } catch (e) { /* reported below */ }
     console.log('\nMarkup in ' + what);
@@ -128,29 +128,22 @@ if (!MODE) {
     await go('#now');
     const isStaff = sy.appMode() === 'staff', hasPack = !!(S.menu.local && S.packet.local && S.book.local);
     const Pl = S.plans.local || { versions: [] }, vv = (Pl.versions || [])[0];
-    const routes = ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/msgs', '#lead/wins', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan', '#book/packet'];
+    const routes = ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/msgs', '#lead/wins', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#book/day/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan', '#book/packet'];
     if (vv && Array.isArray(vv.rooms)) vv.rooms.forEach((r) => { if (r && typeof r.id === 'string') routes.push('#book/map/' + vv.id + '/' + r.id); });
     (K().cards || []).forEach((c) => { if (c && typeof c.id === 'string') routes.push('#book/packet/' + c.id, '#book/packet/' + c.id + '/pages'); });
     (B().lists || []).forEach((l) => routes.push('#book/list/' + l.id));
     for (const h of routes) { await go(h); view(h + ' (staff)'); }
     setSetup(true); // it can't, on a staff phone: the screens draw as in daily mode
     for (const h of routes) { await go(h); view(h + ' (staff, setup mode asked for)'); }
-    // Now for each position picked, with Everyone else open and the picked tasks ticked, and the Floor pack's own screens.
-    for (const p of (S.side.local.positions || [])) {
-      await go('#now'); try { app.acts['pick-pos'](fake({ id: p.id })); app.acts['now-fold'](fake({ id: 'others' })); } catch (e) { /* soaked id */ }
-      app.renderView(); view('now, ' + p.id + ' picked (staff)');
-      (S.side.local.tasks || []).slice(0, 3).forEach((t) => { try { app.acts['tick'](fake({ id: 'sw:' + t.id })); } catch (e) { /* soaked */ } });
-      app.renderView(); view('now, ' + p.id + ' ticked (staff)');
-    }
-    try { app.acts['pick-pos'](fake({ id: '' })); } catch (e) { /* none */ }
+    // Now with the other shift's jobs open and every job ticked, and the Floor pack's own screens.
+    await go('#now'); try { app.acts['now-fold'](fake({ id: 'jobs-pm' })); app.acts['now-fold'](fake({ id: 'jobs-am' })); } catch (e) { /* only one shift's jobs */ }
+    (B().assignments || []).forEach((a) => { try { app.acts['tick'](fake({ id: a.id })); } catch (e) { /* soaked */ } });
+    app.renderView(); view('now, folds and ticks (staff)');
     await go('#more'); view('more (staff)');
     await go('#book/howto'); (B().cards || []).forEach((c) => sheet('open-card', { id: c.id }));
-    await go('#book/sidework'); (S.side.local.tasks || []).forEach((t) => sheet('sw-how', { id: t.id }));
     await go('#book/allergens'); (S.menu.local.rows || []).forEach((r) => sheet('c3-row', { id: r.id }));
     const pages = await import(path.join(dir, 'js/card3pages.js'));
     scan('card pages (staff)', pages.allPages(S.menu.local));
-    S.day.ticks = (S.side.local.tasks || []).slice(0, 2).map((t) => 'sw:' + t.id);
-    await go('#now'); view('now with ticks (staff)');
     for (const kind of ['book', 'maps', 'card3', 'cards', 'sheet', 'swcards', 'packet', 'pcard']) {
       mk('print-root').innerHTML = '';
       try { app.acts['print'](fake({ kind, id: (K().cards[0] || {}).id || '' })); scan('print sheet ' + kind + ' (staff)', mk('sheet-root').innerHTML); app.acts['print-go'](fake({ kind, id: (K().cards[0] || {}).id || '' })); } catch (e) { /* nothing of that kind to print */ }
@@ -161,7 +154,7 @@ if (!MODE) {
   }
   const P = S.plans.local, v0 = P.versions[0], M = S.menu.local, inv = S.inv.local;
 
-  const routes = ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/map/' + v0.id + '/' + v0.rooms[0].id, '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan'];
+  const routes = ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#book/day/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/map/' + v0.id + '/' + v0.rooms[0].id, '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan'];
   (K().cards || []).forEach((c) => { if (c && typeof c.id === 'string') routes.push('#book/packet/' + c.id, '#book/packet/' + c.id + '/pages'); });
   routes.push('#book/packet');
   (B().lists || []).forEach((l) => routes.push('#book/list/' + l.id));
@@ -174,7 +167,7 @@ if (!MODE) {
     const st = await fpk.startPreview();
     if (st && st.ok !== false && fpk.previewing()) {
       previewed = true;
-      for (const p of (S.side.local.positions || [])) { await go('#now'); try { app.acts['pick-pos'](fake({ id: p.id })); app.acts['now-fold'](fake({ id: 'others' })); } catch (e) { /* soaked id */ } app.renderView(); view('now, ' + p.id + ' picked (preview)'); }
+      await go('#now'); try { app.acts['now-fold'](fake({ id: 'jobs-pm' })); } catch (e) { /* none */ } app.renderView(); view('now, a fold (preview)');
       for (const h of routes) { await go(h); view(h + ' (preview)'); }
       view('preview, ' + sy2.appMode());
       fpk.endPreview(); app.renderView();
@@ -223,9 +216,8 @@ if (!MODE) {
   (B().cards || []).forEach((c) => { sheet('open-card', { id: c.id }); sheet('card-edit', { id: c.id }); });
   setSetup(false); (B().cards || []).forEach((c) => sheet('open-card', { id: c.id })); setSetup(true);
   (S.state.local.follow || []).forEach((f) => { sheet('ask-edit', { id: f.id }); sheet('ask-answer', { id: f.id }); });
-  // Sidework: every editor and How sheet; Now for each role and for none, with everyone on the Floor board
-  // given a position (so the names come from the board) and a couple of ticks; the Floor panel; Plan a day
-  // with nobody off; an undo.
+  // Sidework (setup mode): every editor and How sheet; Plan a day with nobody off; an undo. And Now for each role and
+  // for none, at a time with things left from earlier (the line open), with an any-time check and a couple of ticks.
   {
     const Wd = S.side.local;
     await go('#book/sidework');
@@ -234,12 +226,18 @@ if (!MODE) {
     (Wd.positions || []).forEach((p) => { sheet('sw-pos-edit', { id: p.id }); sheet('sw-blank', { what: 'position', id: p.id }); });
     (Wd.lineups || []).forEach((l) => sheet('sw-lu', { id: l.id }));
     sheet('sw-task', { proc: (Wd.procedures[0] || {}).id }); sheet('sw-lu', { new: '1' });
-    S.floor.people.forEach((p, i) => { p.pos = (Wd.positions[i] || {}).id; });
-    S.day.ticks = (Wd.tasks || []).slice(0, 2).map((t) => 'sw:' + t.id).concat((B().tasks || []).slice(0, 2).map((t) => t.id));
-    const role0 = S.settings.role;
-    for (const role of (B().roles || []).map((r) => r.id).concat([''])) { S.settings.role = role; await go('#now'); view('now, role ' + role); app.acts['tick'](fake({ id: S.day.ticks[0] })); view('now, after a tick'); }
-    S.settings.role = role0;
-    await go('#lead/floor'); view('floor, with positions');
+    S.day.ticks = (B().tasks || []).slice(0, 2).map((t) => t.id);
+    const role0 = S.settings.role, D0 = Date, late = new D0(); late.setHours(20, 45, 0, 0);
+    B().tasks.push(Object.assign({}, B().tasks.find((t) => t.block), { id: 'any-time', block: 'no-such-block' }));
+    globalThis.Date = class extends D0 { constructor(...a) { if (a.length) super(...a); else super(late.getTime()); } static now() { return late.getTime(); } };
+    for (const role of (B().roles || []).map((r) => r.id).concat([''])) {
+      S.settings.role = role; await go('#more'); await go('#now'); view('now, role ' + role);
+      try { app.acts['now-fold'](fake({ id: 'left' })); } catch (e) { /* nothing left */ } app.renderView(); view('now, what’s left from earlier, open');
+      app.acts['tick'](fake({ id: S.day.ticks[0] })); app.renderView(); view('now, after a tick');
+      await go('#quick'); view('quick view, role ' + role);
+    }
+    globalThis.Date = D0; B().tasks.pop(); S.settings.role = role0;
+    await go('#lead/floor'); view('crew');
     for (const id of ['tasks', 'setup', 'plan']) { await go('#book/sidework' + (id === 'tasks' ? '' : '/' + id)); view('sidework ' + id + ' (setup mode)'); }
     try { app.acts['sw-reorder'](fake({ id: (Wd.procedures[0] || {}).id })); app.renderView(); view('sidework, reordering'); } catch (e) { /* soaked id */ }
     try { sheet('sw-task', { id: Wd.tasks[0].id }); app.acts['sw-del'](fake({})); app.acts['sw-del'](Object.assign(fake({}), { dataset: { armed: '1' } })); app.renderView(); view('sidework, undo after a delete'); } catch (e) { /* soaked id */ }
@@ -285,7 +283,7 @@ if (!MODE) {
   await go('#lead'); await go('#now'); view('now, with earlier notes waiting');
   // Printouts: what goes into the print area for each kind.
   const swDay = '1|' + (S.side.local.positions || []).map((p) => p.id).join(',');
-  const swDayT = swDay + '|' + (S.side.local.positions || []).map(() => '07:00-14:00' + MARK).join(','); // the Floor's sheet, with today's times
+  const swDayT = swDay + '|' + (S.side.local.positions || []).map(() => '07:00-14:00' + MARK).join(','); // one logged by Crew before 1.23, with that day's times
   for (const kind of ['book', 'count', 'maps', 'card3', 'cards', 'sheet', 'swcards', 'swcard', 'swday', 'packet', 'pcard']) {
     for (const id of [v0.id, (B().cards[0] || {}).id, (S.side.local.procedures[3] || {}).id, swDay, swDayT, (K().cards[0] || {}).id, (K().cards[1] || {}).id]) {
       mk('print-root').innerHTML = '';

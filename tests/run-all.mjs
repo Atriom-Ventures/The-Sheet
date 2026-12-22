@@ -30,7 +30,7 @@ for (const tz of ZONES) step('Order log, ' + tz, node, [path.join(HERE, 'orderlo
 for (const tz of ZONES) step('Sidework, ' + tz, node, [path.join(HERE, 'sidework.test.mjs')], { env: { TZ: tz } });
 for (const tz of ZONES) step('Sidework screens, ' + tz, node, [path.join(HERE, 'sidework-screens.test.mjs')], { env: { TZ: tz } });
 for (const tz of ZONES) step('Book, Lead and More, ' + tz, node, [path.join(HERE, 'book-lead-more.test.mjs')], { env: { TZ: tz } });
-for (const tz of ZONES) step('Now: today’s sidework, ' + tz, node, [path.join(HERE, 'today.test.mjs')], { env: { TZ: tz } });
+for (const tz of ZONES) step('Now: the block that’s on, ' + tz, node, [path.join(HERE, 'today.test.mjs')], { env: { TZ: tz } });
 for (const tz of ZONES) step('Training packet, ' + tz, node, [path.join(HERE, 'packet.test.mjs')], { env: { TZ: tz } });
 for (const tz of ZONES) step('Packet screens, ' + tz, node, [path.join(HERE, 'packet-screens.test.mjs')], { env: { TZ: tz } });
 for (const tz of ZONES) step('Floor pack, ' + tz, node, [path.join(HERE, 'floorpack.test.mjs')], { env: { TZ: tz } });
@@ -47,6 +47,7 @@ step('Packet fits Letter (real browser)', 'python3', [path.join(HERE, 'packet-fi
 step('Printing the way a phone does (real browser)', 'python3', [path.join(HERE, 'print-phone.py')]);
 step('Setup mode: Done over a sheet (real browser)', 'python3', [path.join(HERE, 'setup-mode.py')]);
 step('Floor pack at a phone’s width (real browser)', 'python3', [path.join(HERE, 'staff-phone.py')]);
+step('Now at a phone’s width, and taps after typing (real browser)', 'python3', [path.join(HERE, 'now-phone.py')]);
 step('Book, Lead and More at a phone’s width (real browser)', 'python3', [path.join(HERE, 'book-lead-more.py')]);
 step('Every screen draws', node, [path.join(HERE, 'shell.test.mjs')]);
 step('Markup in every shared value, on every screen', node, [path.join(HERE, 'everywhere.test.mjs')]);

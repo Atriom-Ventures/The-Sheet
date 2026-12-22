@@ -45,7 +45,7 @@ globalThis.fetch = async () => { throw new TypeError('offline'); };
 const name = { full: 'F', inv: 'I', none: 'N', printed: 'LinkP', lists: 'LinkL', staff: 'S', preview: 'V' }[mode];
 const dir = makePhone(name, outDir());
 // An old link the app is opened with: a bookmark, a link in a note, or a link tapped in another app.
-const LINK = { printed: ['#lead/printed', '#more/printed', 'printed-copies', 'More’s Printed copies'], lists: ['#book/lists', '#book/sidework/checklists', 'sw-checklists', 'the checklists at the end of Sidework'] }[mode];
+const LINK = { printed: ['#lead/printed', '#more/printed', 'printed-copies', 'More’s Printed copies'], lists: ['#book/lists', '#book/day/checklists', '', 'Day → Checklists', '#book/list/opening'] }[mode]; // from, to, the part it scrolls to (or none), what that is, and something else on the screen
 let packText = '';
 if (mode === 'staff') {
   // A lead's phone makes the pack; the phone being tested opens it.
@@ -71,8 +71,8 @@ if (mode === 'staff') { await (await import(path.join(dir, 'js/views/more.js')))
 if (mode === 'preview') { T.check(!!(await (await import(path.join(dir, 'js/floorpack.js'))).startPreview()).ok, 'See it as staff starts'); location.hash = '#now'; await wait(60); }
 if (LINK) {
   const v = mk('view').innerHTML;
-  T.check(location.hash === LINK[1] && v.includes('id="' + LINK[2] + '"') && !/Something went wrong/.test(v), 'opened at ' + LINK[0] + ': the address is now ' + location.hash + ', and the screen has ' + LINK[3]);
-  T.check(mk(LINK[2]).scrolled >= 1, '…and it scrolls there, as it does when the link is tapped in the app');
+  T.check(location.hash === LINK[1] && v.includes(LINK[2] ? 'id="' + LINK[2] + '"' : LINK[4]) && !/Something went wrong/.test(v), 'opened at ' + LINK[0] + ': the address is now ' + location.hash + ', and the screen has ' + LINK[3]);
+  if (LINK[2]) T.check(mk(LINK[2]).scrolled >= 1, '…and it scrolls there, as it does when the link is tapped in the app');
   console.error = origErr;
   T.check(!errors.length, 'no console errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
   T.done();
@@ -80,7 +80,7 @@ if (LINK) {
 T.check(appMode() === (mode === 'preview' ? 'staff' : mode), 'mode is ' + appMode());
 const tabs = (mk('nav-in').innerHTML.match(/data-id="(\w+)"/g) || []).map((x) => x.slice(9, -1));
 T.check(mode === 'inv' ? tabs.join() === 'count,more' : mode === 'staff' || mode === 'preview' ? tabs.join() === 'now,book,more' : tabs.length === 5, 'tabs: ' + tabs.join(', '));
-for (const h of ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/map/v-now/r-main', '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan', '#book/packet', '#book/packet/k-start', '#book/packet/k-when', '#book/packet/k-when/pages', '#book/packet/k-start/pages', '#book/packet/not-a-card', '#book/packet/not-a-card/pages']) {
+for (const h of ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#book/day/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/map/v-now/r-main', '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan', '#book/packet', '#book/packet/k-start', '#book/packet/k-when', '#book/packet/k-when/pages', '#book/packet/k-start/pages', '#book/packet/not-a-card', '#book/packet/not-a-card/pages']) {
   location.hash = h;
   await new Promise((r) => setTimeout(r, 10));
   const v = mk('view').innerHTML;
@@ -94,7 +94,7 @@ if (mode === 'staff' || mode === 'preview') {
   for (const [h, tab] of [['#count', 'now'], ['#count/order', 'now'], ['#lead', 'now'], ['#lead/crew', 'now'], ['#quick', 'now'], ['#now', 'now'], ['#book', 'book'], ['#book/packet', 'book'], ['#book/maps', 'book'], ['#more', 'more']]) {
     location.hash = h; await wait(10);
     const on = (/class="nav-b on"[^>]*data-id="(\w+)"/.exec(mk('nav-in').innerHTML) || [])[1];
-    T.check(on === tab && (tab !== 'now' || /Your sidework/.test(mk('view').innerHTML)), h.padEnd(13) + ' lights ' + tab + (tab === 'now' ? ' and draws Now' : ''));
+    T.check(on === tab && (tab !== 'now' || /Today’s jobs/.test(mk('view').innerHTML)), h.padEnd(13) + ' lights ' + tab + (tab === 'now' ? ' and draws Now' : ''));
   }
   T.check(mode === 'preview' ? /id="preview-bar"/.test(mk('setup-root').innerHTML) && /data-act="preview-done"/.test(mk('setup-root').innerHTML) : mk('setup-root').innerHTML === '', mode === 'preview' ? 'the preview’s bar, with Done, is under the header' : 'a staff phone has no bar');
   T.check(!/data-id="(count|lead)"/.test(mk('nav-in').innerHTML), 'no Count or Lead tab');
@@ -103,7 +103,7 @@ if (mode === 'inv') T.check(!/data-id="(now|book|lead)"/.test(mk('nav-in').inner
 if (mode === 'full') {
   location.hash = '#lead'; location.hash = '#now'; await new Promise((r) => setTimeout(r, 10));
   const nv = mk('view').innerHTML;
-  T.check(/<h2 class="sec-h">Today’s sidework<\/h2>/.test(nv) && /data-act="now-fold"/.test(nv) && /id="notes-card"/.test(nv) && !/class="hero"|data-act="blk"/.test(nv), '#now draws today’s sidework as one checklist, with the shift-notes line (since 1.18)');
+  T.check(/data-act="notes"/.test(nv) && /data-act="now-order"/.test(nv) && (nv.match(/class="now-blk"/g) || []).length === 1 && !/class="hero"|Today’s sidework|data-act="sw-/.test(nv), '#now draws Note, Order and the one time block that’s on (since 1.23)');
   for (const [h, want] of [['#book/packet', /data-act="pk-open" data-id="k-when"/], ['#book/packet/k-when', /data-panel="4"/], ['#book/packet/k-when/pages', /class="pk-frame/], ['#book/packet/not-a-card', /data-act="go" data-id="#book\/packet"/]]) {
     location.hash = h; await new Promise((r) => setTimeout(r, 10));
     T.check(mk('view').innerHTML.includes('>Book: Packet</h1>') && want.test(mk('view').innerHTML) && / · The Sheet$/.test(document.title) && document.title.startsWith('Book: Packet'), h.padEnd(30) + ' draws the packet, under its own heading');

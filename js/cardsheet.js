@@ -22,9 +22,10 @@ export function cardBody(c) {
   if (c.updated) h += '<p class="hint mono">Updated ' + esc(c.updated) + '</p>';
   return h;
 }
+/* Where a card is linked from. Not from a draft list: nobody works from one, and a retired list is one. */
 function usedBy(id) {
   const out = new Set();
-  B().tasks.filter((t) => t.card === id).forEach((t) => { const l = B().lists.find((x) => x.id === t.list); if (l) out.add(l.short || l.name); });
+  B().tasks.filter((t) => t.card === id).forEach((t) => { const l = B().lists.find((x) => x.id === t.list); if (l && !l.draft) out.add(l.short || l.name); });
   if (B().assignments.some((a) => a.card === id)) out.add('Assignment sheet');
   if (B().training.some((a) => a.card === id)) out.add('Training');
   return Array.from(out);

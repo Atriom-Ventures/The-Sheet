@@ -1,12 +1,12 @@
 # Notes for coding agents
 
-The house rules are in `CLAUDE.md`. They apply to every agent, not only Claude: read it first, then `README.md` and `tests/README.md` (what each test checks). This file adds what an agent needs for a UI polish pass, the usual job handed to any agent. The file names below are as of 1.22.1; if the code has moved on, go by the code.
+The house rules are in `CLAUDE.md`. They apply to every agent, not only Claude: read it first, then `README.md` and `tests/README.md` (what each test checks). This file adds what an agent needs for a UI polish pass, the usual job handed to any agent. The file names below are as of 1.23.0; if the code has moved on, go by the code.
 
 ## What this is
 
 The Sheet is a phone web app (an offline PWA) a lead server uses to run dining-room shifts:
 
-- **Now:** today's sidework checklist.
+- **Now:** a note, an order, and the checks for the time block that's on.
 - **Book:** a reference library.
 - **Count:** counting and ordering stock.
 - **Lead:** the lead's tools.
@@ -71,8 +71,9 @@ It's plain HTML, CSS and ES modules, with no build step and no dependencies. Thi
   - Daily mode records the day.
   - Setup mode holds every editor: one switch in More → Setup mode, with a bar and Done.
   - Daily screens get no boxes, dropdowns or toggles to fiddle with.
-- **No warnings about unassigned work.** No Late, Soon, Needs someone or similar labels. The only tag on Now is Always. An overdue break on Lead → Crew is the one red.
-- **Now is today's sidework as one checklist,** in groups by time. Only one group at a time says Now.
+- **No warnings about unassigned work.** No Late, Soon, Needs someone or similar labels. Now has no tags at all. An overdue break on Lead → Crew is the one red.
+- **Now shows one time block.** Note and Order on top, then the block that's on with the lead's own checks, then one line for whatever is left from earlier. No later blocks, and no jobs.
+- **The assignment sheet decides sidework.** Its typed copy is Book → Day → Jobs. The sidework plan is parked in setup mode, whole: don't bring any of it back to a daily screen, and don't delete it.
 - **The look's identity is "the pass":**
   - a dark heat-lamp panel for what's happening now
   - quiet ticket-rail lists below
@@ -87,7 +88,7 @@ It's plain HTML, CSS and ES modules, with no build step and no dependencies. Thi
   - Day → Jobs, never Sheet
   - Sign-offs, Follow-ups and Wins
   - Setup mode and daily mode
-  - Floor pack, See it as staff, I'm on today and Everyone else
+  - Floor pack and See it as staff
 
   Floor, Inventory and Training are the three connections.
 
@@ -95,7 +96,7 @@ It's plain HTML, CSS and ES modules, with no build step and no dependencies. Thi
 
 - **Widths:** phones 360 to 412px wide, and the tests use 384px.
   - Nothing scrolls sideways at 384px.
-  - Book's five sections fit on one row.
+  - Book's four sections fit on one row, and so do the five in setup mode.
   - Lead's five sections wrap to two rows.
 - **A Galaxy Z Flip's cover screen** (about 520×560 or smaller) shows the quick view, big tiles, on a full phone only.
 - **Safari on iPhone.** Watch fixed elements, safe areas and tap zoom.
@@ -118,18 +119,17 @@ It's plain HTML, CSS and ES modules, with no build step and no dependencies. Thi
 
 ## Folding (when groups open and close)
 
-This is behavior, not look, and it's where past bugs have been. Mitch decided these rules for Now:
+This is behavior, not look, and it's where past bugs have been. The rules for Now:
 
-- The group running now is open. Between procedures, so is the next one.
-- Earlier groups stay open while they have unticked items, with no red, then fold.
-- Later groups are folded and say "N to do". As needed is folded.
-- A tick, a sync or the once-a-minute redraw never folds or opens a group. A fold the person makes holds while the group's state holds.
+- On a lead's phone one thing folds: the line for what's left from earlier. It starts folded, and only a tap opens it.
+- An item ticked there stays where it is until the line is folded or Now is opened again, so nothing moves under a thumb.
+- On a staff phone each group of jobs folds. The shift that's on and everyone's jobs start open, the other shift's folded.
+- A tick, a sync or the once-a-minute redraw never folds or opens anything. A fold the person makes holds until the day ends (or nothing is left; or, on a staff phone, the shift changes).
 
 **Where the code is:**
 
-- The rule is one line in `js/today.js` (`open`).
-- The memory of folds is `openOf` and `resetNow` in `js/views/now.js`.
-- A staff phone's Everyone else folds in `now.js` too.
+- What's on, and what's left: `today()` in `js/today.js`. A staff phone's groups: `staffNow()` in `js/floorpack.js`.
+- The memory of folds is `openOf`, `kept` and `resetNow` in `js/views/now.js`.
 - Count's sections, More, Lead and the allergen card screen have folds of their own.
 
 **To change one,** Mitch has to name that change. Then:
@@ -151,6 +151,7 @@ Otherwise, write the idea up as a proposal and leave the code alone.
   - `everywhere`: every screen and sheet, drawn with markup in every value.
   - `setup`: taps every button in daily mode, and fails if an editor appears.
   - `shell`: boots all five kinds of phone.
+  - `now-phone.py`: Now at 384px, and taps straight after typing.
   - `book-lead-more.py`: the section rows at 384px.
   - `a11y/markup.py` and `a11y/contrast.py`.
 - **If a test fails, fix your change, not the test.** Change a test only when it checks the exact behavior Mitch asked you to change, and say so.

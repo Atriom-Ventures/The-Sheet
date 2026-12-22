@@ -149,6 +149,18 @@ export function countSummary() {
   return '<button class="glance-b" data-act="go" data-id="#count/order"><span class="g-k">' + ICON.count + ' Count</span><span class="g-v">' + p.counted + '/' + p.total + (p.flagged ? ' · <b>' + p.flagged + ' to order</b>' : '') + '</span></button>';
 }
 
+/* Now's Order button: every line, with an empty search box ready to type in, so marking one item is a few letters and
+   a tap. The box goes to the top of the screen, so what it finds starts above the keyboard. The wait is for the
+   screen to be drawn. */
+export function findToOrder() {
+  q = ''; filter = 'all';
+  app.go('#count');
+  setTimeout(() => {
+    const el = app.route.tab === 'count' && $('#inv-q'); if (!el) return;
+    try { el.scrollIntoView({ block: 'start' }); el.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+  }, 60);
+}
+
 /* ---------- access ----------
    What this phone may do with the shared inventory comes from GitHub (see sync.js). View only:
    counting and copying the order still work, but nothing is saved to the shared copy. */
@@ -458,6 +470,20 @@ function showIn(inp, val) {
   if (document.activeElement !== inp) inp.value = val == null ? '' : fmtNum(val);
   inp.classList.remove('bad'); inp.removeAttribute('aria-invalid');
 }
+/* A count in its own boxes: one, or cases and loose. */
+function showCount(line, pid) {
+  const v = S.count.counts[pid], p = line.products.find((x) => x.id === pid);
+  if (p && perCaseOf(p)) { const s = v == null ? null : splitParts(line, p, v); showIn(document.getElementById('qc-' + pid), s && s.cases); showIn(document.getElementById('ql-' + pid), s && s.loose); }
+  else showIn(document.getElementById('q-' + pid), v);
+}
+/* Done typing in a box. Its number shows at once. The rest of the card waits until the tap that left the box is over:
+   it can grow by a line, and a button that slides out from under the finger halfway through a tap never gets it, so a
+   + on the next row would be lost. A tap on a phone is one task, so the next task is late enough. */
+function leftBox(pid) {
+  const line = findLineOfProduct(pid); if (!line) return;
+  showCount(line, pid);
+  setTimeout(() => refreshProduct(pid), 0);
+}
 function refreshProduct(pid) {
   const line = findLineOfProduct(pid); if (!line) return;
   const cardEl = document.getElementById('L-' + line.id);
@@ -467,8 +493,7 @@ function refreshProduct(pid) {
     const head = document.getElementById('LH-' + line.id); if (head) head.innerHTML = lineHead(line, st, +head.dataset.lv || 4);
     const amt = document.getElementById('LA-' + line.id); if (amt) amt.innerHTML = amountsHTML(line, totals({ live: roomNow() }), roomNow());
     const v = S.count.counts[pid], p = line.products.find((x) => x.id === pid);
-    if (p && perCaseOf(p)) { const s = v == null ? null : splitParts(line, p, v); showIn(document.getElementById('qc-' + pid), s && s.cases); showIn(document.getElementById('ql-' + pid), s && s.loose); }
-    else showIn(document.getElementById('q-' + pid), v);
+    showCount(line, pid);
     const row = document.getElementById('P-' + pid); if (row) { row.classList.toggle('done', v != null); const s = row.querySelector('.seen'); if (s && v != null) s.remove(); }
     const qk = document.getElementById('QK-' + pid); if (qk && p) qk.innerHTML = quick(line, p);
   }
@@ -1082,14 +1107,16 @@ function openHow(id) {
 export function flushEdits() { saveItemField.flush(); }
 
 export function onInput(el, ev) {
-  if (el.dataset.search === 'inv') { q = el.value; const list = $('#inv-list'); if (list) list.innerHTML = countList(); return true; }
+  // The search box. Leaving it fires a change with nothing new in it, and that comes in the middle of the tap that left
+  // it: redrawing the list then would take the button out from under the finger, and the tap would do nothing.
+  if (el.dataset.search === 'inv') { if (el.value === q) return true; q = el.value; const list = $('#inv-list'); if (list) list.innerHTML = countList(); return true; }
   if (el.dataset.qty) {
     if (ev.type !== 'change' && ev.type !== 'input') return true;
     const v = parseQty(el.value);
     if (Number.isNaN(v)) { el.classList.add('bad'); el.setAttribute('aria-invalid', 'true'); if (ev.type === 'change') toast(NUM_HELP); return true; }
     el.classList.remove('bad'); el.removeAttribute('aria-invalid');
     putCount(el.dataset.qty, v);
-    if (ev.type === 'change') refreshProduct(el.dataset.qty);
+    if (ev.type === 'change') leftBox(el.dataset.qty);
     return true;
   }
   if (el.dataset.oline) {
@@ -1130,7 +1157,7 @@ export function onInput(el, ev) {
     // Emptying a box never makes a count of zero: with nothing left in the other box either, it's not counted.
     if (typed == null && !other) putCount(pid, null);
     else putCount(pid, fromSplit(l, p, part === 'c' ? (typed || 0) : (other || 0), part === 'l' ? (typed || 0) : (other || 0)));
-    if (ev.type === 'change') refreshProduct(pid);
+    if (ev.type === 'change') leftBox(pid);
     return true;
   }
   if (el.dataset.pref && ev.type === 'change') { const l = findLineOfProduct(el.dataset.pref); if (l) { editLine(l.id, (x) => { x.products.forEach((p) => { if (p.id === el.dataset.pref) p.pref = true; else delete p.pref; }); }); redrawItem(l.id); toast('Marked to order.'); } return true; }

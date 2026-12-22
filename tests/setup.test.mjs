@@ -204,7 +204,7 @@ function actsIn(html) {
 }
 const books = () => S.book.local, W = () => S.side.local, P = () => S.plans.local, Mn = () => S.menu.local, K = () => S.packet.local;
 function routesOf() {
-  const r = ['#now', '#book', '#book/lists', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan', '#book/packet'];
+  const r = ['#now', '#book', '#book/lists', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#book/day/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan', '#book/packet'];
   if (S.book.local) (books().lists || []).forEach((l) => r.push('#book/list/' + l.id));
   if (S.plans.local) (P().versions || []).forEach((v) => (v.rooms || []).forEach((rm) => r.push('#book/map/' + v.id + '/' + rm.id)));
   if (S.packet.local) (K().cards || []).forEach((c) => r.push('#book/packet/' + c.id, '#book/packet/' + c.id + '/pages'));
@@ -666,10 +666,10 @@ if (MODE === 'blanks') {
   await go('#lead');
   const h = view(), rows = actsIn(h).filter((a) => ['book-blank', 'sw-blank', 'pk-blank'].includes(a.act));
   const kinds = new Set(rows.map((a) => a.act === 'book-blank' ? a.data.kind : a.act));
-  check(['card', 'task', 'asg', 'sw-blank', 'pk-blank'].every((k) => kinds.has(k)), 'blanks from cards, checklists, the assignment sheet, sidework and the packet (' + [...kinds].join(', ') + ')');
+  check(['card', 'task', 'asg', 'pk-blank'].every((k) => kinds.has(k)) && !kinds.has('sw-blank'), 'blanks from cards, checklists, the assignment sheet and the packet, and none from the parked sidework plan (' + [...kinds].join(', ') + ')');
   check(setupIn(h).length === 0, 'and none of their rows is a setup-only action');
   console.log('\n2. Tapping one turns setup mode on and opens its editor, with the bar');
-  const EDITOR = { card: 'card-save', task: 'task-save', asg: 'asg-save', 'sw-blank': 'sw-save', 'pk-blank': 'pk-save' };
+  const EDITOR = { card: 'card-save', task: 'task-save', asg: 'asg-save', 'pk-blank': 'pk-save' };
   for (const k of Object.keys(EDITOR)) {
     const a = rows.find((x) => (x.act === 'book-blank' ? x.data.kind : x.act) === k);
     await go('#lead'); M.setSetup(false); await shut();
@@ -678,14 +678,22 @@ if (MODE === 'blanks') {
     act('setup-done'); await wait();
     check(!M.setupOn() && !ui.isSheetOpen(), '   Done closes it and turns setup mode off');
   }
-  console.log('\n3. With a view-only key for the training repo, its blanks don’t start setup mode');
+  console.log('\n3. In setup mode, the sidework plan’s blanks are there too');
+  M.setSetup(true); await go('#lead');
+  const sb = actsIn(view()).find((x) => x.act === 'sw-blank');
+  check(!!sb, 'Follow-ups lists them');
+  act(sb.act, sb.data); await wait();
+  check(ui.isSheetOpen() && hasAct(sheet(), 'sw-save'), '…and a tap opens the task’s editor');
+  act('setup-done'); await wait(); check(!M.setupOn() && !ui.isSheetOpen() && !hasAct(view(), 'sw-blank'), 'Done: the editor closes, and they’re off the list again');
+  console.log('\n4. With a view-only key for the training repo, its blanks don’t open an editor');
   S.settings.perm.train = { push: false };
-  for (const k of ['sw-blank', 'pk-blank']) {
-    const a = rows.find((x) => x.act === k);
-    await go('#lead'); act(a.act, a.data); await wait();
-    check(!M.setupOn() && !hasAct(sheet(), EDITOR[k]), k.replace('-blank', '') + ': setup mode stays off and no editor opens' + (ui.isSheetOpen() ? ' (it shows how it’s done instead)' : ''));
-    await shut();
-  }
+  const pb = rows.find((x) => x.act === 'pk-blank');
+  await go('#lead'); act(pb.act, pb.data); await wait();
+  check(!M.setupOn() && !hasAct(sheet(), 'pk-save'), 'the packet’s: setup mode stays off and no editor opens' + (ui.isSheetOpen() ? ' (it shows how it’s done instead)' : ''));
+  await shut();
+  M.setSetup(true); await go('#lead'); act(sb.act, sb.data); await wait();
+  check(ui.isSheetOpen() && !hasAct(sheet(), 'sw-save') && !hasAct(sheet(), 'sw-task'), 'the plan’s, in setup mode: the task’s How sheet, with no Edit');
+  await shut(); M.setSetup(false);
 }
 
 /* ======================================================================== */
@@ -693,13 +701,14 @@ if (MODE === 'viewonly') {
   console.log('\n1. Setup mode on, with view-only keys for the training and inventory repos');
   M.setSetup(true);
   check(M.setupOn() && hasAct(bar(), 'setup-done'), 'setup mode is on, with its bar');
-  // The book's own screens (checklists, cards, jobs, the day) are left out: its key can edit. That includes
-  // Sidework's Checklists tab, which is the book's lists, not the Training repo's plan.
+  // The book's own screens (checklists, cards, jobs, the day) are left out: its key can edit. That includes the old
+  // address for Checklists, which was under Sidework. The parked plan's tabs and How sheets are setup mode's, and only look.
+  const LOOKS = new Set(['sw-sub', 'sw-how', 'sw-blank']);
   const training = (h) => /^#(book\/(maps|map\/|allergens|sidework(?!\/checklists)|packet)|count)/.test(h);
   const leaks = [];
-  const r = await crawl(routesOf().filter(training), (where, html) => { const s = setupIn(html); if (s.length) leaks.push(where + ': ' + s.join(', ')); }, true, training);
+  const r = await crawl(routesOf().filter(training), (where, html) => { const s = setupIn(html).filter((x) => !LOOKS.has(x)); if (s.length) leaks.push(where + ': ' + s.join(', ')); }, true, training);
   check(r.routes >= 12, 'swept ' + r.routes + ' floor plan, allergen card, sidework, packet and Count screens, and their sheets');
-  check(leaks.length === 0, 'none shows an editor, a setup-only action or field' + (leaks.length ? ': ' + leaks.slice(0, 5).join(' | ') : ''));
+  check(leaks.length === 0, 'none shows an editor, an action or a field that changes anything' + (leaks.length ? ': ' + leaks.slice(0, 5).join(' | ') : ''));
   await go('#book/sidework'); act('sw-how', { id: W().tasks[0].id }); await wait();
   check(ui.isSheetOpen() && !hasAct(sheet(), 'sw-task'), 'a sidework task’s How sheet has no Edit');
   await go('#book/allergens'); act('c3-row', { id: Mn().rows[0].id }); await wait();
@@ -791,13 +800,13 @@ if (MODE === 'preview') {
   }, true);
   check(r.routes >= 30 && r.drawn > 100, 'swept ' + r.routes + ' screens and ' + r.drawn + ' states of them and their sheets');
   check(leaks.length === 0 && turnedOn.length === 0 && broke.length === 0, 'no setup-only action or field anywhere, setup mode never on, no screen fell over' + (leaks.concat(turnedOn, broke).length ? ': ' + leaks.concat(turnedOn, broke).slice(0, 6).join(' | ') : ''));
-  console.log('\n3. Ticks, a pick, a sync, a backup, Erase and Import, all tried');
+  console.log('\n3. Ticks, a fold, a sync, a backup, Erase and Import, all tried');
   await go('#now');
-  const tasks = S.side.local.tasks.slice(0, 3).map((t) => 'sw:' + t.id);
-  const was = tasks.map((id) => st.isTicked(id)); // the sweep may have ticked one already
-  tasks.forEach((id) => act('tick', { id }));
-  fp.pickPos(S.side.local.positions[0].id);
-  check(tasks.every((id, i) => st.isTicked(id) !== was[i]) && fp.pickedPos() === S.side.local.positions[0].id, 'ticks tick and a position is picked, in the preview');
+  const jobs = books().assignments.slice(0, 3).map((a) => a.id);
+  const was = jobs.map((id) => st.isTicked(id)); // the sweep may have ticked one already
+  jobs.forEach((id) => act('tick', { id }));
+  act('now-fold', { id: 'jobs-pm' });
+  check(jobs.length === 3 && jobs.every((id, i) => st.isTicked(id) !== was[i]), 'ticks tick, in the preview');
   navigator.onLine = true;
   act('sync-now'); await wait(50);
   for (const why of ['open', 'save', 'online']) sy.autoSync(why, 0);

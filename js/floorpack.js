@@ -1,16 +1,18 @@
 // The floor pack: what a lead's phone makes for the team's phones. A file, posted in the team's chat, holding what a
-// shift needs (sidework, the day and its jobs, How-to cards, checklists, the floor plan in use, the training packet,
-// and the allergen card once the kitchen has checked it) and nothing that names anyone. A phone that opens one is a
+// shift needs (the day, the assignment sheet's jobs, How-to cards, checklists, the floor plan in use, the training
+// packet, and the allergen card once the kitchen has checked it) and nothing that names anyone. A phone that opens one is a
 // staff phone (appMode() 'staff' in sync.js): no keys, no sync, no editors.
 //
 // Each part is built by allowlist: only the fields listed below are copied, each only when it's plain words, a
 // number or yes/no, so a field added to the book later stays out until someone adds it here. Nothing is copied
 // whole and then trimmed. Never in a pack:
 //   - who changed anything (every `by`), who approved a card, who checked the allergen card;
-//   - the book's people list, links, training skills, outlets and the chat app's and POS's names; sidework's
-//     lineups; deletion markers; and every phone-only or other part, none of which is read here: follow-ups,
-//     wins, the print log, Crew, trainees and sign-offs, the staffing plan, private cards, shift notes, message
-//     drafts, inventory, counts, clash notes, settings and keys;
+//   - the book's people list, links, training skills, outlets and the chat app's and POS's names; deletion markers;
+//     and every phone-only or other part, none of which is read here: follow-ups, wins, the print log, Crew,
+//     trainees and sign-offs, the staffing plan, private cards, shift notes, message drafts, inventory, counts, clash
+//     notes, settings and keys;
+//   - the sidework plan (sidework.json): it's setup mode's, and the assignment sheet decides the day's jobs. Packs had
+//     it until 1.23 (schema 1). One of those still opens, without it;
 //   - How-to cards and checklists marked draft, and every list of a lead role: one whose name or id starts with
 //     "Lead" or "PIC", in any case;
 //   - floor plan versions not in use;
@@ -30,24 +32,22 @@
 // See it as staff (startPreview): a pack made in memory, shown in place of the lead's own data, which state.js
 // holds aside meanwhile, saving nothing. A reload ends it.
 //
-// Everything here only reads, except loadPack (the five parts and S.pack), logPack (the print log), pickPos (today's
-// pick) and the preview's hold. Nothing here escapes anything: the screens put every value through esc().
+// Everything here only reads, except loadPack (the parts and S.pack), logPack (the print log) and the preview's hold.
+// Nothing here escapes anything: the screens put every value through esc().
 
-import { S, B, W, P, K, M, save, edit, flush, rollDay, hasPack, previewing, holdPhone, releasePhone } from './state.js';
+import { S, B, P, K, M, save, edit, flush, hasPack, previewing, holdPhone, releasePhone, isLeadRole, pmStart } from './state.js';
 import { clone, uid, todayKey, keyOf } from './util.js';
 import { appMode, isSyncing, CONNS, connConfigured } from './sync.js';
-import { today } from './today.js';
-import { positions } from './sidework.js';
 import { approvalOf, fingerprint as cardPrint, KINDS as BLOCK_KINDS, FLAGS, SIDES, FILE_TYPE as PACKET_TYPE } from './packet.js';
 import { isChecked, stampOf, fingerprint as menuPrint, ALLERGENS } from './card3.js';
 import { setupOn } from './mode.js';
 import { isSheetOpen } from './ui.js';
 
-export { previewing };
+export { previewing, isLeadRole };
 export const PACK_TYPE = 'the-sheet-floor-pack';
-export const PACK_SCHEMA = 1;
-const PARTS = ['book', 'side', 'plans', 'packet', 'menu'];
-const NAMES = { book: 'book', side: 'sidework', plans: 'floor plans', packet: 'training packet', menu: 'allergen card' };
+export const PACK_SCHEMA = 2; // 2 since 1.23: no sidework plan. An app from before says to check for an update.
+const PARTS = ['book', 'plans', 'packet', 'menu'];
+const NAMES = { book: 'book', plans: 'floor plans', packet: 'training packet', menu: 'allergen card' };
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const arr = (v) => (Array.isArray(v) ? v : []);
@@ -66,14 +66,6 @@ const validNow = (now) => (now && typeof now.getTime === 'function' && !isNaN(no
 function pick(src, keys) { const o = {}; for (const k of keys) if (has(src, k) && scalar(src[k])) o[k] = src[k]; return o; }
 const list = (v) => arr(v).filter(scalar);
 const items = (v) => arr(v).filter((x) => isObj(x) && okId(x.id));
-
-/* A lead role: its name or its id starts with Lead or PIC, in any case. The id counts whatever the name says, so the
-   lead role (id pic in the real book, lead in the sample) stays out however it's renamed. */
-export function isLeadRole(id, roles = B().roles) {
-  if (typeof id !== 'string' || !id) return false;
-  const r = arr(roles).find((x) => isObj(x) && x.id === id), lead = (s) => /^\s*(lead|pic)/i.test(s);
-  return lead(id) || (!!r && typeof r.name === 'string' && lead(r.name));
-}
 
 const BOOK = ['schema', 'title', 'updated'];
 const DAY = ['end', 'pmStart', 'updated'];
@@ -105,19 +97,6 @@ function packBook(b) {
     tasks: items(b.tasks).filter((t) => listIds.has(t.list)).map((t) => linked(pick(t, ITEM))),
     assignments: items(b.assignments).map((a) => { const o = linked(pick(a, JOB)); if (a.by) o.by = true; return o; }),
     training: [], links: []
-  });
-}
-
-const POS = ['id', 'name', 'start', 'end', 'sure', 'note', 'order', 'updated'];
-const PROC = ['id', 'name', 'start', 'end', 'owner', 'checker', 'note', 'order', 'draft', 'updated'];
-const TASK = ['id', 'name', 'how', 'proc', 'due', 'freq', 'prio', 'pos', 'mins', 'note', 'ok', 'order', 'updated'];
-/* Sidework: positions, procedures (drafts too, as Now shows them) and tasks. No lineups. */
-function packSide(w) {
-  return Object.assign(pick(w, ['schema', 'updated']), {
-    positions: items(w.positions).map((x) => pick(x, POS)),
-    procedures: items(w.procedures).map((x) => pick(x, PROC)),
-    tasks: items(w.tasks).map((x) => Object.assign(pick(x, TASK), Array.isArray(x.days) ? { days: list(x.days) } : {}, Array.isArray(x.backups) ? { backups: list(x.backups) } : {})),
-    lineups: []
   });
 }
 
@@ -190,9 +169,8 @@ function packMenu(m) {
 
 /* ---------- counts, for More → Floor pack ---------- */
 function countsOf(parts, checks, left) {
-  const b = parts.book, w = parts.side, k = parts.packet, m = parts.menu, v = parts.plans.versions[0] || null;
+  const b = parts.book, k = parts.packet, m = parts.menu, v = parts.plans.versions[0] || null;
   return {
-    side: { positions: w.positions.length, procedures: w.procedures.length, tasks: w.tasks.length },
     day: { blocks: b.day.blocks.length, jobs: b.assignments.length },
     howto: { cards: b.cards.length, cats: b.cats.length, left: left.cards },
     lists: { lists: b.lists.length, items: b.tasks.length, left: left.lists },
@@ -203,7 +181,7 @@ function countsOf(parts, checks, left) {
 }
 
 /* ---------- making one ---------- */
-/* The pack's revision: the newest `updated` anywhere in the five parts it's made from, on this phone, whatever
+/* The pack's revision: the newest `updated` anywhere in the four files it's made from, on this phone, whatever
    was left out of the pack. Unchecking the allergen card or deleting a card changes it too, so a pack posted
    before shows as out of date. */
 export function packRev() {
@@ -215,14 +193,14 @@ export function packRev() {
     const d = dayOf(n.updated); if (d > r) r = d;
     for (const k of Object.keys(n)) if (n[k] && typeof n[k] === 'object') walk(n[k], depth + 1);
   };
-  [B(), W(), P(), K(), M()].forEach((d) => walk(d, 0));
+  [B(), P(), K(), M()].forEach((d) => walk(d, 0));
   return r || todayKey();
 }
-/* The pack from this phone: { type, schema, id, made, rev, parts: { book, side, plans, packet, menu? }, checks,
+/* The pack from this phone: { type, schema, id, made, rev, parts: { book, plans, packet, menu? }, checks,
    counts }. `now`: when it's made (a Date; now without one). */
 export function makePack(now) {
   const at = validNow(now);
-  const parts = { book: packBook(B()), side: packSide(W()), plans: packPlans(P()), packet: packPacket(K()) };
+  const parts = { book: packBook(B()), plans: packPlans(P()), packet: packPacket(K()) };
   const checks = { packet: [], menu: null };
   parts.packet.cards.forEach((c) => {
     const raw = arr(K().cards).find((x) => isObj(x) && x.id === c.id), a = raw ? approvalOf(raw) : null;
@@ -242,7 +220,7 @@ export function makePack(now) {
 export const isPackFile = (j) => isObj(j) && j.type === PACK_TYPE;
 const TOP = new Set(['type', 'schema', 'id', 'made', 'rev', 'parts', 'checks', 'counts']);
 const SHAPES = [['book', 'cards', 'How-to card'], ['book', 'lists', 'checklist'], ['book', 'tasks', 'checklist item'], ['book', 'assignments', 'job'], ['book', 'roles', 'role'], ['book', 'cats', 'category'],
-  ['side', 'positions', 'position'], ['side', 'procedures', 'procedure'], ['side', 'tasks', 'task'], ['plans', 'versions', 'version'], ['packet', 'cards', 'card'], ['menu', 'rows', 'row'], ['menu', 'kitchen', 'piece of shared equipment']];
+  ['plans', 'versions', 'version'], ['packet', 'cards', 'card'], ['menu', 'rows', 'row'], ['menu', 'kitchen', 'piece of shared equipment']];
 const unreadable = (v) => !Array.isArray(v) || v.some((x) => !isObj(x) || !okId(x.id));
 /* What's wrong with a pack's parts, as a file: '' when every list is a list of things with ids. */
 function shapeError(p) {
@@ -277,23 +255,23 @@ function readChecks(raw, parts) {
 /* A pack from a file, checked in full before anything changes: { ok: true, pack, counts } or { ok: false, error }.
    It's built again by the same allowlist, so whatever a file adds by hand (a name, an approval, a draft, a Lead
    list) is left out. Counts are worked out again from what's in it (what was left out is only known where it
-   was made: left is 0). */
+   was made: left is 0). A schema 1 pack's sidework plan is left out the same way, whatever it holds. */
 export function readPack(json) {
   const bad = (error) => ({ ok: false, error });
   if (!isPackFile(json)) return bad('That file isn’t a floor pack.');
-  if (json.schema !== PACK_SCHEMA) return bad(typeof json.schema === 'number' && json.schema > PACK_SCHEMA ? 'That floor pack was made by a newer version of the app. Check for an app update in More, then open it again.' : 'That floor pack’s schema isn’t one the app knows.');
+  if (json.schema !== PACK_SCHEMA && json.schema !== 1) return bad(typeof json.schema === 'number' && json.schema > PACK_SCHEMA ? 'That floor pack was made by a newer version of the app. Check for an app update in More, then open it again.' : 'That floor pack’s schema isn’t one the app knows.');
   for (const k of Object.keys(json)) if (!TOP.has(k)) return bad('That file has something a floor pack doesn’t hold: ' + short(k) + '.');
   if (typeof json.id !== 'string' || !/^[A-Za-z0-9_.~:@+-]{1,120}$/.test(json.id)) return bad('That floor pack has no usable id.');
   if (typeof json.made !== 'string' || isNaN(Date.parse(json.made))) return bad('That floor pack doesn’t say when it was made.');
   if (!isDay(json.rev)) return bad('That floor pack’s revision isn’t a date.');
   const p = json.parts;
   if (!isObj(p)) return bad('That floor pack has nothing in it.');
-  for (const k of Object.keys(p)) if (!PARTS.includes(k)) return bad('That floor pack has a part the app doesn’t use: ' + short(k) + '.');
+  for (const k of Object.keys(p)) if (!PARTS.includes(k) && !(k === 'side' && json.schema === 1)) return bad('That floor pack has a part the app doesn’t use: ' + short(k) + '.');
   for (const k of PARTS) if (k !== 'menu' && !isObj(p[k])) return bad('That floor pack is missing its ' + NAMES[k] + '.');
   if (has(p, 'menu') && !isObj(p.menu)) return bad('That floor pack’s allergen card isn’t readable.');
   const e = shapeError(p);
   if (e) return bad(e + '.');
-  const parts = { book: packBook(p.book), side: packSide(p.side), plans: packPlans(p.plans), packet: packPacket(p.packet) };
+  const parts = { book: packBook(p.book), plans: packPlans(p.plans), packet: packPacket(p.packet) };
   if (isObj(p.menu)) parts.menu = packMenu(p.menu);
   const checks = readChecks(json.checks, parts);
   const pack = { type: PACK_TYPE, schema: PACK_SCHEMA, id: json.id, made: json.made, rev: json.rev, parts, checks };
@@ -338,10 +316,13 @@ export function packAge(pack) {
   if (isObj(pack) && pack.id === cur.id) return 'same';
   return isObj(pack) && Date.parse(pack.made) < Date.parse(cur.made) ? 'older' : 'newer';
 }
+/* The files a pack takes the place of on a phone: its parts, and the sidework plan, which an older pack may have left
+   there and no pack brings. */
+const HELD = PARTS.concat('side');
 /* A staff phone's parts and record for a pack from readPack: the parts as copies with no connection. */
 function staffPhone(pack) {
   const v = {};
-  PARTS.forEach((k) => { v[k] = { base: null, local: pack.parts[k] ? clone(pack.parts[k]) : null, sha: null, syncedAt: null }; });
+  HELD.forEach((k) => { v[k] = { base: null, local: pack.parts[k] ? clone(pack.parts[k]) : null, sha: null, syncedAt: null }; });
   v.pack = { id: pack.id, made: pack.made, rev: pack.rev, checks: clone(pack.checks) };
   return v;
 }
@@ -353,7 +334,7 @@ export function loadPack(json) {
   const r = readPack(json);
   if (!r.ok) return r;
   const v = staffPhone(r.pack);
-  PARTS.forEach((k) => { S[k] = v[k]; save(k); });
+  HELD.forEach((k) => { S[k] = v[k]; save(k); });
   S.pack = v.pack; save('pack');
   return r;
 }
@@ -385,39 +366,19 @@ export function logPack(where, pack) {
   return rec;
 }
 
-/* ---------- Now on a staff phone (D5) ---------- */
-const isPos = (id) => typeof id === 'string' && !!id && positions(W()).some((p) => p.id === id);
-/* Today's "I'm on today": the position picked, or '' (none, or not in the pack). It starts fresh each day. */
-export function pickedPos(now) {
-  const key = keyOf(validNow(now));
-  return S.day && S.day.date === key && isPos(S.day.pos) ? S.day.pos : '';
-}
-/* Picks today's position ('' for none). False for a position the pack doesn't have. Kept with today's ticks. */
-export function pickPos(id) {
-  if (id !== '' && !isPos(id)) return false;
-  if (!S.day || S.day.date !== todayKey()) rollDay();
-  if (id) S.day.pos = id; else delete S.day.pos;
-  save('day');
-  return true;
-}
-/* The staff Now: { pos, positions: [{ id, name }], mine, needed, others, done, total }. mine: the groups of the
-   tasks the picked position owns, by today()'s rules, with no `who` ([] with no pick); needed: As needed, every
-   when-needed task (null when there are none); others: everyone else's tasks, by procedure, each `who` its
-   position's name. Never the role lists, and never a name from a Crew board. done and total count mine. */
+/* ---------- Now on a staff phone ---------- */
+/* The assignment sheet's jobs from the pack: { shift: 'am' | 'pm', groups }. The shift is the clock's (the book says
+   when PM starts). groups: that shift's jobs, then everyone's, both open; then the other shift's, folded, because the
+   sheet has jobs that start before their shift does. Only groups with jobs. Each group is { id, name, state: 'now' or
+   'later', open, items }, each item { id, text, time, by, card, done }, in the sheet's order. A job ticks by its own id.
+   Never a name: the sheet on paper says who has each one. */
 export function staffNow(now) {
-  const d = validNow(now), plan = W(), pos = pickedPos(d);
-  const ask = (keep) => today(d, plan, { tasks: keep, lists: false, board: false });
-  const mine = pos ? ask((t) => t.pos === pos && t.freq !== 'needed') : [];
-  mine.forEach((g) => g.items.forEach((i) => { i.who = ''; }));
-  return {
-    pos,
-    positions: positions(plan).map((p) => ({ id: p.id, name: text(p.name) })),
-    mine,
-    needed: ask((t) => t.freq === 'needed').find((g) => g.kind === 'needed') || null,
-    others: ask((t) => t.freq !== 'needed' && !(pos && t.pos === pos)),
-    done: mine.reduce((n, g) => n + g.done, 0),
-    total: mine.reduce((n, g) => n + g.total, 0)
-  };
+  const d = validNow(now), shift = d.getHours() * 60 + d.getMinutes() < pmStart() ? 'am' : 'pm', other = shift === 'am' ? 'pm' : 'am';
+  const ticks = new Set(S.day && S.day.date === keyOf(d) && Array.isArray(S.day.ticks) ? S.day.ticks : []);
+  const jobs = (sh) => items(B().assignments).filter((a) => a.shift === sh).map((a) => ({ id: a.id, text: text(a.text), time: text(a.time), by: !!a.by, card: text(a.card), done: ticks.has(a.id) }));
+  const names = { am: 'AM jobs', pm: 'PM jobs', all: 'Everyone, all day' };
+  const groups = [shift, 'all', other].map((sh) => ({ id: 'jobs-' + sh, name: names[sh], state: sh === other ? 'later' : 'now', open: sh !== other, items: jobs(sh) }));
+  return { shift, groups: groups.filter((g) => g.items.length) };
 }
 
 /* ---------- See it as staff ---------- */

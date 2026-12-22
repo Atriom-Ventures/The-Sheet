@@ -11,7 +11,7 @@ import { isStale, replacedBy } from '../print.js';
 import { readPlan, replacePlan, KINDS as SIDE_KINDS } from '../sidework.js';
 import { readPacket, replacePacket, isPacket, cards as packetCards } from '../packet.js';
 import { setupOn, canSetup } from '../mode.js';
-import { nowRoles } from '../today.js';
+import { nowRoles, nowRole } from '../today.js';
 import { isPackFile, readPack, loadPack, packRefusal, packAge, packOnPhone } from '../floorpack.js';
 import { staffMoreHTML, floorPackCard, lookCard, makeButton } from './staff.js';
 
@@ -77,7 +77,7 @@ function packOpenCard() {
     '<p>Your lead posts the floor pack in team chat. Save it to your phone, then open it here.</p><p class="hint">No account and no password. Nothing on this phone is sent anywhere.</p>' +
     (why ? '<p class="note">' + esc(why) + '</p><div class="row-actions"><button class="btn small danger" data-act="erase" data-to="more">' + ICON.trash + ' Erase this phone’s data</button></div>' : '') +
     '<div class="row-actions"><button class="btn primary big" data-act="pack-open">' + ICON.upload + ' Open the floor pack</button></div>' +
-    '<p class="hint">It holds today’s sidework, the day’s jobs, How-to cards, checklists, the floor plans and the training packet’s cards (the allergen card once the kitchen has checked it). Nothing in it names anyone.</p></section>';
+    '<p class="hint">It holds the day’s jobs, How-to cards, checklists, the floor plans and the training packet’s cards (the allergen card once the kitchen has checked it). Nothing in it names anyone.</p></section>';
 }
 const knownRepo = (which) => { const c = conn(which); return !!(c.owner && c.repo); };
 function syncCard() {
@@ -164,11 +164,13 @@ function backupCard() {
     '<div class="row-actions"><button class="btn" data-act="backup-share">' + ICON.share + ' Save backup</button><button class="btn ghost" data-act="import">' + ICON.upload + ' Import a file</button></div>' +
     (inv ? '' : '<p class="hint">Import takes a backup file, the phone-only staffing plan file, a book or inventory file, a sidework plan (the sidework planner’s backup, or sidework.json), or a training packet (packet.json).</p>') + '</section>';
 }
-/* The phone's role: its list shows on Now with the sidework, item by item in its time blocks. Picked once
-   here. None: Now shows the sidework only. */
-function roleField(cur) {
-  const rs = nowRoles(), on = rs.some((r) => r.id === cur) ? cur : '';
-  return field('st-role', 'Your role', '<select id="st-role" data-setting="role">' + opts([['', 'None: sidework only']].concat(rs.map((r) => [r.id, r.name])), on) + '</select>', 'Its list shows on Now with the sidework', 'half');
+/* The phone's role: Now shows that role's checks, block by block. The lead's until another is picked here. Nothing to
+   pick from until the book has a list Now can show. */
+function roleField() {
+  const rs = nowRoles();
+  if (!rs.length) return '';
+  const on = nowRole();
+  return field('st-role', 'Your role', '<select id="st-role" data-setting="role">' + opts((on ? [] : [['', 'Pick one']]).concat(rs.map((r) => [r.id, r.name])), on) + '</select>', 'Now shows its checks', 'half');
 }
 function phoneCard() {
   const s = S.settings, full = appMode() === 'full';
@@ -179,7 +181,7 @@ function phoneCard() {
     field('st-init', 'Initials', input('st-init', s.initials || '', 'data-setting="initials" autocomplete="off" autocapitalize="characters" maxlength="3" placeholder="' + esc(whoAmI() || 'AB') + '"'), 'On counts and item changes', 'half') +
     field('st-theme', 'Look', '<select id="st-theme" data-setting="theme">' + opts([['auto', 'Match the phone'], ['light', 'Light'], ['dark', 'Dark']], s.theme) + '</select>', '', 'half') +
     (full ? field('st-quick', 'Small screens', '<select id="st-quick" data-setting="quick">' + opts([['true', 'Open to the quick view'], ['false', 'Normal view']], String(s.quick !== false)) + '</select>', 'Like the Flip’s cover screen', 'half') : '') +
-    (full && hasBook() ? roleField(s.role) : '') +
+    (full && hasBook() ? roleField() : '') +
     '</div><p class="hint">Storage: ' + esc(ps) + '</p>' + (full ? '<div class="row-actions"><button class="btn small ghost" data-act="go" data-id="#quick">' + ICON.grid + ' Open quick view</button></div>' : '') + '</section>';
 }
 /* A link in the book opens only if it's a web address. Anything else in that field (the file can be
@@ -270,7 +272,7 @@ export async function importText(text) {
     if (!confirm('Load this sidework plan? ' + c.positions + ' positions, ' + c.procedures + ' procedures, ' + c.tasks + ' tasks and ' + c.lineups + ' lineups.' + (had ? ' It replaces the sidework on this phone.' : '') + (j.app === 'sidework-planner' ? ' Its procedures come in as drafts: they stay off staff printouts until they’re approved.' : ''))) return;
     replacePlan(r.doc);
     await flush(); // a whole plan at once: on to storage now, not after the usual short wait
-    toast('Sidework loaded: ' + c.tasks + ' tasks. Anything in [brackets] is in Lead → Follow-ups.', 5000); app.render(); return;
+    toast('Sidework plan loaded: ' + c.tasks + ' tasks. It’s in Book → Sidework while setup mode is on.', 5000); app.render(); return;
   }
   if (isPacket(j)) {
     // The training packet: checked in full first, so a file that doesn't add up changes nothing. Nothing

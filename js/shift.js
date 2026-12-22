@@ -184,15 +184,18 @@ export function addNote(text, tag) {
 }
 function markSent(rec, how) { rec.sentAt = hhmmNow(); rec.sentHow = how; save('shift'); }
 
-/* Now's shift-notes line: Note and Report, how many notes and whether the report went out, and any earlier
-   shift still waiting to be sent. */
-export function notesCard() {
-  const rec = S.shift, n = rec.notes.length, k = unsentHeld().length;
-  let h = '<div class="row-h"><h2 class="sec-h">Shift notes</h2><div class="row-acts"><button class="btn small ghost" data-act="notes" data-seg="report">Report</button><button class="btn small" data-act="notes">' + ICON.plus + ' Note</button></div></div>';
-  const sent = rec.sentAt ? sentLine(rec).replace(/^R/, 'r') : 'report not sent yet';
-  h += '<p class="hint nc-line">' + esc(n ? n + (n === 1 ? ' note' : ' notes') + ' · ' + sent : 'No notes yet this shift.') + '</p>';
-  if (k) h += '<button class="nc-held" data-act="notes" data-seg="earlier">' + k + ' earlier ' + (k === 1 ? 'shift' : 'shifts') + ' not sent (' + esc(keyLabel(unsentHeld()[k - 1].key)) + (k > 1 ? ' and more' : '') + '). Send or delete.</button>';
-  return h;
+/* The Note button's second line on Now, in plain words (the screen escapes it): how many notes this shift has, and
+   whether the report went out. The report itself is one tap inside: Note, then Report. */
+export function noteLine() {
+  const n = S.shift.notes.length, sent = !!S.shift.sentAt;
+  if (!n) return sent ? 'Report sent' : 'Jot it down';
+  return n + (n === 1 ? ' note' : ' notes') + (sent ? ' · sent' : ' · not sent');
+}
+/* One line at the end of Now for notes from an earlier shift whose report never went out, or nothing. */
+export function heldLine() {
+  const un = unsentHeld(), k = un.length;
+  if (!k) return '';
+  return '<button class="nc-held" data-act="notes" data-seg="earlier">Notes from ' + (k > 1 ? k + ' earlier shifts' : esc(keyLabel(un[0].key))) + ' not sent yet</button>';
 }
 
 async function sendHeld(el, how) {

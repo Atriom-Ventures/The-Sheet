@@ -22,7 +22,7 @@ import * as pack from './views/pack.js';
 import * as staff from './views/staff.js';
 import * as mode from './mode.js';
 
-app.version = '1.22.4';
+app.version = '1.23.0';
 const VIEWS = { now, book, count, lead, more, quick };
 const TABS = [['now', 'Now', ICON.now], ['book', 'Book', ICON.book], ['count', 'Count', ICON.count], ['lead', 'Lead', ICON.lead], ['more', 'More', ICON.more]];
 const INV_TABS = ['count', 'more'];
@@ -33,15 +33,15 @@ const tabsNow = () => (appMode() === 'inv' ? TABS.filter((t) => INV_TABS.include
 
 let booted = false;
 /* ---------- routing ---------- */
-/* Old links, and where they land since 1.19. The address is rewritten to the new place, so a bookmark or a
-   link in a note keeps working. The allergen card stays where it was: it's Card 3 of the Packet. */
-const MOVED = { 'book/lists': 'book/sidework/checklists', 'book/sheet': 'book/day/jobs', 'book/cards': 'book/howto', 'lead/floor': 'lead/crew', 'lead/train': 'lead/signoffs', 'lead/printed': 'more/printed' };
+/* Old links, and where they land now. The address is rewritten to the new place, so a bookmark or a link in a
+   note keeps working. The allergen card stays where it was: it's Card 3 of the Packet. */
+const MOVED = { 'book/lists': 'book/day/checklists', 'book/sidework/checklists': 'book/day/checklists', 'book/sheet': 'book/day/jobs', 'book/cards': 'book/howto', 'lead/floor': 'lead/crew', 'lead/train': 'lead/signoffs', 'lead/printed': 'more/printed' };
 /* Where a link scrolls to once its screen is drawn. */
-const LANDS = { 'more/printed': 'printed-copies', 'book/sidework/checklists': 'sw-checklists' };
+const LANDS = { 'more/printed': 'printed-copies' };
 function parseHash() {
   let h = decodeURIComponent(location.hash.replace(/^#/, ''));
-  const [t0, s0, ...r0] = h.split('/');
-  if (MOVED[t0 + '/' + s0]) { h = MOVED[t0 + '/' + s0] + (r0.length ? '/' + r0.join('/') : ''); history.replaceState(null, '', '#' + h); }
+  const parts = h.split('/'), n = [3, 2].find((k) => parts.length >= k && MOVED[parts.slice(0, k).join('/')]); // the longer address first
+  if (n) { h = [MOVED[parts.slice(0, n).join('/')]].concat(parts.slice(n)).join('/'); history.replaceState(null, '', '#' + h); }
   if (h.startsWith('setup=')) {
     let v = h.slice(6), which = 'book';
     if (v.startsWith('inv:')) { which = 'inv'; v = v.slice(4); }
@@ -49,10 +49,12 @@ function parseHash() {
     history.replaceState(null, '', '#more'); return { tab: 'more', sub: '', id: '' };
   }
   const [tab, sub, ...rest] = h.split('/');
-  const mode = appMode();
-  if (mode === 'inv' && !INV_TABS.includes(tab)) return { tab: 'count', sub: tab === 'count' ? sub || '' : '', id: '' };
-  if (mode === 'staff' && !STAFF_TABS.includes(tab)) return { tab: 'now', sub: '', id: '' };
-  return { tab: VIEWS[tab] ? tab : 'now', sub: sub || '', id: rest.join('/') };
+  const phone = appMode();
+  if (phone === 'inv' && !INV_TABS.includes(tab)) return { tab: 'count', sub: tab === 'count' ? sub || '' : '', id: '' };
+  if (phone === 'staff' && !STAFF_TABS.includes(tab)) return { tab: 'now', sub: '', id: '' };
+  // The sidework plan is setup mode's. In daily mode its address shows the day's sidework: the assignment sheet's jobs.
+  if (tab === 'book' && sub === 'sidework' && !mode.setupOn()) return { tab, sub: 'day', id: 'jobs' };
+  return { tab: Object.keys(VIEWS).includes(tab) ? tab : 'now', sub: sub || '', id: rest.join('/') };
 }
 const smallScreen = () => window.matchMedia('(max-width: 520px) and (max-height: 560px)').matches;
 
@@ -106,7 +108,10 @@ app.renderView = () => {
   document.body.classList.toggle('previewing', previewing());
   document.body.classList.toggle('quick', app.route.tab === 'quick');
 };
-app.render = () => { renderHeader(); renderBar(); renderNav(); app.renderView(); };
+app.render = () => {
+  if (app.route.tab === 'book' && app.route.sub === 'sidework' && !mode.setupOn()) app.route = parseHash(); // setup mode was just turned off there
+  renderHeader(); renderBar(); renderNav(); app.renderView();
+};
 app.applyTheme = () => {
   const t = S.settings.theme;
   if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme');

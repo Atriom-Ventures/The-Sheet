@@ -30,6 +30,7 @@ const st = await import(path.join(dir, 'js/state.js'));
 const sw = await import(path.join(dir, 'js/sidework.js'));
 const more = await import(path.join(dir, 'js/views/more.js'));
 const lead = await import(path.join(dir, 'js/views/lead.js'));
+const mode = await import(path.join(dir, 'js/mode.js'));
 await st.load();
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -117,11 +118,12 @@ const ds = (id, h, m) => sw.dueState(task(id), h * 60 + m);
 check(ds('t-tables', 5, 50) === '' && ds('t-tables', 6, 10) === 'due' && ds('t-tables', 6, 24) === 'due' && ds('t-tables', 6, 25) === 'soon' && ds('t-tables', 6, 30) === 'soon' && ds('t-tables', 6, 55) === 'soon' && ds('t-tables', 6, 56) === 'late', 'like My jobs: nothing before its procedure, Now while it runs, Soon in the last half hour, Late after');
 check(ds('t-spill', 12, 0) === '' && ds('t-menus', 7, 1) === 'late' && sw.dueState(null, 600) === '', 'no time: nothing; no done-by time: the procedure’s end counts');
 
-console.log('\n8. Blanks for Follow-ups');
+console.log('\n8. Blanks for Follow-ups (in setup mode only since 1.23: the plan is parked)');
 const bl = sw.blanks(), tb = bl.find((b) => b.id === 't-temps');
 check(bl.length === 1 && !!tb && tb.kind === 'side' && tb.what === 'task' && tb.blanks.join('|') === 'where?' && tb.title === 'Opening: Fridge temps logged ___' && tb.draft === true, 'a blank in a task is listed under its procedure, marked draft while the procedure is');
-const asks = lead.render({ sub: 'asks' });
-check(asks.includes('Opening: Fridge temps logged ___') && asks.includes('<mark class="blank">where?</mark>') && asks.includes('>Sidework · Draft<'), 'Lead → Follow-ups lists it under Blanks');
+check(!/Fridge temps|data-act="sw-blank"|>Sidework/.test(lead.render({ sub: 'asks' })), 'in daily mode, Lead → Follow-ups doesn’t ask about it');
+mode.setSetup(true); const asks = lead.render({ sub: 'asks' }); mode.setSetup(false);
+check(asks.includes('Opening: Fridge temps logged ___') && asks.includes('<mark class="blank">where?</mark>') && asks.includes('>Sidework · Draft<'), 'in setup mode it’s there, under Blanks');
 check(/<button class="card-row" data-act="sw-blank" data-what="task" data-id="t-temps"><span class="cat">Sidework/.test(asks), '…as a button that opens the task’s editor (since 1.14)');
 
 console.log('\n9. Reading a plan from a file');
@@ -192,7 +194,7 @@ console.log('\n11. Import a file');
 st.S.side.local = null; st.S.side.base = null;
 answer = true;
 await more.importText(JSON.stringify(planner));
-check(st.W().tasks.length === 12 && st.W().procedures.every((p) => p.draft === true) && /Sidework loaded: 12 tasks/.test(toastEl.textContent), 'Import a file takes the planner’s backup');
+check(st.W().tasks.length === 12 && st.W().procedures.every((p) => p.draft === true) && /Sidework plan loaded: 12 tasks\. It’s in Book → Sidework while setup mode is on\./.test(toastEl.textContent), 'Import a file takes the planner’s backup, and says where the plan is');
 const kept = JSON.stringify(st.S.side.local);
 const broken = JSON.parse(JSON.stringify(planner)); broken.tasks[0].pos = 'p-nobody';
 await more.importText(JSON.stringify(broken));

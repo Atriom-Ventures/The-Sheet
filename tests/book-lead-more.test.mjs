@@ -1,8 +1,8 @@
-// Book, Lead and More as of 1.19 (js/views/book.js, side.js, lead.js, more.js and the routes in main.js), on the
-// made-up book, plan and follow-ups in tests/fixtures: old links landing on their new places, Book's five
-// sections, daily Sidework as a plain list with the leftover checklists at its end (and setup mode's tabs),
-// Lead's five sections and its number, Crew without warnings, Printed copies in More with Reprint, out-of-date
-// copies at the top of Follow-ups counted once, the three connections' names, and markup in shared values.
+// Book, Lead and More as of 1.23 (js/views/book.js, side.js, lead.js, more.js and the routes in main.js), on the
+// made-up book, plan and follow-ups in tests/fixtures: old links landing on their new places, Book's four sections
+// (Day with Blocks, Jobs and Checklists) and the fifth, Sidework, in setup mode only, where a How-to card is linked
+// from, Lead's five sections and its number, Crew as who's on and their breaks, Printed copies in More with Reprint,
+// out-of-date copies at the top of Follow-ups counted once, the three connections' names, and markup in shared values.
 // The clock is fixed at a Monday. The section rows at a phone's width are in book-lead-more.py (real Chrome).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -68,11 +68,14 @@ const soak = '<img src=x onerror=alert(1)>';
 console.log('\n1. Old links land on their new places');
 setSetup(false);
 const ROUTES = [
-  ['#book/lists', '#book/sidework/checklists', 'book/sidework/checklists', /id="sw-checklists"/, 'Checklists: the end of Sidework'],
+  ['#book/lists', '#book/day/checklists', 'book/day/checklists', /#book\/list\/opening/, 'Checklists: Day → Checklists'],
+  ['#book/sidework/checklists', '#book/day/checklists', 'book/day/checklists', /#book\/list\/opening/, 'where Checklists was until 1.23'],
+  ['#book/sidework', '#book/sidework', 'book/day/jobs', /data-act="sheet-shift"/, 'Sidework: the sheet’s jobs, until setup mode is on'],
+  ['#book/sidework/plan', '#book/sidework/plan', 'book/day/jobs', /data-act="sheet-shift"/, 'and so do its other tabs'],
   ['#book/sheet', '#book/day/jobs', 'book/day/jobs', /data-act="sheet-shift"/, 'Sheet: Day → Jobs'],
   ['#book/cards', '#book/howto', 'book/howto', /id="card-q"/, 'Cards: How-to'],
   ['#book/allergens', '#book/allergens', 'book/allergens', /data-act="c3-filter"|class="c3-/, 'Allergen card: still under Packet'],
-  ['#lead/floor', '#lead/crew', 'lead/crew', /id="sw-floor-h"/, 'Floor: Crew'],
+  ['#lead/floor', '#lead/crew', 'lead/crew', /class="floor"/, 'Floor: Crew'],
   ['#lead/train', '#lead/signoffs', 'lead/signoffs', /data-act="tr-add"/, 'Training: Sign-offs'],
   ['#lead/printed', '#more/printed', 'more/printed', /id="printed-copies"/, 'Printed: More']
 ];
@@ -83,17 +86,17 @@ for (const [from, to, route, want, name] of ROUTES) {
 check(lit(await go('#book/allergens'), 'go-sub') === 'packet', '…and the allergen card lights Packet in Book’s row');
 check(mk('screen-h') && /Printed copies/.test((await go('#lead/printed'), document.title)), '#lead/printed has More’s Printed copies as its page title (' + document.title + ')');
 check(mk('printed-copies').scrolled >= 1, '…and scrolls to it');
-await go('#book/lists'); check(mk('sw-checklists').scrolled >= 1, '#book/lists scrolls to the checklists at the end of Sidework');
-check(/id="sw-checklists"/.test(await go('#book/sidework/checklists')) && lit(await go('#book'), 'go-sub') === 'day', '#book opens Day');
-for (const h of ['#book', '#book/day', '#book/day/jobs', '#book/howto', '#book/sidework', '#book/sidework/checklists', '#lead', '#lead/asks', '#lead/crew', '#lead/msgs', '#lead/signoffs', '#lead/wins', '#more', '#more/printed', '#book/list/standards']) {
+check(lit(await go('#book'), 'go-sub') === 'day', '#book opens Day');
+for (const h of ['#constructor', '#book/constructor', '#book/toString/x']) { const v = await go(h); check(!/Something went wrong/.test(v) && v.length > 80, 'an address that isn’t one of ours draws a screen: ' + h); }
+for (const h of ['#book', '#book/day', '#book/day/jobs', '#book/day/checklists', '#book/howto', '#book/sidework', '#lead', '#lead/asks', '#lead/crew', '#lead/msgs', '#lead/signoffs', '#lead/wins', '#more', '#more/printed', '#book/list/standards']) {
   const v = await go(h);
   check(!/Something went wrong/.test(v) && v.length > 80 && noEditors(v), h.padEnd(28) + ' draws, with no setup-only action or field in daily mode');
 }
 
-console.log('\n2. Book: five sections on one row');
+console.log('\n2. Book: four sections on one row');
 let v = await go('#book/day');
-check(JSON.stringify(row(v, 'go-sub')) === JSON.stringify(['Day', 'Sidework', 'How-to', 'Maps', 'Packet']), 'Day, Sidework, How-to, Maps, Packet (' + row(v, 'go-sub').join(', ') + ')');
-check(lit(v, 'go-sub') === 'day' && JSON.stringify(row(v, 'go-dsub')) === JSON.stringify(['Blocks', 'Jobs']) && lit(v, 'go-dsub') === 'blocks', 'Day has Blocks and Jobs, Blocks first');
+check(JSON.stringify(row(v, 'go-sub')) === JSON.stringify(['Day', 'How-to', 'Maps', 'Packet']), 'Day, How-to, Maps, Packet (' + row(v, 'go-sub').join(', ') + ')');
+check(lit(v, 'go-sub') === 'day' && JSON.stringify(row(v, 'go-dsub')) === JSON.stringify(['Blocks', 'Jobs', 'Checklists']) && lit(v, 'go-dsub') === 'blocks', 'Day has Blocks, Jobs and Checklists, Blocks first');
 check(/class="view-top book-top"/.test(v) && /data-act="print-menu"/.test(v) && /class="day-list"/.test(v), 'Blocks is the shape of the day, with Print');
 v = await go('#book/day/jobs');
 check(lit(v, 'go-sub') === 'day' && lit(v, 'go-dsub') === 'jobs' && JSON.stringify(row(v, 'sheet-shift')) === JSON.stringify(['AM', 'PM', 'Everyone']), 'Jobs: AM, PM and Everyone, under Day');
@@ -101,45 +104,39 @@ check(!/data-act="pick"|Pick my jobs|Pick yours on the Now screen/.test(v), '…
 act('go-dsub', { id: 'blocks' }); await new Promise((r) => setTimeout(r, 5)); check(here() === 'book/day', 'Blocks goes back to #book/day');
 v = await go('#book/howto');
 check(lit(v, 'go-sub') === 'howto' && /Opening solo|opening-solo/.test(v) && /data-act="open-card"/.test(v), 'How-to lists the cards, with its search');
-check(!/>Checklists</.test(await go('#book/day')) && !/>Cards</.test(v) && !/>Sheet</.test(v), 'no Checklists, Cards or Sheet in the row');
+check(!/>Cards</.test(v) && !/>Sheet</.test(v), 'no Cards or Sheet in the row');
 
-console.log('\n3. Daily Sidework: a plain list, the leftover checklists at its end');
-v = await go('#book/sidework');
-check(JSON.stringify(row(v, 'go-sub')) === JSON.stringify(['Day', 'Sidework', 'How-to', 'Maps', 'Packet']) && lit(v, 'go-sub') === 'sidework', 'Sidework lit in Book’s row');
-check(!/data-act="sw-sub"|sw-fprio|sw-funsure|data-swfilter|class="chips"|class="chip"|class="badge"|to confirm|Draft|Plan a day|Setup mode/.test(v), 'no sub-tabs, filters, chips, Draft badges, “to confirm”, or pointers to setup mode');
-check(/Opening <span class="mono small">6:00a–7:00a<\/span>/.test(v) && /Closing/.test(v) && (v.match(/class="sw-grp"/g) || []).length === 5, 'every procedure and the tasks with no procedure, each a group with its times (5 groups)');
-check(/data-act="print" data-kind="swcard" data-id="pr-open" data-drafts="1"/.test(v) && /data-act="print-menu"/.test(v), 'Print for each procedure, and Print at the top');
-check(/<span class="swtag p-always">Always<\/span><span class="main"><b>Fridge temps logged <mark class="blank">where\?<\/mark><\/b>/.test(v) && !/swtag p-(must|should|time)/.test(v), 'the Always tag stays, and no other tag');
-check(/<span class="sw-who">Opener<\/span>/.test(v) && /Weekly|Mondays|Some days|Mon/.test(v) && /<span class="sub">When needed<\/span>/.test(v), 'who has each task; a task that isn’t every day says when');
-const lastGroup = v.lastIndexOf('class="sw-grp"'), ck = v.indexOf('id="sw-checklists"');
-check(ck > lastGroup && after(v, 'id="sw-checklists"', '>Server<') && after(v, '>Server<', '>Lead<'), 'the leftover checklists come last, by role');
-check(/#book\/list\/opening/.test(v) && /#book\/list\/standards/.test(v) && /#book\/list\/lead-close/.test(v) && !/deep-clean/.test(v), '…every list that isn’t a draft; the drafted one (retired) stays out');
-check(!/>Deep clean</.test(v) && !/· Draft/.test(v), '…and nothing says Draft');
+console.log('\n3. Day → Checklists, and a How-to card’s “Linked from”');
+act('go-dsub', { id: 'checklists' }); await new Promise((r) => setTimeout(r, 5)); v = view();
+check(here() === 'book/day/checklists' && lit(v, 'go-sub') === 'day' && lit(v, 'go-dsub') === 'checklists', 'Checklists is Day’s third view');
+check(after(v, '<h2 class="sec-h">Server</h2>', '<h2 class="sec-h">Lead</h2>') && /#book\/list\/opening/.test(v) && /#book\/list\/standards/.test(v) && /#book\/list\/lead-close/.test(v), 'every list, by role');
+check(!/deep-clean|Deep clean|Draft/.test(v) && noEditors(v), '…but no draft (a retired list is one), and no editors');
 v = await go('#book/list/standards');
-check(/<button class="back" data-act="go" data-id="#book\/sidework\/checklists"[^>]*>[^<]*<svg[^>]*>.*?<\/svg> Checklists<\/button>/.test(v), 'a checklist’s back button goes back to the checklists, at the end of Sidework');
-mk('sw-checklists').scrolled = 0;
-v = await go('#book/sidework/checklists');
-check(here() === 'book/sidework/checklists' && /id="sw-checklists"/.test(v) && mk('sw-checklists').scrolled >= 1 && noEditors(v), '…which is the daily list, scrolled to the checklists it came from');
-v = await go('#book/sidework');
-act('sw-fprio', { id: 'always' }); act('sw-task', { id: 't-brew' });
-check(/Brew station on/.test(view()) && /Fridge temps logged/.test(view()) && !/data-act="sw-task"/.test(sheetHTML()), 'a setup-only action does nothing in daily mode, and the list shows everything');
+check(/<button class="back" data-act="go" data-id="#book\/day\/checklists"[^>]*>[^<]*<svg[^>]*>.*?<\/svg> Checklists<\/button>/.test(v), 'a checklist’s back button goes back there');
+const linked = () => { act('open-card', { id: 'set-table' }); const m = /<p class="used">Linked from ([^<]*)<\/p>/.exec(sheetHTML()); closeSheet(true); return m ? m[1] : ''; };
+const listOf = (id) => S.book.local.lists.find((l) => l.id === id), dcItem = S.book.local.tasks.find((t) => t.id === 't11');
+dcItem.card = 'set-table'; S.book.local.assignments[1].card = 'set-table';
+check(linked() === 'Open · Assignment sheet · Training', 'a card names the lists and the sheet that link to it, and not the draft list that does (' + linked() + ')');
+listOf('opening').draft = true;
+check(linked() === 'Assignment sheet · Training', '…and a list retired as a draft drops off the line');
+setSetup(true); check(linked() === 'Assignment sheet · Training', '…in setup mode too'); setSetup(false);
+delete listOf('opening').draft; delete dcItem.card; delete S.book.local.assignments[1].card;
 
-console.log('\n4. Setup mode: Tasks, Checklists, Setup, Plan a day');
+console.log('\n4. Setup mode: the drafts, and Sidework, parked');
 setSetup(true);
+v = await go('#book/day/checklists');
+check((v.match(/data-act="go" data-id="#book\/list\//g) || []).length === 5 && /Deep clean/.test(v) && /· Draft/.test(v) && /data-act="list-new"/.test(v), 'Checklists: every list (5), the retired one marked Draft, and New checklist');
+v = await go('#book/list/standards');
+check(/data-act="list-edit"/.test(v) && /data-id="#book\/day\/checklists"/.test(v), 'a checklist shows its editor, and goes back to the same place');
 v = await go('#book/sidework');
-check(JSON.stringify(row(v, 'sw-sub')) === JSON.stringify(['Tasks', 'Checklists', 'Setup', 'Plan a day']) && lit(v, 'sw-sub') === 'tasks', 'four tabs, Tasks first');
-check(/data-act="sw-fprio"/.test(v) && /data-swfilter="pos"/.test(v) && /class="badge">Draft/.test(v) && /to confirm/.test(v) && !/id="sw-checklists"/.test(v), 'Tasks: the filters, the chips, Draft badges and what’s to confirm; no leftover list');
-v = await go('#book/sidework/checklists');
-check(lit(v, 'sw-sub') === 'checklists' && /Lists the procedures don’t cover/.test(v) && (v.match(/data-act="go" data-id="#book\/list\//g) || []).length === 5 && /Deep clean/.test(v) && /· Draft/.test(v) && /data-act="list-new"/.test(v), 'Checklists: every list (5), the retired one marked Draft, and New checklist');
-check(/<h2 class="sec-h">Server<\/h2>/.test(v) && !/<h3 class="sec-h">Server/.test(v), '…with role headings one level under the page’s');
+check(JSON.stringify(row(v, 'go-sub')) === JSON.stringify(['Day', 'Sidework', 'How-to', 'Maps', 'Packet']) && lit(v, 'go-sub') === 'sidework', 'Sidework joins Book’s row');
+check(JSON.stringify(row(v, 'sw-sub')) === JSON.stringify(['Tasks', 'Setup', 'Plan a day']) && lit(v, 'sw-sub') === 'tasks' && /This plan is parked\./.test(v), 'three tabs, Tasks first, and a note that the plan is parked');
+check(/data-act="sw-fprio"/.test(v) && /data-swfilter="pos"/.test(v) && /class="badge">Draft/.test(v) && /to confirm/.test(v), 'Tasks: the filters, the chips, Draft badges and what’s to confirm');
 v = await go('#book/sidework/setup'); check(lit(v, 'sw-sub') === 'setup' && /data-act="sw-pos-edit"/.test(v), 'Setup: positions, procedures, lineups');
 v = await go('#book/sidework/plan'); check(lit(v, 'sw-sub') === 'plan' && /id="sw-pday"/.test(v) && /Who covers what/.test(v), 'Plan a day');
-v = await go('#book/list/standards');
-check(/data-id="#book\/sidework\/checklists"[^>]*>[^<]*<svg[^>]*>.*?<\/svg> Checklists<\/button>/.test(v), 'in setup mode a checklist’s back button goes to the Checklists tab');
-check(/data-act="list-edit"/.test(v), '…and its editor shows');
 setSetup(false);
 v = await go('#book/sidework/plan');
-check(!/id="sw-pday"/.test(v) && /id="sw-checklists"/.test(v) && noEditors(v), 'turning setup mode off: the same address is the daily list again');
+check(!/id="sw-pday"/.test(v) && here() === 'book/day/jobs' && noEditors(v), 'turning setup mode off: the same address is the sheet’s jobs again');
 
 console.log('\n5. Lead: five sections, Follow-ups’ number, out-of-date copies');
 const openN = () => (L().follow || []).filter((f) => f.status !== 'done').length;
@@ -208,19 +205,12 @@ check(row(v, 'go-lsub')[0] === 'Follow-ups' && !/Out of date on paper/.test(v), 
 check(!/>Printed</.test(v) && !/printedView/.test(v), 'no Printed section in Lead');
 act('go-lsub', { id: 'crew' }); await new Promise((r) => setTimeout(r, 5)); check(here() === 'lead/crew', 'a section button goes to its address');
 
-console.log('\n6. Crew: each person’s list, no warnings');
+console.log('\n6. Crew: who’s on and their breaks');
 S.floor.people[0].pos = 'p-open-a'; S.floor.people[0].in = '07:00'; S.floor.people[1].pos = 'p-server-am'; S.floor.people[1].in = '07:00';
 v = await go('#lead/crew');
-const panel = v.slice(v.indexOf('id="sw-floor-h"'));
-check(/Each person’s list/.test(panel) && /Sam · Opener/.test(panel) && /Riley · Morning server/.test(panel), 'the panel keeps each person’s list');
-check(!/sw-sum|Every must-do|nobody on|Needs someone|Late|late|Moved to a backup|Can wait|Nobody is on then|isn’t in until|tasks? have no time/.test(panel), 'no summary line, Needs someone, Late, Moved or Can wait, though Sam is in after the brew station is due and a must-do has nobody on');
-check(/<span class="swtag p-always">Always<\/span>/.test(panel) && !/swtag p-(must|should|time)/.test(panel), 'only the Always tag');
-check(/class="view-top lead-top"/.test(v) && /data-act="brk-start"/.test(v), '…and the breaks board is as before');
-act('sw-floor-copy', {}); await new Promise((r) => setTimeout(r, 5));
-check(/Sam · Opener/.test(copied) && !/Needs someone|late|Late/.test(copied), 'Copy for team chat leaves the warnings out too');
+check(/class="view-top lead-top"/.test(v) && /data-act="brk-start"/.test(v) && /data-act="floor-copy"/.test(v), 'the breaks board, with Copy status');
+check(!/sw-|Sidework|Opener|Morning server|Needs someone|nobody on/.test(v), 'no positions, no sidework lists, nothing about work nobody has');
 S.floor.people.forEach((p) => { delete p.pos; });
-v = await go('#lead/crew');
-check(!/Needs someone|nobody on/.test(v), 'with nobody given a position there’s still no warning');
 setSetup(true);
 v = await go('#book/sidework/plan');
 act('sw-ptog', { id: 'p-open-b' });
@@ -260,12 +250,12 @@ L().printed.length = 0;
 const book = S.book.local;
 const keep = [book.lists[0].name, book.assignments[0].text, book.cards[0].title];
 book.lists[0].name = soak; book.assignments[0].text = soak; book.cards[0].title = soak;
-for (const h of ['#book/sidework', '#book/day/jobs', '#book/howto']) { v = await go(h); check(!/<img src=x/.test(v) && v.includes('&lt;img'), h + ': a list, job and card title show as text'); }
+for (const h of ['#book/day/checklists', '#book/day/jobs', '#book/howto']) { v = await go(h); check(!/<img src=x/.test(v) && v.includes('&lt;img'), h + ': a list, job and card title show as text'); }
 [book.lists[0].name, book.assignments[0].text, book.cards[0].title] = keep;
 const W = S.side.local; const pn = W.procedures[0].name, tn = W.tasks[0].name, ps = W.positions[0].name;
 W.procedures[0].name = soak; W.tasks[0].name = soak; W.positions[0].name = soak;
-v = await go('#book/sidework');
-check(!/<img src=x/.test(v) && (v.match(/&lt;img src=x/g) || []).length >= 3, 'daily Sidework: a procedure, task and position name show as text');
+setSetup(true); v = await go('#book/sidework'); setSetup(false);
+check(!/<img src=x/.test(v) && (v.match(/&lt;img src=x/g) || []).length >= 3, 'Sidework, in setup mode: a procedure, task and position name show as text');
 [W.procedures[0].name, W.tasks[0].name, W.positions[0].name] = [pn, tn, ps];
 
 console.log('\n9. Words');

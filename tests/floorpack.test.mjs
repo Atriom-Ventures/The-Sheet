@@ -3,7 +3,8 @@
 // test: a phone with a marker in every place a name can live makes a pack, and no marker may be anywhere in
 // it. Then what a pack holds, reading one (a bad file changes nothing), which phones open one, a staff phone
 // (no GitHub, no keys, no backups, no editors), the print log, approvals and the kitchen's check travelling as
-// dates only, "See it as staff" writing nothing, and Now on a staff phone. All made up: the sample data in
+// dates only, "See it as staff" writing nothing, and Now on a staff phone (the assignment sheet's jobs; no pack holds
+// the sidework plan since 1.23, and one from before still opens without it). All made up: the sample data in
 // tests/fixtures. run-all runs this in three time zones.
 import path from 'node:path';
 import { makePhone, outDir, checker } from './lib/phone.mjs';
@@ -117,8 +118,8 @@ const seed = leadPhone((s) => {
   // Private cards and the staffing plan (phone only), and a checklist item that links to a private card.
   s.priv = { staffPlan: { note: mark('the staffing plan'), days: [{ who: mark('a name on the staffing plan') }] }, cards: [{ id: 'pc-1', title: mark('a private card'), why: mark('a private card’s words'), steps: [], updated: '2026-01-15' }] };
   b.tasks.push({ id: 'i-priv', list: 'opening', text: 'Read the card', card: 'pc-1', updated: '2026-01-15' });
-  // Sidework's lineups.
-  s.side.local.lineups.forEach((l) => { l.name += ' ' + mark('a lineup'); });
+  // The sidework plan, whole: no pack holds it (since 1.23).
+  ['positions', 'procedures', 'tasks', 'lineups'].forEach((k) => s.side.local[k].forEach((x) => { x.name += ' ' + mark('the sidework plan’s ' + k); }));
   // Floor plan versions not in use.
   const pl = s.plans.local;
   pl.versions.filter((v) => v.id !== pl.live).forEach((v) => { v.name += ' ' + mark('a floor plan version not in use'); v.note = mark('the note on a version not in use'); (v.rooms || []).forEach((r) => { r.name += ' ' + mark('a room in a version not in use'); }); });
@@ -137,7 +138,7 @@ const seed = leadPhone((s) => {
   s.count.by = mark('who is counting');
   s.conflicts = [{ id: 'cf', key: 'book', file: 'book.json', at: '2026-01-18T10:00:00Z', review: false, who: mark('a clash note’s name'), path: '.cards[x].title', kept: 'phone', ours: mark('a clash note'), theirs: '' }];
   Object.assign(s.settings, { name: mark('the name this phone signs with'), initials: '', floorNames: [mark('a remembered staff name')], token: mark('the Floor key'), invToken: mark('the Inventory key'), trainToken: mark('the Training key') });
-  // Every `by`, and a field the app doesn't know yet, on every object in the five parts a pack is made from.
+  // Every `by`, and a field the app doesn't know yet, on every object in the parts a pack is made from and the plan.
   for (const [k, label] of [['book', 'the book'], ['side', 'sidework'], ['plans', 'the floor plans'], ['packet', 'the packet'], ['menu', 'the allergen card']]) {
     const u = mark('a field the app doesn’t know yet, in ' + label), by = mark('a by, in ' + label);
     deep(s[k].local, (o) => { o.extra = u; o.by = by; });
@@ -155,9 +156,9 @@ check(Mk.packet.isApproved('k-start') && Mk.c3.isChecked(Mk.S.menu.local), '(the
 const made1 = Mk.fp.makePack();
 const text1 = JSON.stringify(made1);
 for (const [place, m] of markers) check(!text1.includes(m), 'not in the pack: ' + place);
-check(made1.parts.book.cards.some((c) => c.title === 'Setting a table') && made1.parts.book.lists.some((l) => l.name === 'Expo') && made1.parts.side.procedures.some((p) => p.name === 'Opening') &&
+check(made1.parts.book.cards.some((c) => c.title === 'Setting a table') && made1.parts.book.lists.some((l) => l.name === 'Expo') && made1.parts.book.assignments.some((a) => a.text === 'Patio setup') &&
   made1.parts.plans.versions.length === 1 && made1.parts.plans.versions[0].rooms.some((r) => r.name === 'Main room') && made1.parts.packet.cards.length === 2 && !!made1.parts.menu && made1.parts.menu.rows.length === seed.menu.local.rows.length,
-'…and the pack isn’t empty: How-to cards, the Expo list, sidework, the floor plan in use, the packet, and the checked allergen card');
+'…and the pack isn’t empty: How-to cards, the Expo list, the sheet’s jobs, the floor plan in use, the packet, and the checked allergen card');
 check(made1.checks.packet.some((x) => x.card === 'k-start' && x.date === '2026-01-12') && !!made1.checks.menu && made1.checks.menu.date === '2026-01-13', 'the approval and the kitchen’s check travel, as dates');
 const St0 = await phone('Clean', {});
 const opened = St0.fp.loadPack(copy(made1));
@@ -178,11 +179,11 @@ console.log('\n2. What a pack holds (D2)');
 at(6, 30);
 const Fp = await phone('Fp', leadPhone());
 approveAll(Fp);
-const src = copy({ book: Fp.S.book.local, side: Fp.S.side.local, plans: Fp.S.plans.local, packet: Fp.S.packet.local, menu: Fp.S.menu.local });
+const src = copy({ book: Fp.S.book.local, plans: Fp.S.plans.local, packet: Fp.S.packet.local, menu: Fp.S.menu.local });
 const pk1 = Fp.fp.makePack(new Date(2026, 0, 19, 6, 30));
-check(Object.keys(pk1).join() === 'type,schema,id,made,rev,parts,checks,counts' && pk1.type === Fp.fp.PACK_TYPE && pk1.type === 'the-sheet-floor-pack' && pk1.schema === 1, 'a pack is { type: the-sheet-floor-pack, schema 1, id, made, rev, parts, checks, counts }');
+check(Object.keys(pk1).join() === 'type,schema,id,made,rev,parts,checks,counts' && pk1.type === Fp.fp.PACK_TYPE && pk1.type === 'the-sheet-floor-pack' && pk1.schema === 2, 'a pack is { type: the-sheet-floor-pack, schema 2, id, made, rev, parts, checks, counts }');
 check(typeof pk1.id === 'string' && pk1.id.length > 4 && pk1.made === new RealDate(2026, 0, 19, 6, 30).toISOString(), 'its id, and when it was made (' + pk1.made + ')');
-check(Object.keys(pk1.parts).join() === 'book,side,plans,packet,menu', 'its parts: the book, sidework, the floor plans, the packet, and the allergen card (checked)');
+check(Object.keys(pk1.parts).join() === 'book,plans,packet,menu', 'its parts: the book, the floor plans, the packet, and the allergen card (checked). No sidework plan: the assignment sheet’s jobs are in the book');
 check(pk1.rev === '2026-01-19', 'rev: the newest change in what it’s made from (the approval recorded today): ' + pk1.rev);
 const pb = pk1.parts.book;
 check(pb.cards.map((c) => c.id).join() === 'opening-solo,set-table,safety-calls,spill', 'How-to: every card but the draft');
@@ -195,9 +196,6 @@ check(pb.day.blocks.length === 5 && pb.day.end === '21:00' && pb.day.pmStart ===
 check(deepEq([pb.people, pb.links, pb.training, pb.outlets, pb.messaging, pb.posName], [[], [], [], [], '', '']), 'no people list, links, skills, outlets, chat app or POS name: they’re there, empty, so today’s screens still draw');
 const strip = (o, keys = ['by']) => { const c = copy(o); deep(c, (x) => { for (const k of keys) delete x[k]; }); return c; };
 check(deepEq(pb.cards[1], strip(src.book.cards.find((c) => c.id === 'set-table'), ['by', 'draft'])), 'a card comes over word for word');
-const ps = pk1.parts.side;
-check(ps.positions.length === 6 && ps.procedures.length === 4 && ps.procedures.filter((p) => p.draft).length === 3 && ps.tasks.length === 12 && deepEq(ps.lineups, []), 'sidework: positions, procedures (drafts too, as Now shows them) and tasks; no lineups');
-check(deepEq(ps.tasks, strip(src.side.tasks)) && deepEq(ps.procedures, strip(src.side.procedures)) && deepEq(ps.positions, strip(src.side.positions)), '…each word for word, without who changed it');
 const pp = pk1.parts.plans;
 check(pp.live === 'v-now' && pp.versions.length === 1 && pp.versions[0].id === 'v-now' && deepEq(pp.versions[0].rooms, strip(src.plans.versions.find((v) => v.id === 'v-now').rooms)), 'floor plans: only the version in use, room for room');
 const pkt = pk1.parts.packet;
@@ -207,7 +205,7 @@ check(!('stamp' in pm) && !('checkedBefore' in pm), 'the allergen card, with no 
 const plainSrc = copy(src.menu); delete plainSrc.stamp; delete plainSrc.checkedBefore;
 check(deepEq(strip(Fp.c3.rowsOf(pm)), strip(Fp.c3.rowsOf(plainSrc))) && deepEq(Fp.c3.kitchenOf(pm), Fp.c3.kitchenOf(plainSrc)) && deepEq(Fp.c3.cardOf(pm), Fp.c3.cardOf(plainSrc)) && deepEq(Fp.c3.guideOf(pm), Fp.c3.guideOf(plainSrc)) && Fp.c3.ALLERGENS.every((a) => deepEq(Fp.c3.notesOf(pm, a.id), Fp.c3.notesOf(plainSrc, a.id))), '…every row, allergen, diet box, piece of shared equipment, note and word as the card has them');
 check(Fp.pages.allPages(pm) === Fp.pages.allPages(plainSrc) && ['front', 'back', 'B', 'L', 'D'].every((id) => Fp.pages.pageHTML(pm, id) === Fp.pages.pageHTML(plainSrc, id)), '…so all five pages come out exactly as on the lead’s phone');
-check(deepEq(pk1.counts, { side: { positions: 6, procedures: 4, tasks: 12 }, day: { blocks: 5, jobs: 5 }, howto: { cards: 4, cats: 3, left: 1 }, lists: { lists: 4, items: 9, left: 4 }, plans: { live: true, version: 'Current layout', rooms: src.plans.versions.find((v) => v.id === 'v-now').rooms.length }, packet: [{ id: 'k-start', name: 'Starter card', approved: '2026-01-12' }, { id: 'k-when', name: 'Second card', approved: '' }], menu: { in: true, checked: '2026-01-13', rows: src.menu.rows.length } }), 'counts, for More → Floor pack: ' + JSON.stringify(pk1.counts));
+check(deepEq(pk1.counts, { day: { blocks: 5, jobs: 5 }, howto: { cards: 4, cats: 3, left: 1 }, lists: { lists: 4, items: 9, left: 4 }, plans: { live: true, version: 'Current layout', rooms: src.plans.versions.find((v) => v.id === 'v-now').rooms.length }, packet: [{ id: 'k-start', name: 'Starter card', approved: '2026-01-12' }, { id: 'k-when', name: 'Second card', approved: '' }], menu: { in: true, checked: '2026-01-13', rows: src.menu.rows.length } }), 'counts, for More → Floor pack: ' + JSON.stringify(pk1.counts));
 check(deepEq(pk1.checks, { packet: [{ card: 'k-start', date: '2026-01-12', hash: Fp.packet.fingerprint(pkt.cards[0]) }], menu: { date: '2026-01-13', hash: Fp.c3.fingerprint(pm) } }), 'checks: the approval and the kitchen’s check as dates, each tied to the words in the pack');
 check(Fp.fp.makePack().id !== pk1.id, 'every pack has an id of its own');
 const plans0 = Fp.S.plans.local; Fp.S.plans.local = Object.assign(copy(plans0), { live: null });
@@ -226,7 +224,7 @@ check(St.fp.isPackFile(pk1) && !St.fp.isPackFile(fixture('packet.json')) && !St.
 const bad = (what, fn, want) => { const p = copy(pk1); fn(p); return [what, p, want]; };
 const BAD = [
   bad('another kind of file', (p) => { p.type = 'the-sheet-packet'; }),
-  bad('a newer schema', (p) => { p.schema = 2; }, /newer version of the app.*update/i),
+  bad('a newer schema', (p) => { p.schema = 3; }, /newer version of the app.*update/i),
   bad('a schema the app doesn’t know', (p) => { p.schema = 'one'; }),
   bad('something a pack doesn’t hold', (p) => { p.notes = 'x'; }),
   bad('no id', (p) => { p.id = ''; }),
@@ -238,7 +236,7 @@ const BAD = [
   bad('the book’s cards not a list', (p) => { p.parts.book.cards = { a: 1 }; }),
   bad('a card with no id', (p) => { p.parts.book.cards[0].id = 7; }),
   bad('a checklist that isn’t readable', (p) => { p.parts.book.lists[1] = 'Opening'; }),
-  bad('sidework tasks not a list', (p) => { p.parts.side.tasks = 'tasks'; }),
+  bad('a sidework plan, which packs don’t hold now', (p) => { p.parts.side = fixture('sidework.json'); }),
   bad('a floor plan version that isn’t readable', (p) => { p.parts.plans.versions = ['v']; }),
   bad('a packet card with no sides', (p) => { p.parts.packet.cards[0].sides = 'front'; }),
   bad('allergen rows not a list', (p) => { p.parts.menu.rows = {}; })
@@ -256,6 +254,20 @@ check(!St.fp.loadPack(BAD[0][1]).ok && !St.fp.loadPack(BAD[10][1]).ok && whole(S
 toastEl.textContent = '';
 await St.more.importText('{"type":"the-sheet-floor-pack",');
 check(whole(St) === w0 && /JSON/.test(toast()), 'a file cut short: nothing changes');
+
+// A pack from before 1.23 (schema 1) had the sidework plan. It still opens, without it.
+const old1 = Object.assign(copy(pk1), { schema: 1, id: 'fp-old' }); old1.parts.side = fixture('sidework.json'); old1.counts.side = { positions: 6, procedures: 4, tasks: 12 };
+const ro1 = St.fp.readPack(copy(old1));
+check(ro1.ok && ro1.pack.schema === 2 && deepEq(ro1.pack.parts, pk1.parts) && deepEq(ro1.pack.checks, pk1.checks) && !('side' in ro1.counts), 'a pack from before (schema 1, with the sidework plan) reads as the same pack without the plan' + (ro1.ok ? '' : ': ' + ro1.error));
+old1.parts.side = 'anything'; check(St.fp.readPack(old1).ok, '…whatever is where its plan was');
+{
+  // A phone that 1.22 left holding one: the plan is in its storage. The next pack it opens takes the plan off it.
+  const slot = (d) => ({ base: null, local: d, sha: null, syncedAt: null });
+  const O = await phone('Old', { book: slot(copy(pk1.parts.book)), side: slot(fixture('sidework.json')), plans: slot(copy(pk1.parts.plans)), packet: slot(copy(pk1.parts.packet)), pack: { id: 'fp-old', made: new RealDate(2026, 0, 18).toISOString(), rev: '2026-01-18', checks: { packet: [], menu: null } }, settings: { setupDone: true } });
+  check(O.sy.appMode() === 'staff' && O.fp.staffNow().groups.length === 2 && !JSON.stringify(O.fp.staffNow()).includes('Brew station'), 'a phone still holding a 1.22 pack: its Now is the sheet’s jobs, and none of the plan');
+  check(O.fp.loadPack(copy(pk1)).ok, '(it opens a newer one)'); await settled(O);
+  check(O.S.side.local === null && O.mem().side.local === null, '…and the plan is off the phone, storage included');
+}
 
 /* ======================================================================== */
 console.log('\n4. Which phones open one (D8)');
@@ -288,7 +300,7 @@ await St.more.importText(JSON.stringify(pk1));
 await settled(St);
 check(St.st.hasPack() && St.sy.appMode() === 'staff' && /opened/i.test(toast()) && asked.length === 0, 'a phone that isn’t set up opens it with no questions, and runs as a staff phone (“' + toast() + '”)');
 check(deepEq(St.fp.packOnPhone(), { id: pk1.id, made: pk1.made, rev: pk1.rev }) && deepEq(St.mem().pack.checks, pk1.checks), 'packOnPhone(): its id, when it was made and its revision; the record is stored with the dates');
-check(['book', 'side', 'plans', 'packet', 'menu'].every((k) => deepEq(St.S[k].local, pk1.parts[k]) && St.S[k].base === null && !St.S[k].sha && deepEq(St.mem()[k].local, pk1.parts[k])), 'its parts are this phone’s copies, with no connection, saved to its storage');
+check(['book', 'plans', 'packet', 'menu'].every((k) => deepEq(St.S[k].local, pk1.parts[k]) && St.S[k].base === null && !St.S[k].sha && deepEq(St.mem()[k].local, pk1.parts[k])), 'its parts are this phone’s copies, with no connection, saved to its storage');
 check(St.st.hasBook() && St.sy.appMode() === 'staff' && !St.mode.canSetup() && St.mode.setSetup(true) === false && !St.mode.setupOn(), 'staff mode is worked out before full (its book is there), and setup mode can’t turn on');
 globalThis.__mem_St2 = globalThis.__mem_St;
 const St2 = await phone('St2');
@@ -338,16 +350,16 @@ check(Bk.sy.appMode() === 'full' && !Bk.st.hasPack(), 'and a backup file with a 
 
 /* ======================================================================== */
 console.log('\n6. A newer pack keeps today’s ticks; an older one asks first');
-St.st.toggleTick('sw:t-brew'); St.st.toggleTick('t1');
+St.st.toggleTick('a2'); St.st.toggleTick('t1');
 const later = (h, m, fn) => { at(h, m); const p = Fp.fp.makePack(); if (fn) fn(p); return p; };
-Fp.st.edit('side', (w) => { w.tasks.find((t) => t.id === 't-ice').name = 'Ice well full to the line'; });
+Fp.st.edit('book', (b) => { b.assignments.find((a) => a.id === 'a2').text = 'Patio setup, heaters on'; });
 const pk2 = later(9, 0);
 at(9, 5);
 toastEl.textContent = ''; asked.length = 0;
 await St.more.importText(JSON.stringify(pk2));
 await settled(St);
-check(St.fp.packOnPhone().id === pk2.id && St.S.side.local.tasks.find((t) => t.id === 't-ice').name === 'Ice well full to the line' && asked.length === 0, 'a newer pack replaces it with no question (“' + toast() + '”)');
-check(St.st.isTicked('sw:t-brew') && St.st.isTicked('t1'), '…and today’s ticks stay');
+check(St.fp.packOnPhone().id === pk2.id && St.S.book.local.assignments.find((a) => a.id === 'a2').text === 'Patio setup, heaters on' && asked.length === 0, 'a newer pack replaces it with no question (“' + toast() + '”)');
+check(St.st.isTicked('a2') && St.st.isTicked('t1'), '…and today’s ticks stay');
 asked.length = 0;
 await St.more.importText(JSON.stringify(pk2));
 check(asked.length === 0 && St.fp.packOnPhone().id === pk2.id, 'the same pack again: no question');
@@ -360,7 +372,7 @@ check(asked.length === 1 && /older/i.test(asked[0]) && whole(St) === w0, 'an old
 answer = true;
 await St.more.importText(JSON.stringify(pk1));
 await settled(St);
-check(St.fp.packOnPhone().id === pk1.id && St.st.isTicked('sw:t-brew'), 'saying yes opens it, and the ticks still stay');
+check(St.fp.packOnPhone().id === pk1.id && St.st.isTicked('a2'), 'saying yes opens it, and the ticks still stay');
 answer = false;
 check(St.fp.packAge(pk2) === 'newer' && St.fp.packAge(pk1) === 'same' && St.fp.packAge(Object.assign(copy(pk1), { id: 'other', made: new RealDate(2026, 0, 18).toISOString() })) === 'older', 'packAge(): newer, same or older than the one on the phone');
 await St.more.importText(JSON.stringify(pk2)); await settled(St);
@@ -391,9 +403,9 @@ const kw = St.S.packet.local.cards[0].name, rw = St.S.menu.local.rows[0].name;
 St.S.packet.local.cards[0].name += ' (changed on the phone)'; St.S.menu.local.rows[0].name += ' (changed on the phone)';
 check(St.fp.packApproval('k-start') === null && St.fp.packChecked() === null, 'words changed on the phone itself: the dates go too');
 St.S.packet.local.cards[0].name = kw; St.S.menu.local.rows[0].name = rw;
-const sneak = forged((p) => { p.parts.book.cards.push({ id: 'snuck', title: 'Snuck in', draft: true, by: 'Forgername' }); p.parts.book.lists.push({ id: 'l-pic', name: 'Lead and PIC', role: 'r-x' }); p.parts.book.roles.push({ id: 'r-x', name: 'Lead / PIC' }); p.parts.side.lineups = [{ id: 'l-usual', name: 'Usual', on: [] }]; p.parts.book.people = ['Forgername']; }, 13);
+const sneak = forged((p) => { p.parts.book.cards.push({ id: 'snuck', title: 'Snuck in', draft: true, by: 'Forgername' }); p.parts.book.lists.push({ id: 'l-pic', name: 'Lead and PIC', role: 'r-x' }); p.parts.book.roles.push({ id: 'r-x', name: 'Lead / PIC' }); p.parts.book.people = ['Forgername']; }, 13);
 const rs = St.fp.readPack(sneak);
-check(rs.ok && !rs.pack.parts.book.cards.some((c) => c.id === 'snuck') && !rs.pack.parts.book.lists.some((l) => l.id === 'l-pic') && !rs.pack.parts.side.lineups.length && !rs.pack.parts.book.people.length && !JSON.stringify(rs.pack).includes('Forgername'), 'a draft card, a Lead / PIC list, lineups and a people list put into a pack by hand are left out when it’s read');
+check(rs.ok && !rs.pack.parts.book.cards.some((c) => c.id === 'snuck') && !rs.pack.parts.book.lists.some((l) => l.id === 'l-pic') && !rs.pack.parts.book.people.length && !JSON.stringify(rs.pack).includes('Forgername'), 'a draft card, a Lead / PIC list and a people list put into a pack by hand are left out when it’s read');
 
 /* ======================================================================== */
 console.log('\n8. The print log: a made pack goes out of date, and a newer one replaces it (D7)');
@@ -403,6 +415,8 @@ check(!!rec1 && rec1.what === 'pack' && rec1.label === 'Floor pack' && rec1.wher
 check(deepEq(Fp.pr.target({ kind: 'pack' }), { label: 'Floor pack', rev: Fp.fp.packRev() }) && deepEq(Fp.fp.printTarget(), Fp.pr.target({ kind: 'pack' })), 'target({ kind: pack }) gives { label: Floor pack, rev }');
 check(!Fp.pr.isStale(rec1).stale && !Fp.pr.staleCopies().some((p) => p.id === rec1.id), 'just made: up to date');
 at(9, 0, 20);
+Fp.st.edit('side', (w) => { w.tasks[0].name = 'Reworded'; w.tasks[0].updated = '2026-01-20'; });
+check(!Fp.pr.isStale(rec1).stale && Fp.fp.packRev() === pk2.rev, 'a change to the parked sidework plan: still up to date, because the plan isn’t in a pack');
 Fp.st.edit('book', (b) => { const c = b.cards.find((x) => x.id === 'spill'); c.why += ' Every time.'; c.updated = '2026-01-20'; });
 check(Fp.pr.isStale(rec1).stale && Fp.pr.staleCopies().some((p) => p.id === rec1.id), 'a book change the next day: it’s out of date, and counts in Follow-ups');
 const pk3 = Fp.fp.makePack(), rec2 = Fp.fp.logPack('', pk3);
@@ -461,9 +475,9 @@ check(Pv.sy.appMode() === 'staff' && !Pv.mode.canSetup() && Pv.mode.setSetup(tru
 check(deepEq(Pv.S.book.local, expectBook) && !Pv.S.book.local.cards.some((c) => c.draft) && !Pv.S.book.local.lists.some((l) => l.id === 'l-pic') && Pv.S.book.local.title === 'Retitled a moment before', 'the screens read the pack: no drafts, no Lead / PIC list');
 check(!Pv.S.settings.token && !Pv.S.settings.name && !Pv.S.state.local && !Pv.S.floor.people.length && !Pv.S.trainees.length && !Pv.S.priv.cards.length && Pv.S.day.ticks.length === 0, 'and nothing else of the phone’s: no keys, no name, no follow-ups, Crew, trainees or private cards; ticks start fresh');
 check(deepEq(Pv.fp.packApproval('k-start'), { date: '2026-01-12' }) && deepEq(Pv.fp.packChecked(), { date: '2026-01-13' }) && !!Pv.fp.packOnPhone(), 'the approval and the check read as dates, as on a staff phone');
-check(Pv.fp.pickPos('p-open-a') && Pv.fp.staffNow().pos === 'p-open-a', 'a position can be picked');
-Pv.st.toggleTick('sw:t-brew'); Pv.st.toggleTick('t1');
-check(Pv.st.isTicked('sw:t-brew'), 'ticks tick, on the preview’s own day');
+check(Pv.fp.staffNow().groups.map((g) => g.id).join() === 'jobs-am,jobs-pm' && !Pv.S.side.local, 'its Now is the sheet’s jobs, with no sidework plan behind it');
+Pv.st.toggleTick('a2'); Pv.st.toggleTick('t1');
+check(Pv.st.isTicked('a2'), 'ticks tick, on the preview’s own day');
 Pv.st.edit('book', (b) => { b.title = 'Changed in the preview'; });
 check(Pv.S.book.local.title === 'Retitled a moment before', 'edit() does nothing');
 Pv.st.save('book'); Pv.st.save('settings'); await Pv.st.flush(); await wait(200);
@@ -491,7 +505,7 @@ check(!!threw && Pv.mem().book.local.title === 'Retitled a moment before' && Pv.
 // A reload ends it: the same storage, opened fresh.
 globalThis.__mem_Pv2 = globalThis.__mem_Pv;
 const Pv2 = await phone('Pv2');
-check(Pv2.sy.appMode() === 'full' && !Pv2.st.previewing() && !Pv2.st.hasPack() && Pv2.S.book.local.cards.some((c) => c.draft) && !Pv2.S.day.ticks.includes('sw:t-brew'), 'a reload ends it: the phone opens as it was, with nothing of the preview');
+check(Pv2.sy.appMode() === 'full' && !Pv2.st.previewing() && !Pv2.st.hasPack() && Pv2.S.book.local.cards.some((c) => c.draft) && !Pv2.S.day.ticks.includes('a2'), 'a reload ends it: the phone opens as it was, with nothing of the preview');
 check(Pv.fp.endPreview() === true && !Pv.st.previewing() && Pv.sy.appMode() === 'full' && Pv.mode.canSetup(), 'endPreview() turns it off');
 check(KEYS.every((k) => Pv.S[k] === real[k]) && canon(Object.fromEntries(KEYS.map((k) => [k, Pv.S[k]]))) === realS, 'the whole phone is the same as before: every key, in memory');
 check(canon(Pv.mem()) === memAt && Pv.writes().length === writesAt + 1, '…and in storage (the one write tried above was refused)');
@@ -500,45 +514,26 @@ Pv.st.edit('book', (b) => { b.title = 'Back to normal'; }); await settled(Pv);
 check(Pv.mem().book.local.title === 'Back to normal', 'and edits save again afterwards');
 
 /* ======================================================================== */
-console.log('\n10. Now on a staff phone (D5)');
+console.log('\n10. Now on a staff phone: the assignment sheet’s jobs (since 1.23)');
 at(6, 30, 19);
 const Sn = await phone('Sn', {});
-check(Sn.fp.loadPack(copy(pk1)).ok, '(a staff phone with the first pack)');
-const tdItems = Fp.td.today(new Date()).flatMap((g) => g.items);
-check(tdItems.every((i) => 'pos' in i) && tdItems.find((i) => i.id === 't-brew').pos === 'p-open-a' && tdItems.find((i) => i.id === 't-spill').pos === '' && tdItems.filter((i) => !String(i.tick).startsWith('sw:')).every((i) => i.pos === ''), 'today()’s items carry pos: the owner position’s id; none for a checklist item or a task nobody owns');
+const pkJobs = copy(pk1); pkJobs.id = 'fp-jobs'; pkJobs.parts.book.assignments.push({ id: 'a6', shift: 'all', text: 'Wipe your tables', updated: '2026-01-15' }, { id: 'a7', shift: 'night', text: 'A shift the app doesn’t know' });
+check(Sn.fp.loadPack(pkJobs).ok, '(a staff phone with a pack)');
 Sn.S.floor = { date: '2026-01-19', people: [{ id: 'x', name: 'Boardname', pos: 'p-open-b', in: '06:00' }] }; // never on a staff phone, but even so
+const shape = (n) => n.groups.map((g) => g.id + '=' + g.state + (g.open ? '+' : '-') + ':' + g.items.map((i) => i.id).join(',')).join(' ');
 let sn = Sn.fp.staffNow();
-check(sn.pos === '' && sn.mine.length === 0 && sn.done === 0 && sn.total === 0 && sn.positions.map((p) => p.id).join() === 'p-open-a,p-open-b,p-server-am,p-lead-am,p-lead-pm,p-server-pm' && sn.positions[0].name === 'Opener', 'nothing picked yet: the positions to pick from, and no sidework of your own');
-check(sn.others.map((g) => g.id).join() === 'proc:pr-open,proc:pr-switch,proc:pr-handoff,proc:pr-close,proc:' && sn.needed && sn.needed.items.map((i) => i.id).join() === 't-spill', '…everyone’s sidework, by procedure, and As needed');
-check(Sn.fp.pickPos('not-a-position') === false && Sn.fp.pickedPos() === '', 'a position that isn’t in the pack can’t be picked');
-check(Sn.fp.pickPos('p-open-b') && Sn.S.day.pos === 'p-open-b' && Sn.fp.pickedPos() === 'p-open-b', 'pickPos(): “I’m on today” is S.day.pos');
-await settled(Sn);
-check(Sn.mem().day.pos === 'p-open-b', '…saved with today’s ticks, on this phone');
-sn = Sn.fp.staffNow();
-const mine = sn.mine.map((g) => g.id + '=' + g.state + (g.open ? '+' : '-') + ':' + g.items.map((i) => i.id).join(',')).join(' ');
-check(mine === 'proc:pr-open=now+:t-ice,t-tables,t-menus', 'your sidework first: the tasks your position owns, grouped by the Now rules (' + mine + ')');
-check(sn.mine.every((g) => g.items.every((i) => i.who === '')) && sn.done === 0 && sn.total === 3, '…no name on them, and your own done count (0 of 3)');
-const oth = sn.others.map((g) => g.id + ':' + g.items.map((i) => i.id + '/' + i.who).join(',')).join(' ');
-check(oth === 'proc:pr-open:t-brew/Opener,t-temps/Opener proc:pr-switch:t-reset/Morning server proc:pr-handoff:t-chairs/Evening server,t-handoff/Morning lead proc:pr-close:t-lights/Evening server proc::t-float/Morning lead', 'everyone else, by procedure, each task with its position’s name (' + oth + ')');
-check(sn.needed && sn.needed.kind === 'needed' && sn.needed.items[0].id === 't-spill', 'As needed, at the bottom');
-check(!JSON.stringify(sn).includes('Boardname'), 'no name from a Crew board, ever');
-Sn.S.settings.role = 'floor'; // never set on a staff phone, but even so
-check([...sn.mine, ...sn.others].every((g) => g.kind === 'proc') && Sn.fp.staffNow().others.every((g) => g.items.every((i) => String(i.tick).startsWith('sw:'))), '…and never a role’s checklist');
-Sn.S.settings.role = '';
-Sn.st.toggleTick('sw:t-ice');
-sn = Sn.fp.staffNow();
-check(sn.done === 1 && sn.mine[0].items.find((i) => i.id === 't-ice').done, 'a tick lands on its task, by id');
-at(7, 30, 19);
-sn = Sn.fp.staffNow();
-check(sn.mine[0].state === 'past' && sn.mine[0].open, 'after Opening, it stays open while your tasks in it are left');
-at(13, 30, 19);
-check(Sn.fp.pickPos('p-server-pm'), 'pick another position');
-sn = Sn.fp.staffNow();
-check(sn.mine.map((g) => g.id + '=' + g.state).join() === 'proc:pr-handoff=now,proc:pr-close=later' && sn.mine[0].items.map((i) => i.id).join() === 't-chairs', 'the evening server: Handoff now (a weekly task on its day), Closing later');
+check(sn.shift === 'am' && shape(sn) === 'jobs-am=now+:a1,a2,a3 jobs-all=now+:a6 jobs-pm=later-:a4,a5', '6:30 in the morning: the AM jobs, everyone’s, then the PM jobs folded, each in the sheet’s order (' + shape(sn) + ')');
+check(deepEq(sn.groups[0].items[1], { id: 'a2', text: 'Patio setup', time: '10:30', by: false, card: '', done: false }) && sn.groups[0].items[0].card === 'opening-solo' && sn.groups[2].items[1].by === true, 'a job: its words, its time, whether that’s a deadline, its How-to card, and whether it’s ticked');
+check(!JSON.stringify(sn).includes('Boardname') && !/a7/.test(shape(sn)), 'no name from a Crew board, ever, and no job on a shift the sheet doesn’t have');
+at(12, 59, 19); check(Sn.fp.staffNow().shift === 'am', '12:59: still AM (the book’s PM shift starts at 1:00)');
+at(13, 0, 19); sn = Sn.fp.staffNow();
+check(sn.shift === 'pm' && shape(sn) === 'jobs-pm=now+:a4,a5 jobs-all=now+:a6 jobs-am=later-:a1,a2,a3', '1:00: the PM jobs first, and the AM jobs folded');
+Sn.st.toggleTick('a4');
+check(Sn.fp.staffNow().groups[0].items[0].done && Sn.S.day.ticks.join() === 'a4', 'a tick lands on its job, by the job’s own id');
 at(6, 30, 20);
-check(Sn.fp.pickedPos() === '' && Sn.fp.staffNow().pos === '', 'the next day the pick is gone…');
-Sn.st.rollDay();
-check(!('pos' in Sn.S.day) && Sn.S.day.date === '2026-01-20' && Sn.fp.staffNow().mine.length === 0, '…and a new day starts with none, as ticks do');
+check(Sn.fp.staffNow().groups.every((g) => g.items.every((i) => !i.done)), 'the next day nothing is ticked, even before the day rolls over');
+Sn.S.book.local.assignments = [];
+check(Sn.fp.staffNow().groups.length === 0, 'a pack with no jobs: no groups');
 
 /* ======================================================================== */
 console.log('\n11. Erase this phone’s data');

@@ -989,7 +989,7 @@ console.log('\n32. The floor pack: a staff phone never reaches GitHub, and full 
     await settle();
     let refused = null; try { await Sp.sy.testConnection(Sp.sy.conn('book')); } catch (e) { refused = e; }
     await Sp.act('sync-now');
-    Sp.st.toggleTick('sw:' + Sp.S.side.local.tasks[0].id); Sp.st.edit('book', (b) => { b.title = 'Changed on a staff phone'; });
+    Sp.st.toggleTick(Sp.S.book.local.assignments[0].id); Sp.st.edit('book', (b) => { b.title = 'Changed on a staff phone'; });
     const rs2 = await Sp.sy.syncAll();
     await settle();
     check(rs.off === 'staff' && rs2.off === 'staff' && !!refused && GH.calls.length === callsS && JSON.stringify(Object.values(GH.repos).map((x) => x.files)) === files, 'a staff phone never calls GitHub: a sync, a sync on its own, a connection test, Sync now, with working keys and a change on it');

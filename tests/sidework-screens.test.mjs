@@ -1,9 +1,10 @@
-// The sidework screens (js/views/side.js), on the made-up plan in tests/fixtures/sidework.json: the How sheet,
-// Lead → Floor (a position per person, who covers what, Copy; names never reach the plan), Book → Sidework
-// (filters; edits written field by field, so a sync that lands while a sheet is open isn't undone; delete with
-// undo; reorder; duplicate), a view-only key (no edit buttons anywhere), and printing (one card per procedure,
-// drafts left out unless asked, the rev stamp, the printed log flagging a changed card). Now's checklist has
-// its own test (today.test.mjs). The clock is fixed at a Monday, on the phone's own calendar.
+// The sidework plan's screens (js/views/side.js), in setup mode only since 1.23, on the made-up plan in
+// tests/fixtures/sidework.json: the plan parked (no daily screen draws any of it, its actions do nothing in daily
+// mode, and Crew has no positions), Book → Sidework (the note that says it's parked, the filters, Plan a day; edits
+// written field by field, so a sync that lands while a sheet is open isn't undone; delete with undo; reorder;
+// duplicate), the How sheet, a view-only key (no edit buttons anywhere), and printing (one card per procedure, drafts
+// left out unless asked, the rev stamp, the printed log flagging a changed card). The clock is fixed at a Monday, on
+// the phone's own calendar.
 import path from 'node:path';
 import { makePhone, outDir, checker } from './lib/phone.mjs';
 import { fullPhone } from './lib/fixtures.mjs';
@@ -58,47 +59,41 @@ const task = (id) => (W().tasks || []).find((t) => t.id === id);
 const order = (html, ...names) => names.map((n) => html.indexOf(n)).every((x, i, a) => x >= 0 && (i === 0 || x > a[i - 1]));
 const twice = (a) => { const el = fake({}); app.acts[a](el); app.acts[a](el); };
 
-console.log('\n1. The How sheet');
-act('sw-how', { id: 't-brew' });
-check(/Two rounds/.test(sheetHTML()) && /If out: Second opener, then Morning server/.test(sheetHTML()) && !/data-act="sw-task"/.test(sheetHTML()), 'How opens the task: how it’s done and who covers it, with no Edit in daily mode');
-closeSheet(true);
-setSetup(true); act('sw-how', { id: 't-brew' });
-check(/data-act="sw-task"/.test(sheetHTML()), '…and with Edit in setup mode');
-closeSheet(true); setSetup(false);
-check(!app.acts['sw-pos'] && !app.acts['sw-pos-pick'], 'the old Now’s position pick is gone (Now’s checklist is today.js since 1.18)');
+console.log('\n1. Parked: nothing of the plan in daily mode');
 let v, s;
-
-console.log('\n2. Today’s Floor board gives people positions');
-S.floor.people[0].pos = 'p-open-a'; S.floor.people[0].in = '06:00'; S.floor.people[0].out = '14:00';
-S.floor.people[1].pos = 'p-server-am'; S.floor.people[1].in = '07:00'; S.floor.people[1].out = '15:00';
+const elsewhere = JSON.stringify([S.book.local, S.state.local, S.packet.local]); // a word they share with the plan proves nothing
+const planWords = ['procedures', 'tasks', 'positions'].flatMap((k) => W()[k].map((x) => x.name.replace(/ ?\[.*/, ''))).filter((w) => !elsewhere.includes(w));
+S.floor.people[0].pos = 'p-open-a'; S.floor.people[1].pos = 'p-server-am'; // as a phone on 1.22 left them this morning
+const daily = [];
+for (const h of ['#now', '#quick', '#book', '#book/day', '#book/day/jobs', '#book/day/checklists', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan', '#book/howto', '#lead', '#lead/crew', '#lead/msgs', '#more']) {
+  v = await go(h); const t = v.replace(/<[^>]+>/g, ' '), hit = planWords.filter((w) => t.includes(w)).concat(/data-act="sw-|data-kind="sw/.test(v) ? ['a sidework button'] : []);
+  if (hit.length) daily.push(h + ': ' + hit.slice(0, 3).join(', '));
+}
+check(planWords.length > 15 && !daily.length, 'none of its words or buttons on Now, the quick view, Book, Lead or More' + (daily.length ? ': ' + daily.join(' | ') : ''));
+v = await go('#book/sidework');
+check(app.route.sub === 'day' && app.route.id === 'jobs' && /The jobs on the daily assignment sheet\./.test(v), 'its old address shows the day’s real sidework: the assignment sheet’s jobs');
 v = await go('#lead/crew');
-const fl = v.slice(v.indexOf('id="sw-floor-h"'));
-check(/Sidework today/.test(v) && /Sam · Opener/.test(fl) && /Riley · Morning server/.test(fl), 'Lead → Crew: each person’s list, by person and position');
-check(/Ice well full <span class="sw-for">for Second opener<\/span>/.test(fl) && /Not on: /.test(fl), '…a backup’s list says whose task it is, and the positions not on');
-check(!/Moved to a backup|Needs someone|Can wait|nobody on|Every must-do|isn’t in until|sw-late|sw-sum/.test(fl), '…and no summary, no Needs someone, no Late, nothing moved or waiting (Plan a day, in setup mode, keeps those)');
-check(/Copy for team chat/.test(fl), 'Copy is named for the book’s chat app');
-await app.acts['sw-floor-copy'](fake({}));
-check(/^Sidework · /.test(copied) && /Sam · Opener, 6:00a–2:00p/.test(copied) && /- Ice well full \(for Second opener\)/.test(copied) && !/Needs someone|late/.test(copied) && /Paste it into team chat/.test(toastText()), 'the copied text: each person’s list, and no warnings');
-check(!/Sam|Riley/.test(JSON.stringify(S.side.local)), 'names never reach the sidework plan');
+check(/class="fp-n">Sam /.test(v) && /data-act="brk-start"/.test(v) && !/Sidework today|Opener|Morning server/.test(v), 'Crew: who’s on and their breaks, with no positions and no lists');
 act('fp-edit', { id: 'fp1' });
-check(/id="fp-pos"/.test(sheetHTML()) && /<option value="p-open-a" selected>/.test(sheetHTML()), 'a person’s editor has their sidework position');
-mk('fp-name').value = 'Sam'; mk('fp-station').value = 'Dining room'; mk('fp-in').value = '06:00'; mk('fp-out').value = '14:00'; mk('fp-pos').value = 'p-lead-am';
+check(/id="fp-station"/.test(sheetHTML()) && !/fp-pos|Sidework position/.test(sheetHTML()), '…and a person’s editor asks for no position');
+mk('fp-name').value = 'Sam'; mk('fp-station').value = 'Patio'; mk('fp-in').value = '06:00'; mk('fp-out').value = '14:00';
 act('fp-save', { id: 'fp1' });
-check(S.floor.people[0].pos === 'p-lead-am', '…and saving it changes their position for today');
-S.floor.people[0].pos = 'p-open-a';
+check(S.floor.people[0].station === 'Patio' && S.floor.people[0].in === '06:00', '…and still saves the rest');
+act('print-menu', {}); check(!/swcards|Sidework cards/.test(sheetHTML()), 'Print doesn’t offer its cards'); closeSheet(true);
+v = await go('#lead'); check(!/data-act="sw-blank"|where\?/.test(v), 'its open questions aren’t in Follow-ups');
+act('sw-how', { id: 't-brew' }); act('sw-blank', { what: 'task', id: 't-temps' }); act('sw-task', { id: 't-brew' });
+check(!/Brew station|Fridge temps/.test(sheetHTML()), 'and none of its actions does anything');
+check(!app.acts['sw-pos'] && !app.acts['sw-pos-pick'] && !app.acts['sw-floor-copy'] && !app.acts['pick-pos'], 'the position picks and Crew’s Copy are gone');
 
-console.log('\n3. Book → Sidework: looking, and in setup mode its filters and Plan a day');
-setSetup(false);
+console.log('\n2. The How sheet, in setup mode');
+setSetup(true); act('sw-how', { id: 't-brew' });
+check(/Two rounds/.test(sheetHTML()) && /If out: Second opener, then Morning server/.test(sheetHTML()) && /data-act="sw-task"/.test(sheetHTML()), 'how it’s done, who covers it, and Edit');
+closeSheet(true);
+
+console.log('\n3. Book → Sidework in setup mode: the note, the filters and Plan a day');
 v = await go('#book/sidework');
-check(/data-act="sw-how" data-id="t-brew"/.test(v) && !/data-act="sw-task"/.test(v) && !/data-act="sw-mv"/.test(v), 'in daily mode, a task opens its How sheet; no editors, no reordering');
-check(!/to confirm|Draft|data-act="sw-sub"/.test(v) && /<span class="swtag p-always">Always<\/span>/.test(v) && !/p-must|p-should|p-time/.test(v), 'daily: a plain list, no count to confirm, no Draft badge or note, no tabs, only the Always tag');
-check(!/data-act="sw-fprio"/.test(v) && !/data-swfilter/.test(v), 'no filters in daily mode');
-v = await go('#book/sidework/plan');
-check(!/id="sw-pday"/.test(v) && !/data-act="sw-ptog"/.test(v) && !/Plan a day/.test(v) && /data-act="sw-how"/.test(v), 'daily mode ignores the Plan a day link: the same plain list, nothing to change');
-setSetup(true);
-v = await go('#book/sidework');
-check(/data-act="sw-sub"/.test(v) && /12 tasks · 11 to confirm/.test(v) && /Every procedure is a draft|procedures are drafts/.test(v), 'setup mode: the tabs, the count, how many are still to confirm, and a note on drafts');
-v = await go('#book/sidework');
+check(app.route.sub === 'sidework' && /This plan is parked\./.test(v) && /data-act="go" data-id="#book\/day\/jobs"/.test(v), 'it says the plan is parked, and where the real jobs are');
+check(/data-act="sw-sub"/.test(v) && /12 tasks · 11 to confirm/.test(v) && /Every procedure is a draft|procedures are drafts/.test(v), 'the tabs, the count, how many are still to confirm, and a note on drafts');
 act('sw-fprio', { id: 'always' }); v = view();
 check(/1 of 12 tasks/.test(v) && /Fridge temps logged/.test(v) && !/Brew station on/.test(v), 'priority filter: Always only');
 act('sw-fprio', { id: 'always' });
@@ -110,10 +105,12 @@ act('sw-fclear', {});
 v = await go('#book/sidework/plan');
 check(/Plan a day|Who covers what/.test(v) && /id="sw-pday"/.test(v) && /Every must-do has someone/.test(v), 'Plan a day: the usual lineup on a Monday covers every must-do');
 act('sw-ptog', { id: 'p-open-b' }); v = view();
-check(/Moved to a backup/.test(v) && /Second opener is out → Opener/.test(v), '…and taking a position off shows what moves');
-act('sw-fprio', { id: 'should' }); setSetup(false); v = await go('#book/sidework');
-check(/Shelves dusted/.test(v) && /Fridge temps logged/.test(v) && /Brew station on/.test(v) && /Spill kit restocked/.test(v), 'a filter picked in setup mode doesn’t hide anything in daily mode');
-setSetup(true); act('sw-fclear', {}); setSetup(false);
+check(/Moved to a backup/.test(v) && /Second opener is out → Opener/.test(v) && /Ice well full<\/b>/.test(v) && /Ice well full <span class="sw-for">for Second opener<\/span>/.test(v), '…and taking a position off shows what moves, and whose it was on the backup’s list');
+check(!/Sam|Riley/.test(v.replace(/<[^>]+>/g, ' ')), '…by position, never a person');
+act('print-menu', {}); check(/data-kind="swcards"/.test(sheetHTML()), 'Print offers its cards here'); closeSheet(true);
+S.floor.people.forEach((p) => { delete p.pos; });
+await go('#book/sidework'); setSetup(false);
+check(app.route.id === 'jobs' && /The jobs on the daily assignment sheet\./.test(mk('view').innerHTML) && !/data-act="sw-/.test(mk('view').innerHTML), 'Done, while on it: the sheet’s jobs take its place at once');
 
 console.log('\n4. Printing');
 mk('pr-where').value = 'Closing station'; mk('pr-drafts').checked = false;
@@ -134,16 +131,12 @@ mk('pr-where').value = '';
 act('print-go', { kind: 'swday', id: '1|p-open-a,p-server-am' });
 pr = mk('print-root').innerHTML;
 check(/Sidework · Monday/.test(pr) && /Lights down/.test(pr) && !/Brew station on/.test(pr), 'a day sheet leaves out tasks in draft procedures');
-// The Floor's day sheet: today's in and out times go to paper too, so it says what the screen says.
-S.floor.people[0].in = '07:00';
-v = await go('#lead/crew');
-const fl7 = v.slice(v.indexOf('id="sw-floor-h"')), fid = (/data-kind="swday" data-id="([^"]+)"/.exec(fl7) || [])[1] || '';
-check(/Opener<\/h4>|Sam · Opener/.test(fl7) && !/isn’t in until|sw-late/.test(fl7), '(Crew lists Sam’s tasks with no late flag, though Sam is in at 7:00 and the brew station is due 6:30)');
+// A day sheet logged by Crew before 1.23 carries that day's in and out times in its id: a reprint still reads them.
 mk('pr-drafts').checked = true; mk('pr-where').value = '';
-act('print-go', { kind: 'swday', id: fid });
+act('print-go', { kind: 'swday', id: '1|p-open-a,p-server-am|07:00-14:00,-' });
 pr = mk('print-root').innerHTML;
-check(/Opener<span class="mono">7:00a–2:00p<\/span>/.test(pr) && /Brew station on <span class="pv-small">Opening, by 6:30a, late<\/span>/.test(pr), 'the day sheet printed from Lead → Crew matches: Opener 7:00a–2:00p, the brew station late (since 1.14.1)');
-S.floor.people[0].in = '06:00'; mk('pr-drafts').checked = false;
+check(/Opener<span class="mono">7:00a–2:00p<\/span>/.test(pr) && /Brew station on <span class="pv-small">Opening, by 6:30a, late<\/span>/.test(pr), 'an old day sheet, reprinted, keeps the times it was printed with: Opener 7:00a–2:00p, the brew station late');
+mk('pr-drafts').checked = false;
 
 console.log('\n5. Editing, field by field');
 setSetup(true);
@@ -198,12 +191,11 @@ act('sw-mv', { id: 't-tables', d: '-1' });
 check(task('t-tables').order === 2 && task('t-temps').order === 3, 'moving a task up swaps its place, written as each one’s order');
 
 console.log('\n7. Follow-ups');
-setSetup(false);
 v = await go('#lead');
-check(/data-act="sw-blank" data-what="task" data-id="t-temps"/.test(v), 'a [bracket] in the plan is a button in Follow-ups');
+check(/data-act="sw-blank" data-what="task" data-id="t-temps"/.test(v) && /or in the sidework plan/.test(v), 'in setup mode, a [bracket] in the plan is a button in Follow-ups');
 act('sw-blank', { what: 'task', id: 't-temps' });
-check(/sw-save/.test(sheetHTML()) && /Fridge temps logged/.test(sheetHTML()), '…that turns setup mode on and opens the task’s editor');
-mk('sheet-root').innerHTML = '';
+check(/sw-save/.test(sheetHTML()) && /Fridge temps logged/.test(sheetHTML()), '…that opens the task’s editor');
+closeSheet(true); setSetup(false);
 
 console.log('\n8. A key that can only read the Training repo');
 S.settings.perm.train = { push: false };

@@ -197,6 +197,13 @@ export const list = (id) => B().lists.find((l) => l.id === id) || null;
 export const tasksOf = (lid) => B().tasks.filter((t) => t.list === lid);
 export const catName = (id) => { const c = B().cats.find((x) => x.id === id); return c ? c.name : (id || ''); };
 export const roleName = (id) => { const r = B().roles.find((x) => x.id === id); return r ? r.name : (id || ''); };
+/* A lead role: its name or its id starts with Lead or PIC, in any case. The id counts whatever the name says, so a
+   lead role is still one however it's renamed. Now shows its checks (today.js), and a floor pack leaves it out. */
+export function isLeadRole(id, roles = B().roles) {
+  if (typeof id !== 'string' || !id) return false;
+  const r = (Array.isArray(roles) ? roles : []).find((x) => x && typeof x === 'object' && x.id === id), lead = (s) => /^\s*(lead|pic)/i.test(s);
+  return lead(id) || (!!r && typeof r.name === 'string' && lead(r.name));
+}
 
 export function blocks() {
   const d = B().day || {};
@@ -217,10 +224,6 @@ export function blockState() {
 export const pmStart = () => toMin((B().day || {}).pmStart) || 13 * 60;
 export const shiftOfNow = () => (nowMin() < pmStart() ? 'AM' : 'PM');
 export const curShiftKey = () => todayKey() + '|' + shiftOfNow();
-export function listItemsFor(l, blockId) {
-  if (l.byBlock) return tasksOf(l.id).filter((t) => t.block === blockId);
-  return (l.blocks || []).indexOf(blockId) >= 0 ? tasksOf(l.id) : null;
-}
 
 /* ---------- today's ticks ---------- */
 export const isTicked = (id) => S.day.ticks.indexOf(id) >= 0;

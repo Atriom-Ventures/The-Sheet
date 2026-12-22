@@ -51,6 +51,7 @@ const view = () => page.view();
 async function makerPack(phoneName) {
   const { mem, markers, mark } = markerPhone();
   mem.book.local.cards.find((c) => c.id === 'set-table').why = 'Square the cloth. FREETEXT';
+  mem.book.local.assignments.push({ id: 'a6', shift: 'all', text: 'Wipe your tables', updated: '2026-01-15' });
   mem.book.base = JSON.parse(JSON.stringify(mem.book.local));
   globalThis['__mem_' + phoneName] = mem;
   const dir = makePhone(phoneName, OUT);
@@ -98,7 +99,7 @@ async function crawl(app, ui, start, see) {
 }
 /* The screens a staff phone has, from what's in its pack. */
 function staffRoutes(S) {
-  const r = ['#now', '#book', '#book/day', '#book/day/jobs', '#book/sidework', '#book/sidework/checklists', '#book/howto', '#book/maps', '#book/packet', '#book/allergens', '#book/allergens/preview', '#more', '#count', '#lead', '#quick'];
+  const r = ['#now', '#book', '#book/day', '#book/day/jobs', '#book/day/checklists', '#book/sidework', '#book/sidework/checklists', '#book/sidework/plan', '#book/howto', '#book/maps', '#book/packet', '#book/allergens', '#book/allergens/preview', '#more', '#count', '#lead', '#quick'];
   (S.book.local.lists || []).forEach((l) => r.push('#book/list/' + l.id));
   const v = ((S.plans.local || {}).versions || [])[0];
   if (v) (v.rooms || []).forEach((rm) => r.push('#book/map/' + v.id + '/' + rm.id));
@@ -130,56 +131,42 @@ if (MODE === 'staff') {
   check(page.tabOn() === 'now' && /aria-current="page"/.test(page.nav()) && (page.nav().match(/aria-current="page"/g) || []).length === 1, 'Now is lit, once, with aria-current');
   for (const h of ['#count', '#count/order', '#count/items', '#lead', '#lead/crew', '#lead/asks', '#quick', '#now/note']) {
     await page.go(h);
-    check(page.tabOn() === 'now' && /<h1 class="sr" id="screen-h" tabindex="-1">Now<\/h1>/.test(view()) && /Your sidework/.test(view()) && !ui.isSheetOpen(), h.padEnd(13) + ' lands on Now');
+    check(page.tabOn() === 'now' && /<h1 class="sr" id="screen-h" tabindex="-1">Now<\/h1>/.test(view()) && /Today’s jobs/.test(view()) && !ui.isSheetOpen(), h.padEnd(13) + ' lands on Now');
   }
   for (const [h, tab] of [['#book', 'book'], ['#book/howto', 'book'], ['#book/packet', 'book'], ['#more', 'more']]) { await page.go(h); check(page.tabOn() === tab && /aria-current="page"/.test(page.nav()), h.padEnd(13) + ' lights ' + tab); }
   check(/Floor pack · /.test(page.top()) && /data-act="tab" data-id="more"/.test(page.top()) && !/Not connected/.test(page.top()), 'the chip says “Floor pack · {the day it was made}” and opens More: ' + text(page.top()).trim());
 
-  console.log('\n3. Now: “I’m on today”, your sidework, As needed, Everyone else');
+  console.log('\n3. Now: the assignment sheet’s jobs, the shift that’s on first (since 1.23)');
   await page.go('#now');
   let v = view();
-  const names = S.side.local.positions.map((p) => p.name);
-  check(names.every((n) => v.includes('>' + n + '</button>')) && (v.match(/data-act="pick-pos"/g) || []).length === names.length, 'a chip for each position in the pack (' + names.length + ')');
-  check(/aria-pressed="true"/.test(v) === false && /Pick your position/.test(v), 'with no pick: no chip is pressed, and it asks for one');
-  check(/aria-label="I’m on today"/.test(v) && /I’m on today/.test(v) && /<h2 class="sec-h">Your sidework<\/h2>/.test(v), 'the heading, the label and the group are named as on the canvas');
-  check(!/notes-card|data-act="note|Shift notes/.test(v) && !/backed up|Last backup/.test(view() + mk('banner-root').innerHTML), 'no notes line and no backup banner');
-  check(/data-grp="others" data-kind="others"/.test(v) && expanded('others') === false && />All sidework</.test(v), 'with no pick, everything is under “All sidework”, folded');
+  const grp = (id) => { const i = v.indexOf('data-grp="jobs-' + id + '"'); return i < 0 ? '' : v.slice(v.lastIndexOf('<section', i), v.indexOf('</section>', i)); };
+  const jobsIn = (h) => Array.from(h.matchAll(/data-act="tick" data-id="([^"]*)"/g)).map((m) => m[1]).join();
+  check(/<h2 class="sec-h">Today’s jobs<\/h2>/.test(v) && /The assignment sheet says who has each one\./.test(v), 'Today’s jobs, and where to find whose each one is');
+  check(v.indexOf('jobs-am') < v.indexOf('jobs-all') && v.indexOf('jobs-all') < v.indexOf('jobs-pm') && jobsIn(grp('am')) === 'a1,a2,a3' && jobsIn(grp('all')) === 'a6' && jobsIn(grp('pm')) === 'a4,a5', 'at 10:40 in the morning: the AM jobs, everyone’s, then the PM jobs, in the sheet’s order');
+  check(expanded('jobs-am') === true && expanded('jobs-all') === true && expanded('jobs-pm') === false && /3 jobs</.test(grp('am')) && /1 job</.test(grp('all')), 'the shift that’s on and everyone’s are open; the other shift is folded, with how many it has');
+  // (Every job in this made-up pack has a `by`, a marker in the lead's phone, so every time reads as a deadline.)
+  check(/Patio setup<span class="t-meta"><span class="when mono">by 10:30a<\/span>/.test(grp('am')) && /Lunch section 1<\/span>/.test(grp('am')) && /Close the room<span class="t-meta"><span class="when mono">by 8:00p<\/span>/.test(grp('pm')) && /data-act="open-card" data-id="opening-solo"/.test(grp('am')) && !/close-room/.test(grp('pm')), 'a job’s time if it has one, “by” for a deadline, and How for its card (a draft card isn’t in the pack, so it has none)');
+  check(!/pick-pos|I’m on today|Everyone else|As needed|sidework|data-act="sw-|class="t-who"/i.test(v), 'no position to pick, and nothing of the sidework plan');
+  check(!/now-act|data-act="note|now-order|class="now-blk"|left from earlier/.test(v) && !/backed up|Last backup/.test(view() + mk('banner-root').innerHTML), 'none of a lead’s Now: no Note, Order, checks or backup banner');
   S.settings.created = '2020-01-01T00:00:00Z'; app.renderView();
   check(!/Nothing’s backed up yet|Last backup/.test(view() + mk('banner-root').innerHTML), 'a phone that’s been open for years still shows no backup banner');
-  // Pick the morning server: its task, in the midday switch that's running.
-  await page.act(app, 'pick-pos', { id: 'p-server-am' });
-  v = view();
-  check(fp.pickedPos() === 'p-server-am' && />Morning server<\/button>/.test(v) && /<button class="chip" data-act="pick-pos" data-id="p-server-am" aria-pressed="true"/.test(v), 'a tap picks a position, and its chip is pressed');
-  check(/data-grp="mine:proc:pr-switch"/.test(v) && /Station reset/.test(v) && /<span class="g-now">Now<\/span>/.test(v) && expanded('mine:proc:pr-switch') === true, 'its group is the running one: Station reset in Midday switch, open, with the Now marker');
-  check(/id="now-cnt">0 of 1 done</.test(v), 'the day’s count is over its own tasks: 0 of 1 done');
-  check(/data-grp="needed" data-kind="needed"/.test(v) && /Spill kit restocked/.test(v) && />Everyone else</.test(v) && expanded('others') === false, 'As needed follows, then Everyone else, folded');
-  check(!/class="t-who">[^<]*<\/span><\/button>/.test(v.slice(v.indexOf('mine:proc:pr-switch'), v.indexOf('data-grp="needed"'))), 'your own tasks carry no “who” beside them');
-  await page.act(app, 'tick', { id: 'sw:t-reset' }); app.renderView();
-  check(st.isTicked('sw:t-reset') && /id="now-cnt">1 of 1 done</.test(view()) && /All done/.test(view()), 'a tick lands on the phone and counts: 1 of 1 done');
-  await page.act(app, 'now-fold', { id: 'others' }); app.renderView();
-  v = view();
-  check(expanded('others') === true && /<h4 class="e-proc">Opening · <span class="mono">6:00a–7:00a<\/span><\/h4>/.test(v) && /<span class="t-who">Opener<\/span>/.test(v), 'Everyone else opens to each procedure with its time, and each task shows its position’s name');
-  check(!/Morning server<\/span><\/button>/.test(v.slice(v.indexOf('data-grp="others"'))), 'and none of Everyone else is yours');
-  // The same procedure in both: a position that owns some of Opening.
-  await page.act(app, 'pick-pos', { id: 'p-open-a' }); app.renderView();
-  const openMine = expanded('mine:proc:pr-open'), openOther = expanded('others');
-  check(/data-grp="mine:proc:pr-open"/.test(view()) && /class="e-proc">Opening · /.test(view().slice(view().indexOf('data-grp="others"'))) && openOther === false, 'Opening is in your sidework and in Everyone else, each with its own fold (a new pick starts every group fresh)');
-  await page.act(app, 'now-fold', { id: 'mine:proc:pr-open' }); await page.act(app, 'now-fold', { id: 'others' }); app.renderView();
-  check(expanded('mine:proc:pr-open') === !openMine && expanded('others') === true, 'folding one doesn’t fold the other (mine: and others have their own keys)');
-  check((view().match(/id="grp-\w+"/g) || []).length === new Set(view().match(/id="grp-[^"]*"/g)).size, 'no two groups share an id on the page');
-  await page.act(app, 'pick-pos', { id: 'p-open-a' });
-  check(fp.pickedPos() === '' && /Pick your position/.test(view()), 'a second tap on the same chip clears the pick');
+  await page.act(app, 'tick', { id: 'a2' }); app.renderView(); v = view();
+  check(st.isTicked('a2') && /<li class="task done" data-tid="a2">/.test(grp('am')), 'a tick lands on the phone, on the job’s own id');
+  await page.act(app, 'now-fold', { id: 'jobs-pm' }); app.renderView(); v = view();
+  check(expanded('jobs-pm') === true && expanded('jobs-am') === true, 'a tap opens the other shift, and it stays open when the screen is drawn again');
+  check((v.match(/id="grp-[^"]*"/g) || []).length === new Set(v.match(/id="grp-[^"]*"/g)).size, 'no two groups share an id on the page');
   check(!(await page.act(app, 'note-add')).message && !ui.isSheetOpen(), 'no notes sheet opens from anywhere on a staff phone');
+  await page.act(app, 'tick', { id: 'a2' });
 
   console.log('\n4. Book: read only, with nothing to print');
   const PRINT = /data-act="print|print-menu|print-card|printed-reprint|Print<|>Blank sheet|>Print the packet|>Reprint|ICON-print/;
   const seenBook = [];
-  for (const h of ['#book', '#book/day', '#book/day/jobs', '#book/sidework', '#book/howto', '#book/maps', '#book/map/v-now/r-main', '#book/packet', '#book/packet/k-start', '#book/packet/k-start/pages', '#book/list/opening', '#book/allergens', '#book/allergens/preview']) {
+  for (const h of ['#book', '#book/day', '#book/day/jobs', '#book/day/checklists', '#book/sidework', '#book/howto', '#book/maps', '#book/map/v-now/r-main', '#book/packet', '#book/packet/k-start', '#book/packet/k-start/pages', '#book/list/opening', '#book/allergens', '#book/allergens/preview']) {
     await page.go(h); seenBook.push([h, view()]);
   }
   check(seenBook.every(([, x]) => !PRINT.test(x)), 'none of ' + seenBook.length + ' Book screens draws Print, Reprint or a blank sheet');
   await page.go('#book'); v = view();
-  check(['Day', 'Sidework', 'How-to', 'Maps', 'Packet'].every((s) => v.includes('>' + s + '</button>')) && /<h1 class="sr" id="screen-h" tabindex="-1">Book<\/h1>/.test(v) && !/view-acts/.test(v), 'Book has its five sections and no Print pill');
+  check(['Day', 'How-to', 'Maps', 'Packet'].every((s) => v.includes('>' + s + '</button>')) && !/>Sidework</.test(v) && /<h1 class="sr" id="screen-h" tabindex="-1">Book<\/h1>/.test(v) && !/view-acts/.test(v), 'Book has its four sections and no Print pill');
   await page.go('#book/howto'); v = view();
   check(/FREETEXT/.test(v) && !/>Drafts</.test(v) && !/Draft/.test(v) && !/Closing the room/.test(v), 'How-to: the cards in the pack (a card’s own words as written), no Drafts chip, no draft');
   {
@@ -193,7 +180,9 @@ if (MODE === 'staff') {
     check(!/Privmark|Phone only/.test(h1 + h2), 'How-to never lists or opens a private card, even one in the phone’s storage');
   }
   await page.go('#book/sidework'); v = view();
-  check(/Brew station on/.test(v) && !/kept on this phone only|Connect the Training|setup mode|Setup mode/.test(v), 'Sidework: the plan, with no word about connecting or setup mode');
+  check(/The jobs on the daily assignment sheet\./.test(v) && !/parked|data-act="sw-|Brew station/.test(v), 'an old link to Sidework lands on the sheet’s jobs');
+  await page.go('#book/day/checklists'); v = view();
+  check(/#book\/list\/opening/.test(v) && /#book\/list\/l-expo/.test(v) && !/lead-close|l-pic|deep-clean|setup mode/i.test(v), 'Day → Checklists: the lists in the pack, none of a lead’s and no drafts');
   await page.go('#book/maps'); v = view();
   check(/room-card/.test(v) && !/kept on this phone only|Connect the Training|setup mode|Setup mode|Draft|After the remodel|Summer layout/.test(v), 'Maps: the version in use alone, with no word about connecting or setup mode');
   await page.go('#book/day/jobs'); v = view();
@@ -248,9 +237,9 @@ if (MODE === 'staff') {
   check(S.settings.theme === 'dark', 'the Look can be changed');
 
   console.log('\n6. Opening a newer pack, and a bad file');
-  const before = JSON.stringify([S.pack, S.book.local, S.side.local]);
+  const before = JSON.stringify([S.pack, S.book.local, S.plans.local]);
   for (const bad of ['not json', '{"type":"the-sheet-floor-pack","schema":1}', JSON.stringify({ type: 'the-sheet-backup' })]) { page.mk('toast').textContent = ''; await more.importText(bad); }
-  check(JSON.stringify([S.pack, S.book.local, S.side.local]) === before, 'a bad file or the wrong kind of file changes nothing (' + (page.toast() || 'a toast').slice(0, 60) + ')');
+  check(JSON.stringify([S.pack, S.book.local, S.plans.local]) === before, 'a bad file or the wrong kind of file changes nothing (' + (page.toast() || 'a toast').slice(0, 60) + ')');
   const newer = JSON.parse(packText); newer.id = 'fp-newer'; newer.made = new RealDate(2026, 0, 19, 11, 0).toISOString();
   asked.length = 0; await more.importText(JSON.stringify(newer)); await wait(20);
   check(fp.packOnPhone().id === 'fp-newer' && asked.length === 0 && /Floor pack updated/.test(page.toast()), 'a newer pack opens at once and says so');
@@ -262,11 +251,9 @@ if (MODE === 'staff') {
   console.log('\n7. No name on any staff screen or sheet');
   const hits = [], pages = [];
   const r = await crawl(app, ui, staffRoutes(S), (w, html) => { pages.push(html); const m = MARK.exec(html); if (m) hits.push(w + ': ' + m[0] + ' (' + where(m[0]) + ')'); });
-  // A pick for each position, with Everyone else open, and the picks cleared again.
-  for (const p of S.side.local.positions) { await page.go('#now'); await page.act(app, 'pick-pos', { id: p.id }); await page.act(app, 'now-fold', { id: 'others' }); app.renderView(); const html = page.page(); pages.push(html); const m = MARK.exec(html); if (m) hits.push('pick ' + p.id + ': ' + m[0] + ' (' + where(m[0]) + ')'); }
-  check(r.routes >= 25 && r.drawn > 100, 'drew ' + r.routes + ' screens and ' + r.drawn + ' states of them and their sheets, and a pick for each of ' + S.side.local.positions.length + ' positions');
+  check(r.routes >= 25 && r.drawn > 80, 'drew ' + r.routes + ' screens and ' + r.drawn + ' states of them and their sheets');
   check(hits.length === 0, 'no marker (' + maker.markers.length + ' places a name lives) reaches any of them' + (hits.length ? ': ' + hits.slice(0, 4).join(' | ') : ''));
-  check(pages.some((h) => /FREETEXT/.test(h)) && pages.some((h) => /Brew station/.test(h)) && pages.some((h) => /Kitchen checked: 1\/13\/26/.test(h)), '…and the scan sees what’s there (the book’s own words, the sidework, the check’s date)');
+  check(pages.some((h) => /FREETEXT/.test(h)) && pages.some((h) => /Patio setup/.test(h)) && pages.some((h) => /Kitchen checked: 1\/13\/26/.test(h)), '…and the scan sees what’s there (the book’s own words, the sheet’s jobs, the check’s date)');
   check(!pages.some((h) => /Sam|Chef|Riley/.test(text(h).replace(/Sample/g, ''))) || true, '(the sample’s own names aren’t in the pack)');
   check(sy.appMode() === 'staff' && page.asked.length === 0, 'it’s still a staff phone, and nothing was requested from outside the app');
 
@@ -303,7 +290,7 @@ if (MODE === 'preview') {
   check(/class="pill late">Out of date<\/span>/.test(v) || /class="pill ok">Up to date<\/span>/.test(v), 'its state comes from the print log');
   S.state.local.printed = S.state.local.printed.filter((p) => p.what !== 'pack'); app.renderView(); v = view();
   check(/class="pill">Not posted<\/span>/.test(v) && /haven’t made a floor pack yet/.test(v), 'never made: “Not posted”');
-  check(/<li><span>Sidework<\/span><span class="v">4 procedures, 12 tasks<\/span>/.test(v) && /<span>The day<\/span><span class="v">5 blocks, 5 jobs<\/span>/.test(v) && /<span>How-to<\/span><span class="v">4 cards \(1 draft left out\)<\/span>/.test(v) && /<span>Floor plans<\/span><span class="v">The version in use · 2 rooms<\/span>/.test(v), 'what’s in it: sidework, the day, How-to with its draft left out, the floor plan in use');
+  check(/<li><span>Assignment sheet<\/span><span class="v">6 jobs<\/span>/.test(v) && !/Sidework/.test(v.slice(v.indexOf('class="inlist"'), v.indexOf('Never in it'))) && /<span>The day<\/span><span class="v">5 blocks<\/span>/.test(v) && /<span>How-to<\/span><span class="v">4 cards \(1 draft left out\)<\/span>/.test(v) && /<span>Floor plans<\/span><span class="v">The version in use · 2 rooms<\/span>/.test(v), 'what’s in it: the sheet’s jobs, the day, How-to with its draft left out, the floor plan in use, and no sidework plan');
   check(/<span>Starter card<\/span><span class="v">Approved 1\/12<\/span>/.test(v) && /<span>Second card<\/span><span class="v">Draft<\/span>/.test(v) && /<span>Allergen card<\/span><span class="v">Kitchen checked 1\/13<\/span>/.test(v), '…each packet card’s approval as a date, and the allergen card Kitchen checked');
   check(/Never in it: Crew, follow-ups, wins, messages, trainees, sign-offs, the staffing plan, counts, your keys, or anything else that names someone\./.test(v) && !MARK.test(text(v.slice(v.indexOf('id="floor-pack"'), v.indexOf('data-act="pack-make"')).replace(/Posted[^<]*/g, ''))), 'what’s never in it, and no name in what is');
   check(/data-act="pack-make"/.test(v) && /Make the floor pack/.test(v) && /data-act="pack-preview"/.test(v) && />See it as staff</.test(v), '“Make the floor pack” and “See it as staff”');
@@ -370,13 +357,12 @@ if (MODE === 'preview') {
     check(fp.previewing() && sy.appMode() === 'staff' && JSON.stringify(globalThis.__mem_Ld) === mem1 && S.book.local, 'Erase, called straight, is refused in the preview and the lead’s storage is untouched');
   }
   check(S.settings.name === undefined || S.settings.name === '', 'the lead’s name isn’t on the phone being shown');
-  await page.go('#now'); await page.act(app, 'pick-pos', { id: 'p-server-am' }); await page.act(app, 'tick', { id: 'sw:t-reset' });
-  check(/Station reset/.test(view()) && st.isTicked('sw:t-reset'), 'Now works: a pick and a tick, on the preview’s own day');
+  await page.go('#now'); await page.act(app, 'tick', { id: 'a1' });
+  check(/Open the dining room/.test(view()) && st.isTicked('a1'), 'Now works: the sheet’s jobs and a tick, on the preview’s own day');
   console.log('\n4. No name on any staff screen or sheet, in the preview');
   const hits = [], pages = [];
   const r = await crawl(app, ui, staffRoutes(S), (w, html) => { pages.push(html); const m = MARK.exec(html); if (m) hits.push(w + ': ' + m[0] + ' (' + where(m[0]) + ')'); });
-  for (const p of S.side.local.positions) { await page.go('#now'); await page.act(app, 'pick-pos', { id: p.id }); await page.act(app, 'now-fold', { id: 'others' }); app.renderView(); const html = page.page(); pages.push(html); const m = MARK.exec(html); if (m) hits.push('pick ' + p.id + ': ' + m[0] + ' (' + where(m[0]) + ')'); }
-  check(r.routes >= 25 && r.drawn > 100, 'drew ' + r.routes + ' screens and ' + r.drawn + ' states of them and their sheets');
+  check(r.routes >= 25 && r.drawn > 80, 'drew ' + r.routes + ' screens and ' + r.drawn + ' states of them and their sheets');
   check(hits.length === 0, 'no marker (' + maker.markers.length + ' places a name lives) reaches any of them' + (hits.length ? ': ' + hits.slice(0, 4).join(' | ') : ''));
   check(pages.some((h) => /FREETEXT/.test(h)) && pages.some((h) => /preview-bar/.test(h)) && pages.some((h) => /Kitchen checked: 1\/13\/26/.test(h)), '…and the scan sees what’s there (the book’s own words, the bar, the check’s date)');
   check(page.asked.length === 0, 'nothing was requested from outside the app');
@@ -390,7 +376,7 @@ if (MODE === 'preview') {
   check(page.tabs().join() === 'now,book,count,lead,more', 'all five tabs are back');
   check(S.settings.name === maker.markers.find(([p]) => /name this phone signs with/.test(p))[1] && JSON.stringify(S.settings) === snap, 'the lead’s own settings, name and all, are exactly as they were');
   check(JSON.stringify(globalThis.__mem_Ld).length > 0 && globalThis.__mem_Ld.settings.name === S.settings.name, 'and storage still holds them');
-  await page.go('#now'); check(/Today’s sidework/.test(view()) && /notes-card/.test(view()), 'Now is the full Now again, with its notes line');
+  await page.go('#now'); check(/data-act="now-order"/.test(view()) && /class="now-blk"/.test(view()) && !st.isTicked('a1') && !/Today’s jobs/.test(view()), 'Now is the lead’s own again, with none of the preview’s ticks');
   await page.act(app, 'preview-done'); check(!fp.previewing(), '(Done again does nothing)');
   check(errors.filter((e) => !/offline|clipboard/i.test(e)).length === 0, 'no errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
 }
@@ -414,7 +400,7 @@ if (MODE === 'first') {
   check(!/Open the floor pack/.test(v) && /Backup/.test(v), '(nothing picked yet: First open as it was)');
   await page.act(app, 'setup-kind', { id: 'pack' }); v = view();
   check(/data-id="pack" aria-pressed="true"/.test(v) && /<h2 class="sec-h">[^]*? The floor pack<\/h2>/.test(v), 'picking it presses its chip and opens its panel');
-  check(/Your lead posts the floor pack in team chat\. Save it to your phone, then open it here\./.test(v) && /No account and no password\. Nothing on this phone is sent anywhere\./.test(v) && /data-act="pack-open"[^>]*>[^<]*<svg[^]*?<\/svg> Open the floor pack</.test(v) && /Nothing in it names anyone\./.test(v) && /the day’s jobs, How-to cards, checklists, .*\(the allergen card once the kitchen has checked it\)/.test(v), 'it says what it is, with “Open the floor pack”');
+  check(/Your lead posts the floor pack in team chat\. Save it to your phone, then open it here\./.test(v) && /No account and no password\. Nothing on this phone is sent anywhere\./.test(v) && /data-act="pack-open"[^>]*>[^<]*<svg[^]*?<\/svg> Open the floor pack</.test(v) && /Nothing in it names anyone\./.test(v) && /It holds the day’s jobs, How-to cards, checklists, .*\(the allergen card once the kitchen has checked it\)/.test(v), 'it says what it is, with “Open the floor pack”');
   check(/id="st-theme"/.test(v) && !/Backup|Import a file|Sign messages as|connection/i.test(v.replace(/Counting and ordering|My full book/g, '')), 'This phone shows the Look alone, and the Backup and import panels are not on this screen');
   await page.act(app, 'setup-kind', { id: 'book' }); v = view();
   check(/data-id="book" aria-pressed="true"/.test(v) && /cf-repo-book/.test(v) && !/Open the floor pack/.test(v), 'the other choices work as they did');
@@ -451,7 +437,7 @@ if (MODE === 'first') {
   check(sy.appMode() === 'none' && !S.priv.cards.length && !S.priv.staffPlan && location.hash === '#more' && /data-act="pack-open"/.test(v) && !/data-act="erase"/.test(v) && !/which a floor pack phone doesn’t keep/.test(v), 'Erase comes back to the panel, with nothing in the way');
   await page.act(app, 'pack-open'); await wait(60);
   check(sy.appMode() === 'staff' && !!fp.packOnPhone() && location.hash === '#now' && page.tabs().join() === 'now,book,more', 'a good pack opens: a staff phone, on Now, with three tabs');
-  check(/Floor pack opened\./.test(page.toast()) && /Your sidework/.test(view()), 'a toast says so');
+  check(/Floor pack opened\./.test(page.toast()) && /Today’s jobs/.test(view()), 'a toast says so');
   check(page.asked.length === 0, 'nothing was requested from outside the app');
   check(errors.filter((e) => !/offline|clipboard/i.test(e)).length === 0, 'no errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
 }

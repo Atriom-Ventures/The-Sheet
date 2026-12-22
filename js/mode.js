@@ -27,8 +27,9 @@ export const SETUP_ONLY = Object.freeze([
   'list-new', 'list-edit', 'list-save', 'list-del', 'task-add', 'task-edit', 'task-save', 'task-move', 'task-del',
   'card-new', 'card-edit', 'card-save', 'card-del', 'asg-new', 'asg-edit', 'asg-save', 'asg-del',
   'blocks-edit', 'blk-add', 'blk-del', 'blk-save', 'skills-edit', 'sk-add', 'sk-del', 'sk-save',
-  // Sidework: tasks, procedures, positions, lineups, Plan a day, and the filters that go with them.
-  'sw-task', 'sw-proc', 'sw-pos-edit', 'sw-lu', 'sw-save', 'sw-del', 'sw-dup', 'sw-undo', 'sw-day', 'sw-bk', 'sw-lu-tog',
+  // Sidework, the parked plan: its tabs, a task's How sheet, its blanks in Follow-ups, tasks, procedures, positions,
+  // lineups, Plan a day, and the filters that go with them. No daily screen draws any of it.
+  'sw-sub', 'sw-how', 'sw-blank', 'sw-task', 'sw-proc', 'sw-pos-edit', 'sw-lu', 'sw-save', 'sw-del', 'sw-dup', 'sw-undo', 'sw-day', 'sw-bk', 'sw-lu-tog',
   'sw-mv', 'sw-reorder', 'sw-ptog', 'sw-plu-upd', 'sw-plu-del', 'sw-fprio', 'sw-funsure', 'sw-fclear',
   // Floor plans: drafts, going live, rooms, walls and everything in them.
   'map-start', 'map-draft', 'map-live', 'map-ver-edit', 'map-ver-save', 'map-ver-del', 'map-room-add', 'map-room-edit', 'map-room-save',

@@ -38,7 +38,7 @@ const { setSetup } = await import(path.join(dir, 'js/mode.js'));
 const shell = () => mk('top-in').innerHTML + '\n' + mk('nav-in').innerHTML;
 const save = (name, html) => fs.writeFileSync(path.join(out, name + '.html'), '<!doctype html><html lang="en"><body>' + html + '</body></html>');
 save('_shell', shell());
-const routes = ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/map/v-now/r-main', '#book/map/v-next/r-patio', '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan', '#book/packet', '#book/packet/k-start', '#book/packet/k-when', '#book/packet/k-start/pages', '#book/packet/k-when/pages'];
+const routes = ['#now', '#book', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#book/day/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/map/v-now/r-main', '#book/map/v-next/r-patio', '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan', '#book/packet', '#book/packet/k-start', '#book/packet/k-when', '#book/packet/k-start/pages', '#book/packet/k-when/pages'];
 for (const h of routes) { location.hash = h; await new Promise((r) => setTimeout(r, 10)); save(h.slice(1).replace(/\//g, '-'), mk('view').innerHTML); }
 // Setup mode: the bar under the header with a screen below it, More's panel on and off, and the book.
 location.hash = '#more'; save('more-setup-off', mk('view').innerHTML);
@@ -139,14 +139,19 @@ save('sheet-sw-lineup', act('sw-lu', { id: 'l-usual' }));
 save('sheet-sw-how', act('sw-how', { id: 't-brew' }));
 save('sheet-sw-print', act('print', { kind: 'swcards' }));
 setSetup(false);
-// Now: the Lead role's list, no role (sidework only), a group folded by hand and one unfolded, and an empty day.
+// Now, at 8:30 at night: the lead's checks, another role's with what's left from earlier folded and open, an any-time
+// check, an earlier shift's notes, and a book with no list for Now.
 {
   const show = (name) => { location.hash = '#lead'; location.hash = '#now'; save(name, mk('view').innerHTML); };
-  S.settings.role = 'lead'; show('now-lead');
-  S.settings.role = ''; show('now-sidework-only');
-  app.acts['now-fold']({ dataset: { id: 'proc:pr-open' } }); app.acts['now-fold']({ dataset: { id: 'needed' } }); app.renderView(); save('now-folds', mk('view').innerHTML);
-  const side0 = S.side.local; S.side.local = null; show('now-empty'); S.side.local = side0;
-  S.settings.role = 'floor';
+  const D0 = Date, late = new D0(); late.setHours(20, 30, 0, 0);
+  globalThis.Date = class extends D0 { constructor(...a) { if (a.length) super(...a); else super(late.getTime()); } static now() { return late.getTime(); } };
+  S.settings.role = ''; show('now-lead');
+  S.settings.role = 'floor'; B().tasks.push({ id: 'any-time', list: 'side-work', text: 'Any time' }); show('now-left');
+  app.acts['now-fold']({ dataset: { id: 'left' } }); app.renderView(); save('now-left-open', mk('view').innerHTML);
+  if (!/id="now-left"/.test(mk('view').innerHTML) || !/nc-held/.test(mk('view').innerHTML) || !/Any time today/.test(mk('view').innerHTML)) throw new Error('Now didn’t draw what this step is here to check');
+  B().tasks.pop();
+  const lists0 = B().lists; B().lists = []; show('now-empty'); B().lists = lists0;
+  globalThis.Date = D0; show('now-day');
 }
 // The training packet: the list and a card while editing (each side), an approved card, a panel flagged as too long,
 // every kind's editor, the card's own editor, Add, Approve, and the print sheets.
@@ -170,20 +175,20 @@ setSetup(false);
   for (const h of ['#book/packet', '#book/packet/k-when', '#book/packet/k-start', '#book/packet/k-start/pages']) { location.hash = h; await new Promise((r) => setTimeout(r, 10)); save('packet-state-' + h.slice(14).replace(/\//g, '-'), mk('view').innerHTML); }
   mk('print-root').innerHTML = ''; mk('pr-blank').checked = true; act('print-go', { kind: 'packet' }); save('packet-printout', mk('print-root').innerHTML);
 }
-// The lead's Floor pack panel (More, daily mode), then See it as staff: Now with and without a pick, Book, the packet, the
-// allergen card and More, each under the preview's bar.
+// The lead's Floor pack panel (More, daily mode), then See it as staff: Now with a shift's jobs folded and open, Book, the
+// packet, the allergen card and More, each under the preview's bar.
 {
   const fpk = await import(path.join(dir, 'js/floorpack.js'));
   location.hash = '#more'; await new Promise((r) => setTimeout(r, 10)); save('more-floor-pack', mk('view').innerHTML);
   const st = await fpk.startPreview();
   if (st && st.ok) {
     const bar = () => mk('setup-root').innerHTML;
-    for (const h of ['#now', '#book', '#book/day', '#book/sidework', '#book/howto', '#book/maps', '#book/packet', '#book/packet/k-start', '#book/packet/k-start/pages', '#book/allergens', '#more']) {
+    for (const h of ['#now', '#book', '#book/day', '#book/day/jobs', '#book/day/checklists', '#book/howto', '#book/maps', '#book/packet', '#book/packet/k-start', '#book/packet/k-start/pages', '#book/allergens', '#more']) {
       location.hash = h; await new Promise((r) => setTimeout(r, 10)); save('staff-' + h.slice(1).replace(/\//g, '-'), bar() + mk('top-in').innerHTML + mk('view').innerHTML + mk('nav-in').innerHTML);
     }
     location.hash = '#now'; await new Promise((r) => setTimeout(r, 10));
-    app.acts['pick-pos']({ dataset: { id: 'p-server-am' } }); app.acts['now-fold']({ dataset: { id: 'others' } }); app.renderView();
-    save('staff-now-picked', bar() + mk('view').innerHTML);
+    app.acts['now-fold']({ dataset: { id: 'jobs-am' } }); app.acts['now-fold']({ dataset: { id: 'jobs-pm' } }); app.renderView();
+    save('staff-now-folds', bar() + mk('view').innerHTML);
     fpk.endPreview(); app.renderView();
   } else throw new Error('See it as staff did not start: ' + JSON.stringify(st));
 }

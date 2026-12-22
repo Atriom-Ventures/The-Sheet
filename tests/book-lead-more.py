@@ -1,5 +1,5 @@
-# Book, Lead and More in a real browser, at a phone's width (384px), light and dark. Book's five sections sit on
-# one row; Lead's five wrap onto two; nothing on any of these screens scrolls sideways and no section label is
+# Book, Lead and More in a real browser, at a phone's width (384px), light and dark. Book's four sections sit on
+# one row (five in setup mode, with Sidework); Lead's five wrap onto two; nothing on any of these screens scrolls sideways and no section label is
 # cut off; the Printed copies in More fit. Needs Chrome and Playwright for Python; exits 2 (skipped) when they
 # aren't there. Made-up data only. Set SHEET_SHOTS=<folder> to keep a picture of each screen.
 import json, os, subprocess, sys, socket, time
@@ -54,20 +54,21 @@ try:
                 if shots: page.screenshot(path=os.path.join(shots, '%s-%s.png' % (name, scheme)))
             def open_(h, sel):
                 page.goto(base + 'index.html' + h); page.wait_for_selector(sel); page.wait_for_timeout(120)
-            print('\n1. Book: one row of five')
-            for h, sel, name in [('#book/day', '.day-list', 'book-day'), ('#book/day/jobs', '[data-act="sheet-shift"]', 'book-jobs'), ('#book/sidework', '#sw-checklists', 'book-sidework'), ('#book/howto', '#card-q', 'book-howto'), ('#book/maps', '[data-act="go-sub"]', 'book-maps'), ('#book/packet', '[data-act="pk-open"]', 'book-packet')]:
+            print('\n1. Book: one row of four')
+            for h, sel, name in [('#book/day', '.day-list', 'book-day'), ('#book/day/jobs', '[data-act="sheet-shift"]', 'book-jobs'), ('#book/day/checklists', '#view .card-list', 'book-checklists'), ('#book/howto', '#card-q', 'book-howto'), ('#book/maps', '[data-act="go-sub"]', 'book-maps'), ('#book/packet', '[data-act="pk-open"]', 'book-packet')]:
                 open_(h, sel); r = page.evaluate(ROW, 'go-sub'); g = page.evaluate(PAGE)
-                check(r and r['n'] == 5 and r['tops'] == 1 and not r['cut'] and not r['scrolls'] and r['inside'], '%s: five sections on one row, none cut off (%s)' % (h, r))
+                check(r and r['n'] == 4 and r['tops'] == 1 and not r['cut'] and not r['scrolls'] and r['inside'], '%s: four sections on one row, none cut off (%s)' % (h, r))
                 check(g['doc'] <= g['win'] and g['wide'] == 0, '%s: nothing scrolls sideways (page %d of %d, %d wide)' % (h, g['doc'], g['win'], g['wide']))
                 check(r and r['minH'] >= 40 and r['minW'] >= 24, '%s: every section button is at least 24 wide (WCAG 2.2) and 40 tall (%.0f x %.0f)' % (h, r['minW'], r['minH']))
                 shot(name)
             open_('#book/day', '.day-list')
             pr = page.evaluate("(() => { const p = document.querySelector('[data-act=\"print-menu\"]').getBoundingClientRect(), s = document.querySelector('[data-act=\"go-sub\"]').getBoundingClientRect(); return p.top > s.bottom - 1; })()")
             check(pr, 'Print sits on its own row under the sections')
-            r = page.evaluate(ROW, 'go-dsub'); check(r and r['n'] == 2 and r['tops'] == 1 and not r['scrolls'], 'Day: Blocks and Jobs on one row')
-            open_('#book/sidework', '#sw-checklists')
-            check(page.evaluate("[...document.querySelectorAll('.sw-row')].every((b) => b.getBoundingClientRect().height >= 44)"), 'daily Sidework: each row is a 44px target')
-            check(page.query_selector('[data-act="sw-sub"]') is None and page.query_selector('.chip') is None, 'daily Sidework: no tabs, no chips')
+            r = page.evaluate(ROW, 'go-dsub'); check(r and r['n'] == 3 and r['tops'] == 1 and not r['cut'] and not r['scrolls'], 'Day: Blocks, Jobs and Checklists on one row')
+            open_('#book/day/checklists', '#view .card-list')
+            check(page.evaluate("[...document.querySelectorAll('#view .card-list button')].every((b) => b.getBoundingClientRect().height >= 44)"), 'Checklists: each row is a 44px target')
+            open_('#book/sidework', '[data-act="sheet-shift"]')
+            check(page.query_selector('[data-act="sw-sub"]') is None and page.query_selector('.sw-row') is None, 'an old Sidework link shows the assignment sheet’s jobs, and nothing of the parked plan')
 
             print('\n2. Lead: two rows, no sideways scroll')
             for h, sel, name in [('#lead/asks', '#ask-text', 'lead-asks'), ('#lead/crew', '.floor', 'lead-crew'), ('#lead/msgs', '.tmpl', 'lead-msgs'), ('#lead/signoffs', '#tr-name', 'lead-signoffs'), ('#lead/wins', '#win-text', 'lead-wins')]:
@@ -93,11 +94,12 @@ try:
 
             print('\n4. Setup mode')
             page.goto(base + 'index.html#more'); page.click('[data-act="setup-on"]'); page.wait_for_selector('#setup-bar')
-            open_('#book/sidework', '[data-act="sw-sub"]'); r = page.evaluate(ROW, 'sw-sub'); g = page.evaluate(PAGE)
-            check(r and r['n'] == 4 and not r['cut'] and not r['scrolls'] and g['doc'] <= g['win'], 'Sidework in setup mode: Tasks, Checklists, Setup and Plan a day, none cut off (%s)' % r)
+            open_('#book/sidework', '[data-act="sw-sub"]'); r = page.evaluate(ROW, 'sw-sub'); r5 = page.evaluate(ROW, 'go-sub'); g = page.evaluate(PAGE)
+            check(r and r['n'] == 3 and not r['cut'] and not r['scrolls'] and g['doc'] <= g['win'] and g['wide'] == 0, 'Sidework in setup mode: Tasks, Setup and Plan a day, none cut off (%s)' % r)
+            check(r5 and r5['n'] == 5 and r5['tops'] == 1 and not r5['cut'] and not r5['scrolls'] and r5['inside'], 'Book’s five sections in setup mode still sit on one row (%s)' % r5)
             shot('book-sidework-setup')
-            open_('#book/sidework/checklists', '[data-act="list-new"]'); g = page.evaluate(PAGE)
-            check(g['doc'] <= g['win'] and g['wide'] == 0, 'the Checklists tab doesn’t scroll sideways')
+            open_('#book/day/checklists', '[data-act="list-new"]'); g = page.evaluate(PAGE)
+            check(g['doc'] <= g['win'] and g['wide'] == 0, 'Checklists doesn’t scroll sideways with its editors on')
             shot('book-checklists-setup')
             ctx.close()
         check(not errors, 'no errors on the page' + ((': ' + ' | '.join(errors[:3])) if errors else ''))

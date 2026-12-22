@@ -75,8 +75,8 @@ function contents() {
   try { c = makePack().counts; } catch (e) { return '<p class="hint">Couldn’t work out what’s in it just now.</p>'; }
   const left = (n, w) => (n ? ' (' + n + ' ' + w + ' left out)' : '');
   const rows = [
-    ['Sidework', plural(c.side.procedures, 'procedure') + ', ' + plural(c.side.tasks, 'task')],
-    ['The day', plural(c.day.blocks, 'block') + ', ' + plural(c.day.jobs, 'job')],
+    ['Assignment sheet', plural(c.day.jobs, 'job')],
+    ['The day', plural(c.day.blocks, 'block')],
     ['How-to', plural(c.howto.cards, 'card') + left(c.howto.left, c.howto.left === 1 ? 'draft' : 'drafts')],
     ['Checklists', plural(c.lists.lists, 'list') + left(c.lists.left, 'list' + (c.lists.left === 1 ? '' : 's'))],
     ['Floor plans', c.plans.live ? 'The version in use · ' + plural(c.plans.rooms, 'room') : 'None in use']

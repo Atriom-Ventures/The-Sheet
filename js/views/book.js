@@ -1,5 +1,5 @@
-// The Book: the day (its blocks and the assignment sheet's jobs), Sidework with the checklists its procedures leave
-// over, How-to cards, floor plans and the packet. Editable in place in setup mode (mode.js).
+// The Book: the day (its blocks, the assignment sheet's jobs and the checklists), How-to cards, floor plans and the
+// packet. Editable in place in setup mode (mode.js), which also shows Sidework: the parked plan (side.js).
 
 import { app } from '../app.js';
 import { S, B, save, tasksOf, blocks, isTicked, card, allCards, catName, roleName, hasBook, revOf } from '../state.js';
@@ -19,12 +19,14 @@ const staff = () => appMode() === 'staff';
 
 let q = '', cat = 'all', sheetShift = 'am';
 
-// Five sections, on one row. Checklists live in Sidework (the leftovers at its end; a tab of their own in setup
-// mode), the old Cards are How-to, and the old Sheet is Day → Jobs. Old links land there (MOVED in main.js).
+// Four sections on one row, and a fifth in setup mode: Sidework, the parked plan, which no daily screen shows.
+// Checklists are Day → Checklists, the old Cards are How-to, and the old Sheet is Day → Jobs. Old links land there
+// (MOVED in main.js).
 const SUBS = [['day', 'Day'], ['sidework', 'Sidework'], ['howto', 'How-to'], ['maps', 'Maps'], ['packet', 'Packet']];
+const subs = () => SUBS.filter(([k]) => k !== 'sidework' || setupOn());
 
 function topBar(sub) {
-  return '<div class="view-top book-top">' + seg('go-sub', SUBS, sub === 'allergens' ? 'packet' : sub) +
+  return '<div class="view-top book-top">' + seg('go-sub', subs(), sub === 'allergens' ? 'packet' : sub) +
     (staff() ? '' : '<div class="view-acts"><button class="pill-b" data-act="print-menu">' + ICON.print + ' Print</button></div>') + '</div>';
 }
 export function whenText(l) {
@@ -33,41 +35,33 @@ export function whenText(l) {
   return names.length ? joinAnd(names) : 'Not tied to a time of day.';
 }
 
-/* ---------- checklists ---------- */
-/* The book's checklists by role. Daily: after the sidework, the lists the procedures leave over, without drafts
-   (the lists the procedures replaced are retired as drafts). Setup mode's Checklists tab: every list, drafts marked.
-   `lvl` is the role headings' level, so the page's headings never skip one. */
-export function listsView(daily) {
-  const ls = B().lists.filter((l) => !daily || !l.draft), lvl = daily ? 3 : 2;
-  let h = '';
+/* ---------- checklists (Day → Checklists) ---------- */
+/* The book's checklists by role, without drafts. Setup mode shows every list, drafts marked. */
+function listsView() {
+  const setup = setupOn(), ls = B().lists.filter((l) => setup || !l.draft);
+  let h = '<p class="muted">Lists to work from or check against, by role. Ticks reset daily.</p>';
   B().roles.forEach((r) => {
     const mine = ls.filter((l) => l.role === r.id);
     if (!mine.length) return;
-    h += '<h' + lvl + ' class="sec-h">' + esc(r.name) + '</h' + lvl + '><ul class="card-list">' + mine.map((l) => {
+    h += '<h2 class="sec-h">' + esc(r.name) + '</h2><ul class="card-list">' + mine.map((l) => {
       const its = tasksOf(l.id), done = its.filter((t) => isTicked(t.id)).length;
-      return '<li><button class="card-row" data-act="go" data-id="#book/list/' + esc(l.id) + '"><span class="cat">' + esc(l.byBlock ? 'By time' : whenText(l)) + (l.draft && !daily ? ' · Draft' : '') + '</span><span class="c-title">' + esc(l.name) + '</span>' +
+      return '<li><button class="card-row" data-act="go" data-id="#book/list/' + esc(l.id) + '"><span class="cat">' + esc(l.byBlock ? 'By time' : whenText(l)) + (l.draft ? ' · Draft' : '') + '</span><span class="c-title">' + esc(l.name) + '</span>' +
         '<span class="c-why">' + (l.standards ? its.length + ' standards' : its.length + ' items' + (done ? ' · ' + done + ' done today' : '')) + '</span></button></li>';
     }).join('') + '</ul>';
   });
   const orphan = ls.filter((l) => !B().roles.some((r) => r.id === l.role));
-  if (orphan.length) h += '<h' + lvl + ' class="sec-h">Other</h' + lvl + '><ul class="card-list">' + orphan.map((l) => '<li><button class="card-row" data-act="go" data-id="#book/list/' + esc(l.id) + '"><span class="c-title">' + esc(l.name) + '</span></button></li>').join('') + '</ul>';
-  if (!ls.length && !daily) h += empty('No checklists yet.');
-  if (setupOn() && !daily) h += '<div class="edit-row"><button class="btn small" data-act="list-new">' + ICON.plus + ' New checklist</button></div>';
+  if (orphan.length) h += '<h2 class="sec-h">Other</h2><ul class="card-list">' + orphan.map((l) => '<li><button class="card-row" data-act="go" data-id="#book/list/' + esc(l.id) + '"><span class="c-title">' + esc(l.name) + '</span></button></li>').join('') + '</ul>';
+  if (!ls.length) h += empty('No checklists yet.');
+  if (setup) h += '<div class="edit-row"><button class="btn small" data-act="list-new">' + ICON.plus + ' New checklist</button></div>';
   return h;
 }
-/* Daily Sidework's last part: the lists the procedures leave over, or nothing when there are none. */
-export function leftoverLists() {
-  const h = listsView(true);
-  return h ? '<h2 class="sec-h" id="sw-checklists" tabindex="-1">Checklists</h2><p class="hint">Lists the procedures don’t cover. Ticks reset daily.</p>' + h : '';
-}
-/* Where the lists are listed, and where a checklist's Back goes: Sidework's Checklists tab in setup mode, and in
-   daily mode the same address, which is the end of Sidework, scrolled to (LANDS in main.js). */
-const listsHome = () => '#book/sidework/checklists';
+/* Where the lists are listed, and where a checklist's Back goes. */
+const LISTS = '#book/day/checklists';
 function listView(id) {
   const l = B().lists.find((x) => x.id === id);
-  if (!l) return empty('That checklist isn’t in the book anymore. <button class="link inline" data-act="go" data-id="' + listsHome() + '">All checklists</button>');
+  if (!l) return empty('That checklist isn’t in the book anymore. <button class="link inline" data-act="go" data-id="' + LISTS + '">All checklists</button>');
   const its = tasksOf(l.id), done = its.filter((t) => isTicked(t.id)).length;
-  let h = '<button class="back" data-act="go" data-id="' + listsHome() + '">' + ICON.chevL + ' Checklists</button>';
+  let h = '<button class="back" data-act="go" data-id="' + LISTS + '">' + ICON.chevL + ' Checklists</button>';
   h += '<h2 class="list-h">' + esc(l.name) + (l.draft ? ' <span class="badge">Draft</span>' : '') + '</h2><p class="when-line">' + esc(whenText(l)) + ' · ' + esc(roleName(l.role)) + '</p>';
   if (l.note) h += '<p class="note">' + withBlanks(l.note) + '</p>';
   if (!l.standards) {
@@ -130,10 +124,10 @@ function jobsView() {
 }
 
 /* ---------- the day ---------- */
+const DAY = { blocks: blocksView, jobs: jobsView, checklists: listsView };
 function dayView(id) {
-  const jobs = id === 'jobs';
-  let h = seg('go-dsub', [['blocks', 'Blocks'], ['jobs', 'Jobs']], jobs ? 'jobs' : 'blocks');
-  return h + (jobs ? jobsView() : blocksView());
+  const cur = id === 'jobs' || id === 'checklists' ? id : 'blocks';
+  return seg('go-dsub', [['blocks', 'Blocks'], ['jobs', 'Jobs'], ['checklists', 'Checklists']], cur) + DAY[cur]();
 }
 function blocksView() {
   const bl = blocks();
@@ -151,7 +145,7 @@ export function render(route) {
   if (sub === 'map') return maps.roomView(route.id);
   let h = topBar(sub);
   if (sub === 'maps') return h + maps.mapsView();
-  if (sub === 'sidework') return h + side.bookView(route.id, { lists: listsView, leftover: leftoverLists });
+  if (sub === 'sidework' && setupOn()) return h + side.bookView(route.id); // in daily mode main.js lands on Day → Jobs
   if (sub === 'packet') return pack.render(route, h);
   // The allergen card is Card 3 of the packet: its own screens stay where they were, with Packet lit above them.
   if (sub === 'allergens' && staff()) return c3.staffView(); // the pages as the kitchen checked them, read only
@@ -172,7 +166,7 @@ function printMenu() {
       '<li><button class="tmpl" data-act="print" data-kind="sheet"><span class="tmpl-t">Blank assignment sheet</span><span class="tmpl-b">AM, PM and all-day jobs with a line for a name.</span></button></li>' +
       '<li><button class="tmpl" data-act="print" data-kind="count"><span class="tmpl-t">Blank count sheet</span><span class="tmpl-b">Every line on the order sheet, with a column for each room and one for what to order.</span></button></li>' +
       (maps.findV(maps.liveId()) ? '<li><button class="tmpl" data-act="print" data-kind="maps" data-id="' + esc(maps.liveId()) + '"><span class="tmpl-t">Floor plans</span><span class="tmpl-b">Every room in the layout in use, one per page, with the date it went into use.</span></button></li>' : '') +
-      (side.cardProcs(true).length ? '<li><button class="tmpl" data-act="print" data-kind="swcards"><span class="tmpl-t">Sidework cards</span><span class="tmpl-b">One Letter page per procedure, to post where the work happens. Drafts stay out unless you include them.</span></button></li>' : '') +
+      (setupOn() && side.cardProcs(true).length ? '<li><button class="tmpl" data-act="print" data-kind="swcards"><span class="tmpl-t">Sidework cards</span><span class="tmpl-b">One Letter page per procedure, to post where the work happens. Drafts stay out unless you include them.</span></button></li>' : '') +
       (packetCards().length ? '<li><button class="tmpl" data-act="print" data-kind="packet"><span class="tmpl-t">Training packet</span><span class="tmpl-b">Every card, front and back, paired for a two-sided printer. Cards that aren’t approved print with a Draft tag.</span></button></li>' : '') +
       (c3.hasCard() ? '<li><button class="tmpl" data-act="print" data-kind="card3"><span class="tmpl-t">Allergen card</span><span class="tmpl-b">Five Letter pages: the guide, what can’t be left out, and a menu page each for breakfast, lunch and dinner, for expo.</span></button></li>' : '') +
       '</ul><h3 class="sub-h">One checklist</h3><div class="chips">' + lists.map((l) => '<button class="chip" data-act="print" data-kind="list" data-id="' + esc(l.id) + '">' + esc(l.short || l.name) + '</button>').join('') + '</div>'
@@ -181,7 +175,7 @@ function printMenu() {
 
 export const acts = {
   'go-sub': (el) => app.go('#book/' + el.dataset.id),
-  'go-dsub': (el) => app.go('#book/day' + (el.dataset.id === 'jobs' ? '/jobs' : '')),
+  'go-dsub': (el) => app.go('#book/day' + (el.dataset.id === 'blocks' ? '' : '/' + el.dataset.id)),
   'card-cat': (el) => { cat = el.dataset.id; app.renderView(); },
   'sheet-shift': (el) => { sheetShift = el.dataset.id; app.renderView(); },
   'print-menu': () => { if (!staff()) printMenu(); },
@@ -190,6 +184,7 @@ export const acts = {
 };
 export function onInput(el) {
   if (el.dataset.search !== 'cards') return false;
+  if (el.value === q) return true; // leaving the box: redrawing the list now would lose the tap that left it (as in count.js)
   q = el.value; const ul = $('#card-list'); if (ul) ul.innerHTML = cardRows(); return true;
 }
 export function refreshListSummary() {

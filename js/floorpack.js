@@ -11,7 +11,7 @@
 //     and every phone-only or other part, none of which is read here: follow-ups, wins, the print log, Crew,
 //     trainees and sign-offs, the staffing plan, private cards, shift notes, message drafts, inventory, counts, clash
 //     notes, settings and keys;
-//   - the sidework plan (sidework.json): it's setup mode's, and the assignment sheet decides the day's jobs. Packs had
+//   - the sidework plan, which left the app in 1.26: the assignment sheet decides the day's jobs. Packs had
 //     it until 1.23 (schema 1). One of those still opens, without it;
 //   - How-to cards and checklists marked draft, and every list of a lead role: one whose name or id starts with
 //     "Lead" or "PIC", in any case;
@@ -316,13 +316,10 @@ export function packAge(pack) {
   if (isObj(pack) && pack.id === cur.id) return 'same';
   return isObj(pack) && Date.parse(pack.made) < Date.parse(cur.made) ? 'older' : 'newer';
 }
-/* The files a pack takes the place of on a phone: its parts, and the sidework plan, which an older pack may have left
-   there and no pack brings. */
-const HELD = PARTS.concat('side');
 /* A staff phone's parts and record for a pack from readPack: the parts as copies with no connection. */
 function staffPhone(pack) {
   const v = {};
-  HELD.forEach((k) => { v[k] = { base: null, local: pack.parts[k] ? clone(pack.parts[k]) : null, sha: null, syncedAt: null }; });
+  PARTS.forEach((k) => { v[k] = { base: null, local: pack.parts[k] ? clone(pack.parts[k]) : null, sha: null, syncedAt: null }; });
   v.pack = { id: pack.id, made: pack.made, rev: pack.rev, checks: clone(pack.checks) };
   return v;
 }
@@ -334,7 +331,7 @@ export function loadPack(json) {
   const r = readPack(json);
   if (!r.ok) return r;
   const v = staffPhone(r.pack);
-  HELD.forEach((k) => { S[k] = v[k]; save(k); });
+  PARTS.forEach((k) => { S[k] = v[k]; save(k); });
   S.pack = v.pack; save('pack');
   return r;
 }

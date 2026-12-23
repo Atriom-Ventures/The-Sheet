@@ -1,6 +1,6 @@
 // Daily mode and setup mode. Daily mode records the day: ticks, notes, follow-ups, the Crew board, counting,
 // ordering, printing, looking things up. Setup mode changes how things are done: every editor of the book,
-// the sidework plan, the floor plans, the training packet, the allergen card and the inventory items.
+// the floor plans, the training packet, the allergen card and the inventory items.
 //
 // Setup mode is one switch, kept in memory only: off when the app opens and never saved, so a reload or a
 // closed app always opens in daily mode. While it's on, a bar sits under the header on every screen and the
@@ -27,10 +27,6 @@ export const SETUP_ONLY = Object.freeze([
   'list-new', 'list-edit', 'list-save', 'list-del', 'task-add', 'task-edit', 'task-save', 'task-move', 'task-del',
   'card-new', 'card-edit', 'card-save', 'card-del', 'asg-new', 'asg-edit', 'asg-save', 'asg-del',
   'blocks-edit', 'blk-add', 'blk-del', 'blk-save', 'skills-edit', 'sk-add', 'sk-del', 'sk-save',
-  // Sidework, the parked plan: its tabs, a task's How sheet, its blanks in Follow-ups, tasks, procedures, positions,
-  // lineups, Plan a day, and the filters that go with them. No daily screen draws any of it.
-  'sw-sub', 'sw-how', 'sw-blank', 'sw-task', 'sw-proc', 'sw-pos-edit', 'sw-lu', 'sw-save', 'sw-del', 'sw-dup', 'sw-undo', 'sw-day', 'sw-bk', 'sw-lu-tog',
-  'sw-mv', 'sw-reorder', 'sw-ptog', 'sw-plu-upd', 'sw-plu-del', 'sw-fprio', 'sw-funsure', 'sw-fclear',
   // Floor plans: drafts, going live, rooms, walls and everything in them.
   'map-start', 'map-draft', 'map-live', 'map-ver-edit', 'map-ver-save', 'map-ver-del', 'map-room-add', 'map-room-edit', 'map-room-save',
   'map-room-del', 'map-walls-reset', 'map-add', 'map-sel', 'map-desel', 'map-nudge', 'map-size', 'map-turn', 'map-dup', 'map-del',
@@ -45,7 +41,7 @@ export const SETUP_ONLY = Object.freeze([
   'item-add', 'item-del', 'item-freq', 'inv-how', 'pc-step', 'prod-add', 'prod-del', 'cat-new', 'cat-rename', 'cat-save', 'cat-del', 'hist-del'
 ]);
 /* Fields and drag handles (by attribute) that only setup mode draws. Some write as they change, with no Save. */
-export const SETUP_FIELDS = Object.freeze(['data-swf', 'data-swfilter', 'data-swplan', 'data-map-f', 'data-map-item', 'data-map-corner',
+export const SETUP_FIELDS = Object.freeze(['data-map-f', 'data-map-item', 'data-map-corner',
   'data-pkf', 'data-pkl', 'data-ie', 'data-pe', 'data-pref', 'data-pmove']);
 const SET = new Set(SETUP_ONLY);
 export const isSetupAct = (a) => SET.has(a);

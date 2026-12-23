@@ -103,7 +103,7 @@ if (mode === 'inv') T.check(!/data-id="(now|book|lead)"/.test(mk('nav-in').inner
 if (mode === 'full') {
   location.hash = '#lead'; location.hash = '#now'; await new Promise((r) => setTimeout(r, 10));
   const nv = mk('view').innerHTML;
-  T.check(/data-act="notes"/.test(nv) && /data-act="now-order"/.test(nv) && (nv.match(/class="now-blk"/g) || []).length === 1 && !/class="hero"|Today’s sidework|data-act="sw-/.test(nv), '#now draws Note, Order and the one time block that’s on (since 1.23)');
+  T.check(/data-act="notes"/.test(nv) && /data-act="now-order"/.test(nv) && /data-act="now-crew"/.test(nv) && (nv.match(/class="now-blk"/g) || []).length === 1 && !/class="hero"|Today’s sidework/.test(nv), '#now draws Note, Order, Crew and the one time block that’s on');
   for (const [h, want] of [['#book/packet', /data-act="pk-open" data-id="k-when"/], ['#book/packet/k-when', /data-panel="4"/], ['#book/packet/k-when/pages', /class="pk-frame/], ['#book/packet/not-a-card', /data-act="go" data-id="#book\/packet"/]]) {
     location.hash = h; await new Promise((r) => setTimeout(r, 10));
     T.check(mk('view').innerHTML.includes('>Book: Packet</h1>') && want.test(mk('view').innerHTML) && / · The Sheet$/.test(document.title) && document.title.startsWith('Book: Packet'), h.padEnd(30) + ' draws the packet, under its own heading');

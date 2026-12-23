@@ -1,5 +1,5 @@
 # Book, Lead and More in a real browser, at a phone's width (384px), light and dark. Book's four sections sit on
-# one row (five in setup mode, with Sidework); Lead's five wrap onto two; nothing on any of these screens scrolls sideways and no section label is
+# one row; Lead's five wrap onto two; nothing on any of these screens scrolls sideways and no section label is
 # cut off; the Printed copies in More fit. Needs Chrome and Playwright for Python; exits 2 (skipped) when they
 # aren't there. Made-up data only. Set SHEET_SHOTS=<folder> to keep a picture of each screen.
 import json, os, subprocess, sys, socket, time
@@ -64,11 +64,11 @@ try:
             open_('#book/day', '.day-list')
             pr = page.evaluate("(() => { const p = document.querySelector('[data-act=\"print-menu\"]').getBoundingClientRect(), s = document.querySelector('[data-act=\"go-sub\"]').getBoundingClientRect(); return p.top > s.bottom - 1; })()")
             check(pr, 'Print sits on its own row under the sections')
-            r = page.evaluate(ROW, 'go-dsub'); check(r and r['n'] == 3 and r['tops'] == 1 and not r['cut'] and not r['scrolls'], 'Day: Blocks, Jobs and Checklists on one row')
+            r = page.evaluate(ROW, 'go-dsub'); check(r and r['n'] == 3 and r['tops'] == 1 and not r['cut'] and not r['scrolls'], 'Day: Blocks, Assignment sheet and Checklists on one row (%s)' % r)
             open_('#book/day/checklists', '#view .card-list')
             check(page.evaluate("[...document.querySelectorAll('#view .card-list button')].every((b) => b.getBoundingClientRect().height >= 44)"), 'Checklists: each row is a 44px target')
             open_('#book/sidework', '[data-act="sheet-shift"]')
-            check(page.query_selector('[data-act="sw-sub"]') is None and page.query_selector('.sw-row') is None, 'an old Sidework link shows the assignment sheet’s jobs, and nothing of the parked plan')
+            check(page.query_selector('.stdrow') is not None, 'an old Sidework link shows the assignment sheet’s jobs')
 
             print('\n2. Lead: two rows, no sideways scroll')
             for h, sel, name in [('#lead/asks', '#ask-text', 'lead-asks'), ('#lead/crew', '.floor', 'lead-crew'), ('#lead/msgs', '.tmpl', 'lead-msgs'), ('#lead/signoffs', '#tr-name', 'lead-signoffs'), ('#lead/wins', '#win-text', 'lead-wins')]:
@@ -94,10 +94,10 @@ try:
 
             print('\n4. Setup mode')
             page.goto(base + 'index.html#more'); page.click('[data-act="setup-on"]'); page.wait_for_selector('#setup-bar')
-            open_('#book/sidework', '[data-act="sw-sub"]'); r = page.evaluate(ROW, 'sw-sub'); r5 = page.evaluate(ROW, 'go-sub'); g = page.evaluate(PAGE)
-            check(r and r['n'] == 3 and not r['cut'] and not r['scrolls'] and g['doc'] <= g['win'] and g['wide'] == 0, 'Sidework in setup mode: Tasks, Setup and Plan a day, none cut off (%s)' % r)
-            check(r5 and r5['n'] == 5 and r5['tops'] == 1 and not r5['cut'] and not r5['scrolls'] and r5['inside'], 'Book’s five sections in setup mode still sit on one row (%s)' % r5)
-            shot('book-sidework-setup')
+            open_('#book/day/jobs', '[data-act="asg-new"]'); r = page.evaluate(ROW, 'go-dsub'); r5 = page.evaluate(ROW, 'go-sub'); g = page.evaluate(PAGE)
+            check(r and r['n'] == 3 and r['tops'] == 1 and not r['cut'] and not r['scrolls'] and g['doc'] <= g['win'] and g['wide'] == 0, 'Assignment sheet in setup mode: Day’s three views on one row, none cut off (%s)' % r)
+            check(r5 and r5['n'] == 4 and r5['tops'] == 1 and not r5['cut'] and not r5['scrolls'] and r5['inside'], 'Book’s four sections in setup mode still sit on one row (%s)' % r5)
+            shot('book-sheet-setup')
             open_('#book/day/checklists', '[data-act="list-new"]'); g = page.evaluate(PAGE)
             check(g['doc'] <= g['win'] and g['wide'] == 0, 'Checklists doesn’t scroll sideways with its editors on')
             shot('book-checklists-setup')

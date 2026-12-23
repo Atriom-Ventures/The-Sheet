@@ -1,8 +1,8 @@
 // The Now screen. No editors here, in daily mode or setup mode.
 //
-// On a lead's phone, from the top: Note and Order; the time block that's on, with this phone's own checks and
-// nothing else (today.js works out what's on it); one line for whatever is left from earlier, which opens to the
-// items themselves; and one line for an earlier shift's notes that never went out. The day's jobs aren't here:
+// On a lead's phone, from the top: Note and Order, and Crew under them; the time block that's on, with this phone's own
+// checks and nothing else (today.js works out what's on it); one line for whatever is left from earlier, which opens to
+// the items themselves; and one line for an earlier shift's notes that never went out. The day's jobs aren't here:
 // they're on the assignment sheet, which says who has each one.
 // On a floor pack phone: that sheet's jobs, the shift that's on first (floorpack.js staffNow).
 //
@@ -18,6 +18,7 @@ import { appMode } from '../sync.js';
 import { orderList } from '../stock.js';
 import { staffNow } from '../floorpack.js';
 import { openPad } from './order.js';
+import { openCrew, crewLine } from './crew.js';
 
 /* Book's checklist screens draw their rows with these. */
 export function howBtn(cardId) {
@@ -62,11 +63,11 @@ const spanText = (g) => fmt12(g.start) + '–' + fmt12(g.end);
 const checkRow = (i) => tickRow(i.id, withBlanks(i.text), i.card, i.done);
 
 /* ---------- a lead's phone ---------- */
-/* Note and Order. Each one's second line says where it stands. No Order without an inventory to order from. */
+/* Note, Order and Crew. Each one's second line says where it stands. No Order without an inventory to order from. */
 function actsHTML() {
-  const b = (act, icon, name, line) => '<button class="now-act" data-act="' + act + '">' + icon + '<span class="na-t"><b>' + name + '</b><span class="na-l">' + esc(line) + '</span></span></button>';
+  const b = (act, icon, name, line, cls = '') => '<button class="now-act' + cls + '" data-act="' + act + '">' + icon + '<span class="na-t"><b>' + name + '</b><span class="na-l">' + esc(line) + '</span></span></button>';
   const n = hasInv() ? orderList().length : 0;
-  return '<div class="now-acts">' + b('notes', ICON.note, 'Note', noteLine()) + (hasInv() ? b('now-order', ICON.count, 'Order', n ? n + ' on the list' : 'Start a list') : '') + '</div>';
+  return '<div class="now-acts">' + b('notes', ICON.note, 'Note', noteLine()) + (hasInv() ? b('now-order', ICON.count, 'Order', n ? n + ' on the list' : 'Start a list') : '') + b('now-crew', ICON.people, 'Crew', crewLine(), ' wide') + '</div>';
 }
 /* The block that's on, with its checks. */
 function blockHTML(t) {
@@ -145,6 +146,8 @@ export const acts = {
   'tick': (el) => { toggleTick(el.dataset.id); tickInPlace(el.dataset.id); if (navigator.vibrate) try { navigator.vibrate(8); } catch (e) { /* ignore */ } },
   // Order: the pad of lines ordered most.
   'now-order': () => openPad(),
+  // Crew: who's on today and their breaks, in a sheet over Now.
+  'now-crew': () => { if (appMode() !== 'staff') openCrew(); },
   // Fold or unfold. The person's choice holds while the group's state does (see openOf).
   'now-fold': (el) => {
     const id = el.dataset.id, was = shown.by[id];

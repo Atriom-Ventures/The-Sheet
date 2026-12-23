@@ -8,7 +8,6 @@ import { openSheet, closeSheet, toast, field, input, ICON } from './ui.js';
 import { PLACES, FREQS, freqOf, byName, perCaseOf, smallUnit, unitWord } from './stock.js';
 import * as maps from './views/maps.js';
 import * as c3 from './card3pages.js';
-import * as side from './views/side.js';
 import * as pack from './views/pack.js';
 import * as floorpack from './floorpack.js';
 import { appMode } from './sync.js';
@@ -38,7 +37,6 @@ export function target(t) {
     case 'count': return { label: 'Count sheet (blank)', rev: I().updated || todayKey() };
     case 'maps': return maps.printTarget(t.id);
     case 'card3': return c3.printTarget();
-    case 'swcard': case 'swcards': case 'swday': return side.printTarget(t);
     case 'pcard': case 'packet': return pack.printTarget(t);
     case 'pack': return floorpack.printTarget(); // a floor pack, logged when it's made (floorpack.js logPack)
     default: return null;
@@ -72,7 +70,6 @@ export function replacedBy(rec, log = L().printed) {
 export const staleCopies = (log = L().printed) => (Array.isArray(log) ? log : []).filter((p) => p && typeof p === 'object' && isStale(p).stale && !replacedBy(p, log));
 
 /* ---------- print dialog ---------- */
-const SW = ['swcard', 'swcards', 'swday'];
 export function printWhat(t) {
   if (appMode() === 'staff') { toast('A floor pack phone doesn’t print.'); return; }
   const info = target(t);
@@ -83,9 +80,8 @@ export function printWhat(t) {
     eyebrow: 'Print', title: info.label,
     body: '<p class="muted" style="margin-top:0">Rev ' + esc(fmtRev(info.rev)) + '. Every page is stamped with it, so you can tell an old copy from a new one.</p>' +
       (t.kind === 'card3' ? c3.printNote() : '') +
-      (SW.includes(t.kind) ? side.printNote(t) : '') +
       (t.kind === 'pcard' || t.kind === 'packet' ? pack.printNote(t) : '') +
-      (t.kind === 'book' || SW.includes(t.kind) ? '<label class="checkline"><input type="checkbox" id="pr-drafts"' + (t.drafts ? ' checked' : '') + '><span>Include drafts, marked DRAFT (for a review copy, not the floor)</span></label>' : '') +
+      (t.kind === 'book' ? '<label class="checkline"><input type="checkbox" id="pr-drafts"' + (t.drafts ? ' checked' : '') + '><span>Include drafts, marked DRAFT (for a review copy, not the floor)</span></label>' : '') +
       '<div class="form" style="margin-top:12px">' + field('pr-where', 'Where will it go?', input('pr-where', t.where || '', 'list="pr-places" placeholder="Wall, binder, manager…" autocomplete="off"'), 'Optional. Logged in More → Printed copies so you know when it’s out of date.') + '</div>' +
       '<datalist id="pr-places">' + places.map((p) => '<option value="' + esc(p) + '">').join('') + '</datalist>' +
       '<p class="hint">On Android, choose <b>Save as PDF</b> in the print screen to make a PDF you can share.</p>',
@@ -112,7 +108,7 @@ function go(t) {
   const info = target(t);
   if (info) stampText = (B().title || 'Floor Book') + ' · ' + info.label + ' · Rev ' + fmtRev(info.rev) + ' · Printed ' + fmtRev(todayKey());
   const html = info ? build(t, info) : '';
-  if (!html) { closeSheet(); toast(SW.includes(t.kind) ? side.nothingNote(t) : 'Nothing to print.', 5000); return; } // drafts left out, say: nothing logged, nothing printed
+  if (!html) { closeSheet(); toast('Nothing to print.', 5000); return; } // nothing logged, nothing printed
   const back = closeSheet(); // settles once the browser has gone back from the sheet
   if (where) {
     edit('state', (s) => {
@@ -154,7 +150,6 @@ function build(t, info) {
     case 'count': return countHTML();
     case 'maps': return maps.printHTML(t.id, stamp);
     case 'card3': return c3.printHTML();
-    case 'swcard': case 'swcards': case 'swday': return side.printHTML(t, stamp);
     case 'pcard': case 'packet': return pack.printHTML(t);
     default: return '';
   }
@@ -207,7 +202,7 @@ function sheetHTML() {
     if (!rows.length) return '';
     return '<h3 class="pv-h3">' + title + '</h3><table class="pv-asg"><tbody>' + rows.map((x) => '<tr><td class="pv-asg-j">' + esc(x.text) + (x.time ? ' <span class="mono">' + (x.by ? 'by ' : '') + fmt12(toMin(x.time)) + '</span>' : '') + '</td><td class="pv-asg-n"></td></tr>').join('') + '</tbody></table>';
   };
-  return '<section class="pv-sec pv-list"><h2 class="pv-h">Daily assignment sheet</h2>' + stamp() + '<p class="pv-when">Date ______________ &nbsp; Lead ______________</p>' +
+  return '<section class="pv-sec pv-list"><h2 class="pv-h">Assignment sheet</h2>' + stamp() + '<p class="pv-when">Date ______________ &nbsp; Lead ______________</p>' +
     '<div class="pv-2col"><div>' + col('am', 'AM') + '</div><div>' + col('pm', 'PM') + '</div></div>' + col('all', 'Everyone, all day') + '</section>';
 }
 /* The blank count sheet: a column to write in for each room, and one for what to order. Under each
@@ -241,7 +236,7 @@ function bookHTML(drafts, info) {
   let h = '<section class="pv-sec pv-cover"><h1 class="pv-title">' + esc(b.title || 'Floor Book') + '</h1>' +
     (b.subtitle ? '<p class="pv-sub">' + esc(b.subtitle) + '</p>' : '') +
     '<p class="pv-sub">Rev ' + esc(fmtRev(info.rev)) + (drafts ? ' · Review copy with drafts' : '') + '</p>' +
-    '<h2 class="pv-h3">Contents</h2><ul class="pv-plain"><li>The day</li>' + lists.map((l) => '<li>' + esc(l.name) + '</li>').join('') + '<li>Daily assignment sheet</li><li>How-to cards</li></ul>' +
+    '<h2 class="pv-h3">Contents</h2><ul class="pv-plain"><li>The day</li>' + lists.map((l) => '<li>' + esc(l.name) + '</li>').join('') + '<li>Assignment sheet</li><li>How-to cards</li></ul>' +
     '<p class="pv-sub">If this copy’s rev is older than the newest one, recycle it.</p></section>';
   h += dayHTML();
   lists.forEach((l) => { h += '<section class="pv-sec pv-list">' + listHTML(l) + '</section>'; });

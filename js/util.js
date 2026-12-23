@@ -18,6 +18,21 @@ export const fmt12 = (mins) => {
   let hh = h % 12; if (hh === 0) hh = 12;
   return hh + ':' + pad(m) + (h < 12 ? 'a' : 'p');
 };
+/* A clock time the way it's written on a whiteboard: 6, 630, 6:30, 6.30, 10:30a, 2p, 14, 14:00. Gives 'HH:MM', '' for
+   nothing typed, or null for anything that isn't a time. With no a or p, it's the first such time from `from` (minutes
+   after midnight) on: from 5:30 in the morning, 6 is 6:00a and 2 is 2:00p. 13 and up, or a leading 0, is a 24-hour
+   clock. Typed onto the end of a time already in the box (10:30a1045), the new one counts. */
+export function readTime(text, from = 0) {
+  const s = String(text == null ? '' : text).trim().toLowerCase().replace(/^.*\d\s*[ap]m?\s*(?=\d)/, '');
+  if (!s) return '';
+  const m = /^(\d{1,2})(?:[:.,\s]?([0-5]\d))?\s*(?:([ap])\.?(?:m\.?)?)?$/.exec(s);
+  if (!m) return null;
+  const h = +m[1], half = m[3];
+  if (h > 23 || (half && (h < 1 || h > 12))) return null;
+  let t = (half || (h <= 12 && s[0] !== '0') ? h % 12 : h) * 60 + (+m[2] || 0);
+  if (half ? half === 'p' : h <= 12 && s[0] !== '0' && t < from) t += 720;
+  return pad(Math.floor(t / 60)) + ':' + pad(t % 60);
+}
 export const hourLabel = (mins) => { const h = Math.floor(mins / 60) % 24; let hh = h % 12; if (hh === 0) hh = 12; return hh + (h < 12 ? 'a' : 'p'); };
 export const keyOf = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 export const todayKey = () => keyOf(new Date());

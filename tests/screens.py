@@ -1,6 +1,6 @@
 # A tool for looking at screens, not a test: run-all doesn't run it. Made-up data only.
 #   python3 tests/screens.py [--out DIR] [--pair] [--setup] [--cover] [--first] ROUTE…
-# ROUTE is a place in the app: now, book/sidework, count/items, lead, more.
+# ROUTE is a place in the app: now, book/day/jobs, count/items, lead, more.
 # Writes <route>-light.png and <route>-dark.png (384×860 at 2x, the clock at 10:40am) to DIR (default: the system
 # temp folder, in sheet-screens). --pair also writes <route>-pair.png, light and dark side by side.
 # --setup shoots with setup mode on. --cover shoots the quick view at 360×374. --first shoots a phone that isn't set up.

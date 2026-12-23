@@ -10,18 +10,17 @@
 //   Training connection (a team repo; no fallback, its files stay on the phone until it's connected):
 //     plans  -> floorplans.json floor plans, as whole-floor versions
 //     menu   -> card3.json      the allergen card: menu rows and the kitchen's check
-//     side   -> sidework.json   sidework: positions, procedures, tasks and lineups (see sidework.js)
 //     packet -> packet.json     the training packet: the new-hire cards as data (see packet.js)
 // Phone only, never synced:
-//   count (counts in progress, one per place), day (today's ticks), shift (shift notes), floor (who's on, breaks),
+//   count (counts in progress, one per place), day (today's ticks), shift (shift notes), floor (the Crew board, see views/crew.js),
 //   trainees, priv (staffing plan and private cards), msgs (message drafts), settings (incl. GitHub key),
 //   pack (on a staff phone: the floor pack it holds, see floorpack.js)
 
 import * as db from './db.js';
 import { clone, same, todayKey, toMin, nowMin, uid } from './util.js';
 
-export const SYNCED = ['book', 'state', 'inv', 'counts', 'plans', 'menu', 'side', 'packet'];
-const KEYS = ['book', 'inv', 'state', 'counts', 'plans', 'menu', 'side', 'packet', 'count', 'day', 'shift', 'floor', 'trainees', 'priv', 'msgs', 'settings', 'conflicts', 'pack'];
+export const SYNCED = ['book', 'state', 'inv', 'counts', 'plans', 'menu', 'packet'];
+const KEYS = ['book', 'inv', 'state', 'counts', 'plans', 'menu', 'packet', 'count', 'day', 'shift', 'floor', 'trainees', 'priv', 'msgs', 'settings', 'conflicts', 'pack'];
 
 const EMPTY_BOOK = { schema: 3, title: 'Floor Book', subtitle: '', updated: null, outlets: [], people: [], messaging: '', posName: '', day: { end: '21:00', pmStart: '13:00', blocks: [] }, roles: [], lists: [], cats: [], cards: [], tasks: [], assignments: [], training: [], links: [] };
 const EMPTY_INV = { schema: 1, title: 'Inventory', updated: null, messaging: '', cats: [], lines: [], seen: null };
@@ -29,7 +28,6 @@ const EMPTY_STATE = { schema: 1, updated: null, follow: [], wins: [], printed: [
 const EMPTY_COUNTS = { schema: 1, updated: null, history: [] };
 const EMPTY_PLANS = { schema: 1, updated: null, live: null, versions: [] };
 const EMPTY_MENU = { schema: 1, updated: null, card: {}, guide: {}, kitchen: [], notes: {}, rows: [] };
-const EMPTY_SIDE = { schema: 1, updated: null, positions: [], procedures: [], tasks: [], lineups: [] };
 const EMPTY_PACKET = { type: 'the-sheet-packet', schema: 1, updated: null, cards: [] };
 
 const defaults = () => ({
@@ -39,7 +37,6 @@ const defaults = () => ({
   counts: { base: null, local: null, sha: null, syncedAt: null },
   plans: { base: null, local: null, sha: null, syncedAt: null },
   menu: { base: null, local: null, sha: null, syncedAt: null },
-  side: { base: null, local: null, sha: null, syncedAt: null },
   packet: { base: null, local: null, sha: null, syncedAt: null },
   count: newCount(),
   day: { date: todayKey(), ticks: [], mine: [] },
@@ -71,6 +68,15 @@ export async function load() {
   if (S.settings.invOwner && S.settings.invRepo) S.settings.invShared = true;
   migrateHistory();
   rollDay();
+  dropPlan(all.side);
+}
+
+/* The sidework plan left the app in 1.26. Its file stays in the Training repo, and this phone's copy goes, unless it
+   holds something GitHub never got: then it stays in storage, out of sight. A floor pack phone's always goes. */
+function dropPlan(old) {
+  if (old === undefined) return;
+  const kept = !!old && !!old.local && !same(old.base, old.local) && !hasPack();
+  if (!kept) db.del('side').catch((e) => console.error(e));
 }
 
 /* Saved counts used to live in state.json as invHistory. They now live in counts.json,
@@ -170,13 +176,12 @@ export const L = () => S.state.local || EMPTY_STATE;
 export const C = () => S.counts.local || EMPTY_COUNTS;
 export const P = () => S.plans.local || EMPTY_PLANS;
 export const M = () => S.menu.local || EMPTY_MENU;
-export const W = () => S.side.local || EMPTY_SIDE;
 export const K = () => S.packet.local || EMPTY_PACKET; // the training packet (P is the floor plans)
 export const hasBook = () => !!S.book.local;
 export const hasInv = () => !!S.inv.local;
 /* A staff phone: it holds a floor pack (floorpack.js). So does the phone while See it as staff is on. */
 export const hasPack = () => !!(S.pack && typeof S.pack === 'object' && typeof S.pack.id === 'string' && S.pack.id);
-const EMPTY = { book: EMPTY_BOOK, inv: EMPTY_INV, state: EMPTY_STATE, counts: EMPTY_COUNTS, plans: EMPTY_PLANS, menu: EMPTY_MENU, side: EMPTY_SIDE, packet: EMPTY_PACKET };
+const EMPTY = { book: EMPTY_BOOK, inv: EMPTY_INV, state: EMPTY_STATE, counts: EMPTY_COUNTS, plans: EMPTY_PLANS, menu: EMPTY_MENU, packet: EMPTY_PACKET };
 
 export function edit(key, fn) {
   if (held) return; // See it as staff: nothing changes

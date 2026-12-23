@@ -50,7 +50,7 @@ if (!MODE) {
     return v;
   };
   const mem = fullPhone();
-  for (const k of ['book', 'state', 'inv', 'counts', 'plans', 'menu', 'side', 'packet']) {
+  for (const k of ['book', 'state', 'inv', 'counts', 'plans', 'menu', 'packet']) {
     mem[k].local = soak(mem[k].local, '');
     // The packet keeps its cards under "cards", a key the text pass leaves alone for the book's sake: soak each card in full.
     if (k === 'packet' && !all) mem[k].local.cards = mem[k].local.cards.map((c) => soak(c, ''));
@@ -144,7 +144,7 @@ if (!MODE) {
     await go('#book/allergens'); (S.menu.local.rows || []).forEach((r) => sheet('c3-row', { id: r.id }));
     const pages = await import(path.join(dir, 'js/card3pages.js'));
     scan('card pages (staff)', pages.allPages(S.menu.local));
-    for (const kind of ['book', 'maps', 'card3', 'cards', 'sheet', 'swcards', 'packet', 'pcard']) {
+    for (const kind of ['book', 'maps', 'card3', 'cards', 'sheet', 'packet', 'pcard']) {
       mk('print-root').innerHTML = '';
       try { app.acts['print'](fake({ kind, id: (K().cards[0] || {}).id || '' })); scan('print sheet ' + kind + ' (staff)', mk('sheet-root').innerHTML); app.acts['print-go'](fake({ kind, id: (K().cards[0] || {}).id || '' })); } catch (e) { /* nothing of that kind to print */ }
       scan('printout ' + kind + ' (staff)', mk('print-root').innerHTML);
@@ -220,16 +220,9 @@ if (!MODE) {
   (B().cards || []).forEach((c) => { sheet('open-card', { id: c.id }); sheet('card-edit', { id: c.id }); });
   setSetup(false); (B().cards || []).forEach((c) => sheet('open-card', { id: c.id })); setSetup(true);
   (S.state.local.follow || []).forEach((f) => { sheet('ask-edit', { id: f.id }); sheet('ask-answer', { id: f.id }); });
-  // Sidework (setup mode): every editor and How sheet; Plan a day with nobody off; an undo. And Now for each role and
-  // for none, at a time with things left from earlier (the line open), with an any-time check and a couple of ticks.
+  // Now for each role and for none, at a time with things left from earlier (the line open), with an any-time check and
+  // a couple of ticks.
   {
-    const Wd = S.side.local;
-    await go('#book/sidework');
-    (Wd.tasks || []).forEach((t) => { sheet('sw-task', { id: t.id }); sheet('sw-how', { id: t.id }); sheet('sw-blank', { what: 'task', id: t.id }); });
-    (Wd.procedures || []).forEach((p) => { sheet('sw-proc', { id: p.id }); sheet('sw-blank', { what: 'procedure', id: p.id }); });
-    (Wd.positions || []).forEach((p) => { sheet('sw-pos-edit', { id: p.id }); sheet('sw-blank', { what: 'position', id: p.id }); });
-    (Wd.lineups || []).forEach((l) => sheet('sw-lu', { id: l.id }));
-    sheet('sw-task', { proc: (Wd.procedures[0] || {}).id }); sheet('sw-lu', { new: '1' });
     S.day.ticks = (B().tasks || []).slice(0, 2).map((t) => t.id);
     const role0 = S.settings.role, D0 = Date, late = new D0(); late.setHours(20, 45, 0, 0);
     B().tasks.push(Object.assign({}, B().tasks.find((t) => t.block), { id: 'any-time', block: 'no-such-block' }));
@@ -242,10 +235,6 @@ if (!MODE) {
     }
     globalThis.Date = D0; B().tasks.pop(); S.settings.role = role0;
     await go('#lead/floor'); view('crew');
-    for (const id of ['tasks', 'setup', 'plan']) { await go('#book/sidework' + (id === 'tasks' ? '' : '/' + id)); view('sidework ' + id + ' (setup mode)'); }
-    try { app.acts['sw-reorder'](fake({ id: (Wd.procedures[0] || {}).id })); app.renderView(); view('sidework, reordering'); } catch (e) { /* soaked id */ }
-    try { sheet('sw-task', { id: Wd.tasks[0].id }); app.acts['sw-del'](fake({})); app.acts['sw-del'](Object.assign(fake({}), { dataset: { armed: '1' } })); app.renderView(); view('sidework, undo after a delete'); } catch (e) { /* soaked id */ }
-    await go('#lead'); view('follow-ups with sidework blanks');
   }
   // The training packet: the list, every card's screen and pages (both sides), every block's editor, the card's own
   // editor, Add, the approval sheet, a card approved by a name that's markup, and a card with a room that's closed or gone.
@@ -278,7 +267,7 @@ if (!MODE) {
   (B().assignments || []).forEach((a) => sheet('asg-edit', { id: a.id }));
   (B().lists || []).forEach((l) => sheet('list-edit', { id: l.id }));
   (B().tasks || []).forEach((t) => sheet('task-edit', { id: t.id }));
-  for (const a of ['card-new', 'asg-new', 'list-new', 'blocks-edit', 'skills-edit', 'fp-edit', 'print-menu']) sheet(a);
+  for (const a of ['card-new', 'asg-new', 'list-new', 'blocks-edit', 'skills-edit', 'now-crew', 'print-menu']) sheet(a);
   setSetup(false);
   await go('#lead/msgs');
   Array.from(mk('view').innerHTML.matchAll(/data-act="open-tmpl" data-id="([^"]+)"/g)).forEach((m) => sheet('open-tmpl', { id: m[1].replace(/&lt;u&gt;MARK&lt;\/u&gt;/g, MARK) }));
@@ -286,10 +275,8 @@ if (!MODE) {
   sheet('notes', { seg: 'earlier' }); sheet('notes', { seg: 'report' }); sheet('notes');
   await go('#lead'); await go('#now'); view('now, with earlier notes waiting');
   // Printouts: what goes into the print area for each kind.
-  const swDay = '1|' + (S.side.local.positions || []).map((p) => p.id).join(',');
-  const swDayT = swDay + '|' + (S.side.local.positions || []).map(() => '07:00-14:00' + MARK).join(','); // one logged by Crew before 1.23, with that day's times
-  for (const kind of ['book', 'count', 'maps', 'card3', 'cards', 'sheet', 'swcards', 'swcard', 'swday', 'packet', 'pcard']) {
-    for (const id of [v0.id, (B().cards[0] || {}).id, (S.side.local.procedures[3] || {}).id, swDay, swDayT, (K().cards[0] || {}).id, (K().cards[1] || {}).id]) {
+  for (const kind of ['book', 'count', 'maps', 'card3', 'cards', 'sheet', 'packet', 'pcard']) {
+    for (const id of [v0.id, (B().cards[0] || {}).id, (K().cards[0] || {}).id, (K().cards[1] || {}).id]) {
       mk('print-root').innerHTML = '';
       try { app.acts['print'](fake({ kind, id, drafts: '1' })); scan('print sheet ' + kind, mk('sheet-root').innerHTML); app.acts['print-go'](fake({ kind, id, drafts: '1' })); } catch (e) { /* nothing of that kind to print */ }
       scan('printout ' + kind, mk('print-root').innerHTML);

@@ -1,5 +1,5 @@
 # Now on a lead's phone, in a real browser at a phone's width (384px), light and dark, at 2:10 in the afternoon. From the
-# top: Note and Order, the one block that's on, any-time checks, the line for what's left from earlier, an earlier
+# top: Note and Order, Crew (its sheet is crew-phone.py's), the one block that's on, any-time checks, the line for what's left from earlier, an earlier
 # shift's notes. Checks that nothing scrolls sideways and the first check is on the screen without scrolling; that a
 # tick changes its row and the counts in place and moves nothing; that the line for earlier opens, counts down and
 # folds; that Order lands in Count's search box with room to see what it finds; that a tap straight after typing is
@@ -73,9 +73,9 @@ try:
             shot('now')
             fits('Now')
             tops = page.evaluate(TOPS, ['.now-acts', '.now-blk', '.now-any', '[data-act="now-fold"]', '.nc-held'])
-            check(None not in tops and tops == sorted(tops), 'Note and Order, the block, any-time checks, what’s left, earlier notes, in that order (%s)' % tops)
+            check(None not in tops and tops == sorted(tops), 'Note, Order and Crew, the block, any-time checks, what’s left, earlier notes, in that order (%s)' % tops)
             acts = page.evaluate("[...document.querySelectorAll('.now-act')].map((e) => { const r = e.getBoundingClientRect(); return [e.dataset.act, Math.round(r.top), Math.round(r.height), Math.round(r.width)]; })")
-            check([a[0] for a in acts] == ['notes', 'now-order'] and acts[0][1] == acts[1][1] and all(a[2] >= 56 and a[3] >= 150 for a in acts), 'Note and Order sit side by side, each a big target (%s)' % acts)
+            check([a[0] for a in acts] == ['notes', 'now-order', 'now-crew'] and acts[0][1] == acts[1][1] < acts[2][1] and all(a[2] >= 56 and a[3] >= 150 for a in acts), 'Note and Order sit side by side, Crew under them, each a big target (%s)' % acts)
             check(text('.now-blk h2').lower() == 'afternoon' and [r['id'] for r in rows()] == ['p1', 'p2', 'p3', 'x1'], 'one block, with the lead’s own checks and the any-time one, and no other row')
             seen = page.inner_text('#view').lower()
             check(not any(w in seen for w in ['dinner', 'lunch', 'doors open', 'every table greeted', 'restock napkins']), 'no later block, no server’s list, and what’s left stays folded')

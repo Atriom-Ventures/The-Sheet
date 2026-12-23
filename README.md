@@ -10,7 +10,7 @@ More → Sync names them Floor, Inventory and Training, with a line on what each
 
 - **Floor** (one person; the book's repo): `book.json` and `state.json`: checklists, cards, the day, follow-ups, wins, the printed-copies log.
 - **Inventory** (shared by everyone who counts and orders): `inventory.json` (lines, products, and what's flagged to order) and `counts.json` (saved counts, orders and their status). If no inventory connection is set, these two files sync to the book repo instead.
-- **Training** (a team repo): `floorplans.json`, the floor plans; `card3.json`, the allergen card; `sidework.json`, the parked sidework plan (positions, procedures, tasks and lineups; see `js/sidework.js`); and `packet.json`, the training packet (see `js/packet.js`). It has no fallback: until it's connected, all four stay on the phone.
+- **Training** (a team repo): `floorplans.json`, the floor plans; `card3.json`, the allergen card; and `packet.json`, the training packet (see `js/packet.js`). It has no fallback: until it's connected, all three stay on the phone. A `sidework.json` there is the old sidework plan, which left the app in 1.26: the app neither reads nor writes it.
 
 A phone runs in one of four modes. **Full** has the book. A phone with only an inventory connection is **count-only**: just the Order and More tabs. A phone that holds a floor pack is a **staff phone**: Now, Book and More, no connection at all (see The floor pack). A phone with none of these is **not set up** and offers the three choices at first open. `appMode()` in `js/sync.js` says which: `'staff'` (checked first, because a pack's book would otherwise look like a full phone's), `'full'`, `'inv'` or `'none'`.
 
@@ -24,7 +24,7 @@ The app always opens in **daily mode**. It records the day and has no editors on
 - Counting, flagging and ordering, and marking an order received.
 - Printing, and the search and filters for looking things up.
 
-**Setup mode** is for changing how things are done: checklists, cards, the day and its jobs, the parked sidework plan (tasks, procedures, positions, lineups, Plan a day), floor plans, the training packet, the allergen card's rows, diet boxes and Kitchen checked, and inventory items, sections, products and How often. Deleting saved counts and orders is setup too. More's settings stay where they are.
+**Setup mode** is for changing how things are done: checklists, cards, the day and its jobs, floor plans, the training packet, the allergen card's rows, diet boxes and Kitchen checked, and inventory items, sections, products and How often. Deleting saved counts and orders is setup too. More's settings stay where they are.
 
 - **Turning it on:** More → Setup mode → Turn on. A [bracket] blank in Follow-ups turns it on too, and opens that blank's editor.
 - **While it's on,** a bar under the header of every screen says "Setup mode · Changes save as you go · Done". The quick view has no header, so no bar. A copy of the bar sits over the dimmed background when a sheet is open, so Done is always in reach.
@@ -42,16 +42,25 @@ Five tabs, and a quick view for small screens (about 520×560 or smaller, like a
 
 - **Now** answers "what do I do right now?" (`js/today.js` works it out; `js/views/now.js` draws it). From the top:
   - **Note** and **Order**, each with where it stands ("2 notes · not sent", "3 on the list"). Note opens the shift notes, with the report one tap inside. Order opens the order pad (below).
+  - **Crew**, under them, with who's on a break and whose is next ("8 on · next break Sam 10:30a"), in plain words with no flag. It opens the Crew board in a sheet over Now (below).
   - **The time block that's on:** its name, its times, how many are done, and its checks. Before the first block, the first one shows ("Starts at 7:00a"). After the last, the last one stays until midnight, because closing runs late. No later block shows. A check with no block of its own, or whose block is gone, shows all day under "Any time today".
   - **One line for what's left from earlier,** folded, with no red and no flag. It opens to the items, by block. One ticked there stays where it is until the line is folded or Now is opened again.
   - One line for an earlier shift's notes that never went out, if there are any.
   - The checks are the lead role's own lists, unless More → This phone → Your role picks another role that has one. Standards lists and drafts never show. The day's jobs aren't here: the assignment sheet says who has each one.
   - Ticks reset daily and stay on the phone. A banner shows after 7 days with no sync or backup.
-- **Book** has four sections on one row, with Print beside them: **Day** (Blocks, Jobs and Checklists), **How-to** (the old Cards), **Maps** and **Packet**. Day → Jobs is the typed copy of the assignment sheet, which decides the day's sidework. Draft checklists show only in setup mode, and a how-to card's "Linked from" never names one. Old links keep working: `#book/lists`, `#book/sidework/checklists`, `#book/sheet`, `#book/cards` and `#book/allergens`.
-  - **The sidework plan is parked.** Setup mode adds a fifth section, **Sidework**, with the plan whole: Tasks, Setup (positions, procedures and lineups) and Plan a day. Its cards in the Print menu and its [brackets] in Follow-ups show only then too. Daily mode shows none of it (its address opens Day → Jobs), and no floor pack holds it.
+- **Book** has four sections on one row, with Print beside them: **Day** (Blocks, Assignment sheet and Checklists), **How-to** (the old Cards), **Maps** and **Packet**. Day → Assignment sheet is its typed copy, and the sheet decides the day's sidework. Draft checklists show only in setup mode, and a how-to card's "Linked from" never names one. Old links keep working: `#book/lists`, `#book/sidework` (the sidework plan's, now the assignment sheet), `#book/sidework/checklists`, `#book/sheet`, `#book/cards` and `#book/allergens`.
 - **Order** (ordering and counting) is below.
-- **Lead** has five sections in two rows: **Follow-ups** (with its number), **Crew**, **Messages**, **Sign-offs** and **Wins**. Crew is today's board: who's on, where, their times and their breaks. A break running overdue shows, and nothing else there warns. Out-of-date printed copies sit at the top of Follow-ups and count in its number, each with a reprint button. A newer print of the same thing to the same place replaces the older copy.
+- **Lead** has five sections in two rows: **Follow-ups** (with its number), **Crew**, **Messages**, **Sign-offs** and **Wins**. Crew is the same board Now's Crew button opens (The Crew board, below). Out-of-date printed copies sit at the top of Follow-ups and count in its number, each with a reprint button. A newer print of the same thing to the same place replaces the older copy.
 - **More**, in order: Setup mode, Floor pack (a full phone in daily mode only), Sync (Floor, Inventory and Training), Printed copies (the full log, with Reprint and Remove), Backup, This phone, Links and About. `#lead/printed` opens More at Printed copies.
+
+### The Crew board
+
+`js/views/crew.js`. A whiteboard for the day, on this phone only, and it clears overnight: one line a person, in the order they come in, with their in time, name, scheduled break and actual break. Now's Crew button and Lead → Crew show the same board.
+
+- **Adding someone:** In, Name and Break, then Add (Next on the keyboard goes along the boxes, and Done adds). Names used before are a tap. Times are typed short: 6, 1030 and 2 read as 6:00a, 10:30a and 2:00p (`readTime` in `js/util.js`; an in time with no a or p runs from 5:30a to 5:29p, and a break is the next such time after they come in). A name typed but not added goes on when the board is left, and one that can't yet stays in the boxes.
+- **The scheduled break** can be typed or changed right on a person's line.
+- **The actual break:** Start when they go, Back when they're back. A tap on a name opens everything about them: in, out, station, the scheduled break, and the actual times, which can be written in afterwards.
+- **What it says about a break** (`personStatus`): a scheduled one is about time from 15 minutes before until they go, and overdue only past the breaks card's limit, 5 hours in (3 on a shift of 5 hours or less). With none scheduled, the card's marks count, as before 1.25. Someone with no out time is never overdue without a scheduled break, and isn't watched any more once they've had one, because the board can't tell a long shift from gone home. Overdue is the one red.
 
 ## The floor pack
 
@@ -62,7 +71,7 @@ A floor pack is a file made on a lead's phone (More → Floor pack → Make the 
   - The floor plans version in use.
   - The packet's cards, with each approval as a date only.
   - The allergen card, only while it is Kitchen checked, with the date only.
-- **Never in it:** the sidework plan, Crew, follow-ups, wins, messages, trainees, sign-offs and skills, the staffing plan, the people list, links, lineups, shift notes, counts and inventory, the print log, the keys, and every `by`, approver and checker name. Free text goes in as written.
+- **Never in it:** Crew, follow-ups, wins, messages, trainees, sign-offs and skills, the staffing plan, the people list, links, lineups, shift notes, counts and inventory, the print log, the keys, and every `by`, approver and checker name. Free text goes in as written.
 - **How it's built:** `makePack()` in `js/floorpack.js` copies only listed fields, part by part. `readPack()` checks a file in full and rebuilds it by the same list, so anything added by hand is dropped and a bad file changes nothing. Approvals and Kitchen checked travel as a date plus a fingerprint of the words, so a pack's parts can't switch one on and a change to the words turns it off. The fingerprint isn't a signature: someone who edits a forwarded pack by hand can work it out again, so the marks catch accidents, not tampering.
 - **Making one:** the file is shared or saved with the phone's share sheet, then logged with the printed copies as "Floor pack", with the chat app's name as the place. It shows as out of date once the book changes and a newer one replaces it. The date is the revision, so an edit made the same day as a pack still reads "Up to date": make the pack again after any edit. A [bracket] blank in the book reaches staff as a highlighted "where?" that opens nothing, so fill blanks in setup mode first.
 - **Opening one:** at first open the third choice, "The floor pack", then Open the floor pack, or More → Import a file. A phone that isn't set up opens a first pack, but only with no key and nothing of its own on it (the phone-only file, trainees, a Crew board, follow-ups, shift notes, message drafts, clash notes): otherwise it says so and asks for Erase this phone's data first. Full and count-only phones refuse a pack. A newer pack replaces the one on the phone and keeps today's ticks; an older one asks first. A pack made before 1.23 still opens, without the sidework plan those held.

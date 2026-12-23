@@ -117,9 +117,9 @@ check(n.block.items.map((i) => i.done).join() === 'true,false' && n.left === 2, 
 S.day.date = '2026-01-18';
 check(N().block.items.every((i) => !i.done) && N().left === 3, 'yesterday’s ticks never count today, even before the day rolls over');
 S.day.date = '2026-01-19';
-const before = JSON.stringify([S.day, S.floor, S.settings, S.side, S.book]);
+const before = JSON.stringify([S.day, S.floor, S.settings, S.book]);
 for (const [h, m, d] of [[5, 30, 19], [10, 40, 19], [23, 59, 19], [0, 1, 20]]) { at(h, m, d); N(); }
-check(JSON.stringify([S.day, S.floor, S.settings, S.side, S.book]) === before, 'today() only reads: nothing on the phone changes, at any hour');
+check(JSON.stringify([S.day, S.floor, S.settings, S.book]) === before, 'today() only reads: nothing on the phone changes, at any hour');
 const day0 = S.book.local.day; S.book.local.day = {};
 check(N().block === null && N().when === '' && N().any.length === 6, 'a book with no blocks: no block, and every check is an any-time one'); S.book.local.day = day0;
 
@@ -127,8 +127,8 @@ console.log('\n5. The screen at 3:00');
 setTicks(['t1', 't4']); at(15, 0);
 S.shift.key = '2026-01-19|PM'; S.shift.notes = [{ id: 'n1', t: '14:15', tag: '86', text: 'Out of oat milk' }]; S.shift.held = [];
 v = await go('#now');
-const order = ['data-act="notes"', 'data-act="now-order"', 'class="now-blk"', 'data-id="left"'].map((x) => v.indexOf(x));
-check(order.every((x, i) => x >= 0 && (!i || x > order[i - 1])), 'from the top: Note, Order, the block that’s on, then what’s left from earlier');
+const order = ['data-act="notes"', 'data-act="now-order"', 'data-act="now-crew"', 'class="now-blk"', 'data-id="left"'].map((x) => v.indexOf(x));
+check(order.every((x, i) => x >= 0 && (!i || x > order[i - 1])), 'from the top: Note, Order, Crew, the block that’s on, then what’s left from earlier');
 check(/<b>Note<\/b><span class="na-l">1 note · not sent<\/span>/.test(v) && /<b>Order<\/b><span class="na-l">1 on the list<\/span>/.test(v), 'Note says how many notes there are and that they aren’t sent; Order, how many are on the list');
 let s = blk(v);
 check(/<section class="now-blk" data-when="now"><div class="row-h"><h2 class="sec-h">Afternoon<\/h2><span class="mono cnt" id="now-cnt">1 of 2 done<\/span>/.test(s) && /2:00p–4:30p/.test(s) && ticksIn(s) === 't4,t5', 'the block: its name, its times, how many are done, and only its own checks');
@@ -151,14 +151,12 @@ S.settings.lastSync = '2026-01-01T09:00:00Z'; S.settings.lastExport = null;
 check(/^<h1[^>]*>Now<\/h1><button class="banner warn"[^>]*><strong>Last backup 18 days ago\./.test(await go('#now')), 'the 7-day backup banner stays, on top');
 S.settings.lastSync = '2026-01-19T08:00:00Z';
 
-console.log('\n6. Nothing of the sidework plan, or of the assignment sheet');
-setTicks([]); S.floor.people.forEach((p, i) => { p.pos = ['p-open-a', 'p-server-am'][i]; });
-const own = new Set(S.book.local.tasks.map((t) => t.text)); // a word both the plan and a checklist have proves nothing
-const planWords = [].concat(S.side.local.procedures, S.side.local.tasks, S.side.local.positions).map((x) => x.name).filter((x) => !own.has(x));
+console.log('\n6. Nothing of the assignment sheet');
+setTicks([]);
 const jobs = S.book.local.assignments.map((a) => a.text), seen = [];
-for (const role of ['floor', 'lead']) for (let h = 0; h < 24; h++) { S.settings.role = role; at(h, 45); const t = text(view()); seen.push(...planWords.concat(jobs, ['As needed', 'Sam', 'Riley']).filter((w) => t.includes(w)).map((w) => h + ':45 ' + w)); }
-check(planWords.length > 15 && !seen.length, 'at every hour, for both roles: no procedure, task, position, job or person’s name' + (seen.length ? ': ' + seen.slice(0, 4).join(' | ') : ''));
-S.settings.role = 'floor'; S.floor.people.forEach((p) => { delete p.pos; });
+for (const role of ['floor', 'lead']) for (let h = 0; h < 24; h++) { S.settings.role = role; at(h, 45); const t = text(view()); seen.push(...jobs.concat(['As needed', 'Sam', 'Riley']).filter((w) => t.includes(w)).map((w) => h + ':45 ' + w)); }
+check(jobs.length > 3 && !seen.length, 'at every hour, for both roles: no job, and nobody’s name while no break is scheduled (Crew’s line: crew.test.mjs)' + (seen.length ? ': ' + seen.slice(0, 4).join(' | ') : ''));
+S.settings.role = 'floor';
 
 console.log('\n7. What’s left from earlier: a line that opens to the items');
 setTicks([]); at(15, 0); await go('#more'); v = await go('#now');
@@ -199,7 +197,7 @@ await go('#now'); focused.length = 0; act('now-order', {}); await new Promise((r
 check(location.hash === '#count' && /id="po-list"/.test(v) && !focused.includes('ord-q'), 'Order goes to the order pad, without opening the keyboard');
 check(/id="ord-q"[^>]* value=""/.test(v) && /data-act="ord-usual"/.test(v), '…with an old search cleared');
 const inv0 = S.inv; S.inv = { base: null, local: null, sha: null, syncedAt: null };
-v = await go('#now'); check(!/now-order/.test(v) && /data-act="notes"/.test(v), 'no inventory on this phone: no Order button'); S.inv = inv0;
+v = await go('#now'); check(!/now-order/.test(v) && /data-act="notes"/.test(v), 'no inventory on this phone: no Order button'); check(/data-act="now-crew"/.test(v), '…and Crew is still there'); S.inv = inv0;
 
 console.log('\n9. A book shaped like the real one: nine blocks, a lead’s list with checks in every one');
 const B1 = JSON.stringify(S.book.local), role1 = S.settings.role;

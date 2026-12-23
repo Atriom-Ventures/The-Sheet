@@ -52,11 +52,13 @@ export function toast(msg, ms = 2400) {
    closed by Done only when nothing in it has changed since it opened (closing it by hand just closes it). A sheet
    with a save that has drawn its own body again since it opened (setSheetBody: a backup added, a row taken off)
    counts as changed even when its fields read as before, so Done runs its save. */
-let sheetOnClose = null, sheetKeep = null, sheetSnap = '', sheetSeq = 0, lastFocus = null, sheetOpen = false, topFn = null, sheetRedrawn = false;
+let sheetOnClose = null, sheetKeep = null, sheetDismiss = null, sheetSnap = '', sheetSeq = 0, lastFocus = null, sheetOpen = false, topFn = null, sheetRedrawn = false;
 /* Something drawn over the backdrop, beside the sheet: setup mode's bar (mode.js). `fn` returns
    { html, bottom } or null; the sheet keeps clear of everything above `bottom`. */
 export function sheetTop(fn) { topFn = fn; }
-export function openSheet({ eyebrow = '', title = '', body = '', foot = '', onMount = null, onClose = null, keep = null, wide = false }) {
+/* `tall`: the sheet keeps its full height however little is in it, so nothing in it moves as it fills up. `dismiss`:
+   what closing it by hand does instead of just closing it, like going back to the sheet it was opened from. */
+export function openSheet({ eyebrow = '', title = '', body = '', foot = '', onMount = null, onClose = null, keep = null, wide = false, tall = false, dismiss = null }) {
   const replacing = sheetOpen;
   closeSheet(true);
   if (!replacing) lastFocus = document.activeElement;
@@ -67,7 +69,7 @@ export function openSheet({ eyebrow = '', title = '', body = '', foot = '', onMo
   // bar's Done is inside it: TalkBack and VoiceOver keep to an aria-modal dialog, and would never reach it outside.
   const dlg = ' role="dialog" aria-modal="true" aria-labelledby="sheet-title"';
   wrap.innerHTML = '<div class="sheet-wrap' + (top ? ' with-top' : '') + '"' + (top ? dlg : '') + (top && top.bottom > 0 ? ' style="--top-b:' + Math.round(top.bottom) + 'px"' : '') + '><div class="backdrop" data-act="sheet-close" aria-hidden="true"></div>' + (top ? top.html : '') +
-    '<div class="sheet' + (wide ? ' wide' : '') + '"' + (top ? '' : dlg) + ' tabindex="-1">' +
+    '<div class="sheet' + (wide ? ' wide' : '') + (tall ? ' tall' : '') + '"' + (top ? '' : dlg) + ' tabindex="-1">' +
       '<div class="sheet-h"><div class="sheet-ht">' + (eyebrow ? '<div class="sheet-eb">' + esc(eyebrow) + '</div>' : '') + '<h2 class="sheet-title" id="sheet-title">' + esc(title) + '</h2></div>' +
       '<button class="icon-b" data-act="sheet-close" aria-label="Close">' + ICON.close + '</button></div>' +
       '<div class="sheet-b" id="sheet-b">' + body + '</div>' +
@@ -75,7 +77,7 @@ export function openSheet({ eyebrow = '', title = '', body = '', foot = '', onMo
     '</div></div>';
   document.body.classList.add('locked');
   setInert(true); // keep screen readers and keyboards inside the sheet while it's open
-  sheetOnClose = onClose; sheetKeep = keep; sheetOpen = true; sheetSeq++;
+  sheetOnClose = onClose; sheetKeep = keep; sheetDismiss = dismiss; sheetOpen = true; sheetSeq++;
   const sh = wrap.querySelector('.sheet');
   try { sh.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
   if (onMount) onMount(sh);
@@ -114,7 +116,7 @@ export function closeSheet(silent) {
   $('#sheet-root').innerHTML = '';
   document.body.classList.remove('locked');
   setInert(false);
-  const cb = sheetOnClose; sheetOnClose = null; sheetKeep = null;
+  const cb = sheetOnClose; sheetOnClose = null; sheetKeep = null; sheetDismiss = null;
   let done = Promise.resolve();
   if (!silent && history.state && history.state.sheet) {
     done = new Promise((resolve) => { pendingBack = resolve; setTimeout(() => { if (pendingBack === resolve) { pendingBack = null; resolve(); } }, 400); });
@@ -133,14 +135,18 @@ export function keepsOnClose(fn) { keepOnClose = fn; }
    does (keepSheet): its own save runs, with everything that save does, and then it closes. If the save says no,
    the sheet stays open with its message, and after Back its step goes back into the history so the next Back
    works too. Otherwise it just closes, as always: in daily mode, a sheet that saves as you type (keep true), or
-   one that decides something (no keep). A Cancel button closes with closeSheet, and throws the typing away. */
+   one that decides something (no keep). A Cancel button closes with closeSheet, and throws the typing away.
+   A sheet with a `dismiss` (see openSheet) does that instead of closing, and may leave another sheet open. */
 export function dismissSheet(back) {
   if (!sheetOpen) return Promise.resolve();
+  const dismiss = sheetDismiss;
+  const stay = () => { if (back) history.pushState({ sheet: true }, ''); return Promise.resolve(); }; // a sheet is still open, so the next Back needs its step
   if (typeof sheetKeep === 'function' && keepOnClose()) {
     const r = keepSheet();
-    if (r === false) { if (back) history.pushState({ sheet: true }, ''); return Promise.resolve(); }
-    if (r === 'kept') return sheetOpen ? closeSheet() : Promise.resolve(); // and whatever its save showed afterwards
+    if (r === false) return stay();
+    if (r === 'kept') return !sheetOpen ? Promise.resolve() : dismiss ? stay() : closeSheet(); // whatever its save showed afterwards closes too, unless that's where closing it goes
   }
+  if (typeof dismiss === 'function') { dismiss(); return sheetOpen ? stay() : Promise.resolve(); }
   return closeSheet(!!back);
 }
 window.addEventListener('popstate', () => {

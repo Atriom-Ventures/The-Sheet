@@ -4,7 +4,7 @@
 //
 // The checks are a role's own lists in the book: the lead's, unless More → This phone picks another role that has
 //   one. Standards lists and drafts never show. The day's jobs aren't here: they're the assignment sheet's (Book →
-//   Day → Jobs), and the sheet says who has each one. The sidework plan isn't either: it's setup mode's.
+//   Day → Assignment sheet), and the sheet says who has each one.
 // Which block: the one running. Before the first, the first (when: 'before'). After the last, the last, until the
 //   date changes, because closing runs late (when: 'after').
 // A list that goes by block has each item in its own; any other list sits in the first of its blocks. An item whose

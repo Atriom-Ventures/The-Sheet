@@ -10,6 +10,7 @@ import * as book from './views/book.js';
 import * as count from './views/count.js';
 import * as order from './views/order.js';
 import * as lead from './views/lead.js';
+import * as crew from './views/crew.js';
 import * as more from './views/more.js';
 import * as quick from './views/quick.js';
 import * as cards from './cardsheet.js';
@@ -18,25 +19,24 @@ import * as msgs from './msgs.js';
 import * as print from './print.js';
 import * as maps from './views/maps.js';
 import * as card from './views/card.js';
-import * as side from './views/side.js';
 import * as pack from './views/pack.js';
 import * as staff from './views/staff.js';
 import * as mode from './mode.js';
 
-app.version = '1.24.0';
+app.version = '1.26.0';
 const VIEWS = { now, book, count, lead, more, quick };
 const TABS = [['now', 'Now', ICON.now], ['book', 'Book', ICON.book], ['count', 'Order', ICON.count], ['lead', 'Lead', ICON.lead], ['more', 'More', ICON.more]];
 const INV_TABS = ['count', 'more'];
 // A floor pack phone (staff mode, floorpack.js) has Now, Book and More: Count, Lead and the quick view land on Now.
 const STAFF_TABS = ['now', 'book', 'more'];
 const tabsNow = () => (appMode() === 'inv' ? TABS.filter((t) => INV_TABS.includes(t[0])) : appMode() === 'staff' ? TABS.filter((t) => STAFF_TABS.includes(t[0])) : TABS);
-[now, book, count, order, lead, more, quick, cards, shift, msgs, print, maps, card, side, pack, staff, mode].forEach((m) => app.register(m));
+[now, book, count, order, lead, crew, more, quick, cards, shift, msgs, print, maps, card, pack, staff, mode].forEach((m) => app.register(m));
 
 let booted = false;
 /* ---------- routing ---------- */
 /* Old links, and where they land now. The address is rewritten to the new place, so a bookmark or a link in a
    note keeps working. The allergen card stays where it was: it's Card 3 of the Packet. */
-const MOVED = { 'book/lists': 'book/day/checklists', 'book/sidework/checklists': 'book/day/checklists', 'book/sheet': 'book/day/jobs', 'book/cards': 'book/howto', 'lead/floor': 'lead/crew', 'lead/train': 'lead/signoffs', 'lead/printed': 'more/printed', 'count/count': 'count/stock' };
+const MOVED = { 'book/lists': 'book/day/checklists', 'book/sidework/checklists': 'book/day/checklists', 'book/sidework/setup': 'book/day/jobs', 'book/sidework/plan': 'book/day/jobs', 'book/sidework': 'book/day/jobs', 'book/sheet': 'book/day/jobs', 'book/cards': 'book/howto', 'lead/floor': 'lead/crew', 'lead/train': 'lead/signoffs', 'lead/printed': 'more/printed', 'count/count': 'count/stock' };
 /* Where a link scrolls to once its screen is drawn. */
 const LANDS = { 'more/printed': 'printed-copies' };
 function parseHash() {
@@ -53,8 +53,6 @@ function parseHash() {
   const phone = appMode();
   if (phone === 'inv' && !INV_TABS.includes(tab)) return { tab: 'count', sub: tab === 'count' ? sub || '' : '', id: '' };
   if (phone === 'staff' && !STAFF_TABS.includes(tab)) return { tab: 'now', sub: '', id: '' };
-  // The sidework plan is setup mode's. In daily mode its address shows the day's sidework: the assignment sheet's jobs.
-  if (tab === 'book' && sub === 'sidework' && !mode.setupOn()) return { tab, sub: 'day', id: 'jobs' };
   return { tab: Object.keys(VIEWS).includes(tab) ? tab : 'now', sub: sub || '', id: rest.join('/') };
 }
 const smallScreen = () => window.matchMedia('(max-width: 520px) and (max-height: 560px)').matches;
@@ -92,7 +90,7 @@ function renderNav() {
   n.innerHTML = tabsNow().map(([id, label, icon]) => '<button class="nav-b' + (cur === id ? ' on' : '') + '" data-act="tab" data-id="' + id + '" aria-current="' + (cur === id ? 'page' : 'false') + '">' + icon + '<span>' + label + '</span>' + (id === 'lead' && leadDot() ? '<i class="nav-dot"></i>' : '') + '</button>').join('');
 }
 /* Each screen gets a heading for screen readers and its own page title (WCAG 2.4.2, 1.3.1). */
-const SUB_NAMES = { count: { totals: 'Totals', order: 'Review', history: 'History', stock: 'Stock', items: 'Items' }, book: { howto: 'How-to', day: 'The day', list: 'Checklist', sidework: 'Sidework', maps: 'Floor plans', map: 'Floor plan', allergens: 'Allergen card', packet: 'Packet' }, lead: { asks: 'Follow-ups', crew: 'Crew', msgs: 'Messages', signoffs: 'Sign-offs', wins: 'Wins' }, more: { printed: 'Printed copies' } };
+const SUB_NAMES = { count: { totals: 'Totals', order: 'Review', history: 'History', stock: 'Stock', items: 'Items' }, book: { howto: 'How-to', day: 'The day', list: 'Checklist', maps: 'Floor plans', map: 'Floor plan', allergens: 'Allergen card', packet: 'Packet' }, lead: { asks: 'Follow-ups', crew: 'Crew', msgs: 'Messages', signoffs: 'Sign-offs', wins: 'Wins' }, more: { printed: 'Printed copies' } };
 function screenName() {
   const r = app.route, tab = (TABS.find((t) => t[0] === r.tab) || [])[1] || (r.tab === 'quick' ? 'Quick view' : 'The Sheet');
   const sub = SUB_NAMES[r.tab] && SUB_NAMES[r.tab][r.sub];
@@ -110,7 +108,6 @@ app.renderView = () => {
   document.body.classList.toggle('quick', app.route.tab === 'quick');
 };
 app.render = () => {
-  if (app.route.tab === 'book' && app.route.sub === 'sidework' && !mode.setupOn()) app.route = parseHash(); // setup mode was just turned off there
   renderHeader(); renderBar(); renderNav(); app.renderView();
 };
 app.applyTheme = () => {
@@ -126,7 +123,7 @@ function route() {
     setTimeout(() => { if (hasBook() && appMode() !== 'staff') shift.openNotes('notes'); }, 60);
   }
   if (app.route.tab === 'now' && !app.route.sub && S.settings.quick !== false && smallScreen() && !app.ui.leftQuick && appMode() === 'full') app.route = { tab: 'quick', sub: '', id: '' };
-  if (prev.tab !== app.route.tab || prev.sub !== app.route.sub) side.leave();
+  if (prev.tab === 'lead' && prev.sub === 'crew' && (app.route.tab !== 'lead' || app.route.sub !== 'crew')) crew.leave();
   if (prev.tab !== app.route.tab || prev.sub !== app.route.sub || prev.id !== app.route.id) pack.leave();
   if (prev.tab !== app.route.tab && app.route.tab === 'now') now.resetNow();
   if (prev.tab !== app.route.tab) order.reset();
@@ -176,6 +173,7 @@ document.addEventListener('change', onField);
 document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Enter' && !ev.shiftKey && ev.target && ev.target.id === 'note-text') { ev.preventDefault(); app.acts['note-add'](); }
   if (ev.key === 'Enter' && ev.target && ev.target.classList && ev.target.classList.contains('qty')) { ev.target.blur(); }
+  if (ev.key === 'Enter' && crew.onEnter(ev.target)) ev.preventDefault();
   if (ev.key === 'Escape' && isSheetOpen()) dismissSheet();
 });
 window.addEventListener('hashchange', route);
@@ -191,18 +189,19 @@ setInterval(() => {
   const m = new Date().getMinutes(); if (m === lastMin) return; lastMin = m;
   rollDay();
   const typing = document.activeElement && document.activeElement.matches && document.activeElement.matches('input,textarea,select');
-  // Now, the quick view and Lead → Crew (its breaks) change with the clock.
+  // Now, the quick view, Lead → Crew and Now's Crew sheet (its breaks) change with the clock.
+  crew.refresh();
   if ((app.route.tab === 'now' || app.route.tab === 'quick' || (app.route.tab === 'lead' && app.route.sub === 'crew')) && !isSheetOpen() && !typing) app.renderView();
   renderHeader();
 }, 15000);
 /* Going to the background (another app, a locked screen) or closing: save anything still waiting,
    now. iOS can close a backgrounded app without warning, and saves normally wait a moment. */
 function saveNow() {
-  try { count.flushEdits(); } catch (e) { console.error(e); }
+  try { count.flushEdits(); crew.keepPlan(); } catch (e) { console.error(e); }
   flush().catch((e) => { S.storageError = String(e && e.message || e); });
 }
 window.addEventListener('pagehide', saveNow);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { saveNow(); return; } if (document.visibilityState === 'visible') { rollDay(); if (!isSheetOpen()) app.render(); autoSync('open'); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { saveNow(); return; } if (document.visibilityState === 'visible') { rollDay(); crew.refresh(); if (!isSheetOpen()) app.render(); autoSync('open'); } });
 window.addEventListener('online', () => { renderHeader(); autoSync('online', 1500); });
 window.addEventListener('offline', renderHeader);
 

@@ -65,7 +65,7 @@ async function makerPack(phoneName) {
 const where = (m) => { const x = (page.markers || []).find(([, v]) => v === m); return x ? x[0] : m; };
 /* Every kind of button on every screen reached, and every kind inside the sheets they open: `see(where, html)` is told about each. */
 const SKIP = new Set(['erase', 'pack-open', 'pack-make', 'pack-preview', 'preview-done', 'import', 'check-update', 'sync-now', 'backup-share', 'conn-save', 'conn-forget', 'conn-toggle', 'update-reload', 'quick-note', 'setup-on', 'setup-done', 'sheet-close', 'sheet-cancel']);
-const BY_ID = new Set(['open-card', 'sw-how', 'pk-open', 'c3-row', 'sw-task']);
+const BY_ID = new Set(['open-card', 'pk-open', 'c3-row']);
 async function crawl(app, ui, start, see) {
   const queue = start.slice(), seen = new Set(), tried = new Set();
   let n = 0;
@@ -146,7 +146,7 @@ if (MODE === 'staff') {
   check(expanded('jobs-am') === true && expanded('jobs-all') === true && expanded('jobs-pm') === false && /3 jobs</.test(grp('am')) && /1 job</.test(grp('all')), 'the shift that’s on and everyone’s are open; the other shift is folded, with how many it has');
   // (Every job in this made-up pack has a `by`, a marker in the lead's phone, so every time reads as a deadline.)
   check(/Patio setup<span class="t-meta"><span class="when mono">by 10:30a<\/span>/.test(grp('am')) && /Lunch section 1<\/span>/.test(grp('am')) && /Close the room<span class="t-meta"><span class="when mono">by 8:00p<\/span>/.test(grp('pm')) && /data-act="open-card" data-id="opening-solo"/.test(grp('am')) && !/close-room/.test(grp('pm')), 'a job’s time if it has one, “by” for a deadline, and How for its card (a draft card isn’t in the pack, so it has none)');
-  check(!/pick-pos|I’m on today|Everyone else|As needed|sidework|data-act="sw-|class="t-who"/i.test(v), 'no position to pick, and nothing of the sidework plan');
+  check(!/pick-pos|I’m on today|Everyone else|As needed|sidework|class="t-who"/i.test(v), 'no position to pick, and nothing of the old sidework plan');
   check(!/now-act|data-act="note|now-order|class="now-blk"|left from earlier/.test(v) && !/backed up|Last backup/.test(view() + mk('banner-root').innerHTML), 'none of a lead’s Now: no Note, Order, checks or backup banner');
   S.settings.created = '2020-01-01T00:00:00Z'; app.renderView();
   check(!/Nothing’s backed up yet|Last backup/.test(view() + mk('banner-root').innerHTML), 'a phone that’s been open for years still shows no backup banner');
@@ -180,7 +180,7 @@ if (MODE === 'staff') {
     check(!/Privmark|Phone only/.test(h1 + h2), 'How-to never lists or opens a private card, even one in the phone’s storage');
   }
   await page.go('#book/sidework'); v = view();
-  check(/The jobs on the daily assignment sheet\./.test(v) && !/parked|data-act="sw-|Brew station/.test(v), 'an old link to Sidework lands on the sheet’s jobs');
+  check(/The jobs on the daily assignment sheet\./.test(v) && !/parked|Brew station/.test(v), 'an old link to Sidework lands on the sheet’s jobs');
   await page.go('#book/day/checklists'); v = view();
   check(/#book\/list\/opening/.test(v) && /#book\/list\/l-expo/.test(v) && !/lead-close|l-pic|deep-clean|setup mode/i.test(v), 'Day → Checklists: the lists in the pack, none of a lead’s and no drafts');
   await page.go('#book/maps'); v = view();
@@ -412,7 +412,7 @@ if (MODE === 'first') {
   globalThis.FileReader = class { readAsText(f) { this.result = f.text; setTimeout(() => this.onload(), 0); } };
   const mkEl = document.createElement;
   document.createElement = () => { const e = mkEl(); e.click = function () { this.files = file ? [file] : []; setTimeout(() => this.onchange(), 0); }; return e; };
-  const snap = () => JSON.stringify([S.pack, S.book.local, S.side.local, S.plans.local, S.packet.local, S.menu.local]);
+  const snap = () => JSON.stringify([S.pack, S.book.local, S.plans.local, S.packet.local, S.menu.local]);
   const before = snap();
   for (const [what, text] of [['a file that isn’t JSON', 'not json'], ['another kind of file', JSON.stringify({ type: 'multitool-backup', data: {} })], ['a pack with a part missing', JSON.stringify({ type: 'the-sheet-floor-pack', schema: 1, id: 'x', made: new Date().toISOString(), rev: '2026-01-19', parts: {} })]]) {
     file = { name: 'x.json', text }; page.mk('toast').textContent = '';

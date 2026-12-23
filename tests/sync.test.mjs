@@ -82,13 +82,12 @@ async function boot(name, preload) {
   const count = await import(path.join(dir, 'js/views/count.js'));
   const more = await import(path.join(dir, 'js/views/more.js'));
   const stock = await import(path.join(dir, 'js/stock.js'));
-  const side = await import(path.join(dir, 'js/sidework.js'));
   const packet = await import(path.join(dir, 'js/packet.js'));
   const mode = await import(path.join(dir, 'js/mode.js'));
   app.register(count); app.register(more);
   app.route = { tab: 'count', sub: '', id: '' };
   await st.load();
-  return { name, dir, st, sy, app, count, more, stock, side, packet, mode, S: st.S, act: (a, data = {}) => app.acts[a]({ dataset: data, disabled: false, innerHTML: '', classList: { add() {}, remove() {} }, setAttribute() {}, removeAttribute() {}, getAttribute: () => null }) };
+  return { name, dir, st, sy, app, count, more, stock, packet, mode, S: st.S, act: (a, data = {}) => app.acts[a]({ dataset: data, disabled: false, innerHTML: '', classList: { add() {}, remove() {} }, setAttribute() {}, removeAttribute() {}, getAttribute: () => null }) };
 }
 const settle = () => new Promise((r) => setTimeout(r, 400));
 
@@ -769,79 +768,25 @@ console.log('\n27. Not placed after all on a filed order, across phones');
   check(!!flag(O, 'ln-lids') && !!flag(O, 'ln-tea') && !!lineIn(shared('inventory.json'), 'ln-lids').flag, '…and the lines stay on the list');
 }
 
-console.log('\n28. Sidework in the Training repo');
+console.log('\n28. The sidework plan, which left the app in 1.26');
 {
-  const sideOnGH = () => readJSON('team/training', 'sidework.json');
-  const taskOn = (doc, id) => (doc && doc.tasks || []).find((t) => t.id === id);
-  const plan = JSON.parse(fixtureText('sidework.json'));
+  // Its file stays in the Training repo: no phone reads it, writes it or says anything about it.
+  const text = JSON.stringify({ schema: 1, updated: '2026-01-10', positions: [], procedures: [], tasks: [{ id: 't-x', name: 'A parked task' }], lineups: [] });
+  putRaw('team/training', 'sidework.json', text);
   E.S.conflicts = []; F.S.conflicts = [];
-  E.st.edit('side', (d) => Object.assign(d, JSON.parse(JSON.stringify(plan))));
-  r = await E.sy.syncAll();
-  check(!r.errors.length && sideOnGH() && sideOnGH().tasks.length === 12 && r.pushed.includes('side'), 'the sidework plan goes to the Training repo');
-  check(!GH.repos[SHARED].files['sidework.json'] && !GH.repos['owner/book'].files['sidework.json'], '…and to no other repo');
-  r = await F.sy.syncAll();
-  check(F.S.side.local && F.S.side.local.tasks.length === 12 && r.pulled.includes('side'), 'another phone with access gets it');
-  // Different tasks changed on two phones: both changes land.
-  E.st.edit('side', (d) => { taskOn(d, 't-brew').name = 'Brew station on, both rounds'; });
-  F.st.edit('side', (d) => { taskOn(d, 't-ice').due = '06:40'; });
-  await E.sy.syncAll(); r = await F.sy.syncAll(); await E.sy.syncAll();
-  check(taskOn(sideOnGH(), 't-brew').name === 'Brew station on, both rounds' && taskOn(sideOnGH(), 't-ice').due === '06:40' && r.conflicts === 0, 'two phones changing different tasks: both changes kept, no clash');
-  check(taskOn(E.S.side.local, 't-ice').due === '06:40' && taskOn(F.S.side.local, 't-brew').name === 'Brew station on, both rounds', '…and both phones have both');
-  // The same task's backups changed two ways: the list is one value, so the phone that syncs second keeps its own, with a note.
-  E.st.edit('side', (d) => { taskOn(d, 't-ice').backups = ['p-server-am']; });
-  F.st.edit('side', (d) => { taskOn(d, 't-ice').backups = ['p-lead-am']; });
-  await E.sy.syncAll(); r = await F.sy.syncAll(); await E.sy.syncAll();
-  check(JSON.stringify(taskOn(sideOnGH(), 't-ice').backups) === '["p-lead-am"]' && JSON.stringify(taskOn(E.S.side.local, 't-ice').backups) === '["p-lead-am"]', 'the same task’s backups changed on two phones: one list wins whole, never a mix');
-  check(r.conflicts === 1 && r.review === 0 && F.S.conflicts.some((cf) => cf.key === 'side' && cf.kept === 'phone' && /t-ice\]\.backups/.test(cf.path) && JSON.stringify(cf.theirs) === '["p-server-am"]'), '…and the phone that kept its own has a merge note with the other list, nothing to settle');
-  // A deleted task stays deleted, even when an old copy of the plan syncs.
-  const oldPlan = JSON.parse(JSON.stringify(F.S.side.local));
-  check(E.side.removeItem('tasks', 't-spill') === true, '(a task is deleted on one phone)');
-  await E.sy.syncAll(); await F.sy.syncAll();
-  check(!taskOn(sideOnGH(), 't-spill') && !taskOn(F.S.side.local, 't-spill') && !!(sideOnGH().gone || {})['t-spill'], 'a deleted task leaves GitHub and the other phone, with a deletion marker');
-  GH.tokens['tok-old-train'] = ['team/training'];
-  const Os = await boot('OldSide', { side: { base: null, local: oldPlan, sha: null, src: null }, settings: { trainOwner: 'team', trainRepo: 'training', trainToken: 'tok-old-train', trainBranch: 'main', initials: 'OS', setupDone: true } });
-  r = await Os.sy.syncAll();
-  check(!r.errors.length && !taskOn(Os.S.side.local, 't-spill') && !taskOn(sideOnGH(), 't-spill'), 'an old copy that still has it doesn’t bring it back, on its own phone or on GitHub');
-  // View only: reads it, sends nothing.
-  r = await Vw.sy.syncAll();
-  check(Vw.S.side.local && Vw.S.side.local.tasks.length === 11 && !Vw.sy.canWrite('side'), 'a view-only key loads the sidework plan but can’t change it');
-  const putsS = puts();
-  Vw.st.edit('side', (d) => { d.tasks = []; });
-  await Vw.sy.syncAll();
-  check(puts() === putsS && sideOnGH().tasks.length === 11, 'a change on a view-only phone isn’t sent');
+  E.st.edit('plans', (d) => { d.note = 'Synced beside it'; });
+  r = await E.sy.syncAll(); const r2 = await F.sy.syncAll();
+  check(!r.errors.length && !r2.errors.length && GH.repos['team/training'].files['sidework.json'].text === text && !('side' in E.S) && !('side' in F.S), 'a sync leaves its file as it was, and no phone holds it');
+  // A phone's own copy, left by an older app, goes at the next start, unless GitHub never got something in it.
+  const plan = JSON.parse(text), changed = JSON.parse(text); changed.tasks[0].name = 'Changed, never sent';
+  const left = async (name, side, more) => { await boot(name, Object.assign({ side, settings: { setupDone: true } }, more || {})); await settle(); return 'side' in globalThis['__mem_' + name]; };
+  check(!(await left('PlanSynced', { base: plan, local: JSON.parse(text), sha: 'x', syncedAt: null })), 'a copy GitHub already has goes');
+  check(!(await left('PlanEmpty', { base: null, local: null, sha: null, syncedAt: null })), '…and so does an empty one');
+  check(await left('PlanChanged', { base: plan, local: changed, sha: 'x', syncedAt: null }) && globalThis.__mem_PlanChanged.side.local.tasks[0].name === 'Changed, never sent', 'a copy with a change GitHub never got stays in storage, as it was');
+  check(await left('PlanAlone', { base: null, local: plan, sha: null, syncedAt: null }), '…and so does one that was never connected');
 }
 
-console.log('\n29. Tasks a loaded plan file leaves out stay deleted');
-{
-  const sideOnGH = () => readJSON('team/training', 'sidework.json');
-  const has = (doc, id) => !!(doc && (doc.tasks || []).some((t) => t.id === id));
-  E.S.conflicts = []; F.S.conflicts = [];
-  await E.sy.syncAll(); await F.sy.syncAll(); await E.sy.syncAll();
-  // A copy of the plan that was never synced: a backup made before the Training repo was connected.
-  const oldCopy = JSON.parse(JSON.stringify(F.S.side.local)); delete oldCopy.gone;
-  check(has(oldCopy, 't-lights') && has(oldCopy, 't-handoff'), '(the old copy has the closing lights and the handoff)');
-  // F changes the handoff and hasn't synced. E loads a plan file without the lights or the handoff.
-  F.st.edit('side', (d) => { d.tasks.find((t) => t.id === 't-handoff').note = 'Changed on F'; });
-  const file = JSON.parse(JSON.stringify(E.S.side.local)); delete file.gone;
-  file.tasks = file.tasks.filter((t) => t.id !== 't-lights' && t.id !== 't-handoff');
-  const rp = E.side.readPlan(file);
-  check(rp.ok, '(the plan file reads)' + (rp.ok ? '' : ': ' + rp.error));
-  E.side.replacePlan(rp.doc);
-  r = await E.sy.syncAll();
-  check(!r.errors.length && !has(sideOnGH(), 't-lights') && !!(sideOnGH().gone || {})['t-lights'], 'a task the loaded file leaves out leaves GitHub with a deletion marker, as a delete does');
-  r = await F.sy.syncAll();
-  const fh = (F.S.side.local.tasks || []).find((t) => t.id === 't-handoff');
-  check(!has(F.S.side.local, 't-lights') && !!fh && fh.note === 'Changed on F' && F.S.conflicts.some((cf) => cf.key === 'side' && /t-handoff/.test(cf.path)), 'the other phone loses it too, but keeps a task it changed meanwhile, with a merge note');
-  await E.sy.syncAll();
-  check(has(E.S.side.local, 't-handoff') && !has(E.S.side.local, 't-lights'), '…and that task comes back to the phone that loaded the file');
-  GH.tokens['tok-oi-train'] = ['team/training'];
-  const Oi = await boot('OldImport', { side: { base: null, local: oldCopy, sha: null, src: null }, settings: { trainOwner: 'team', trainRepo: 'training', trainToken: 'tok-oi-train', trainBranch: 'main', initials: 'OI', setupDone: true } });
-  r = await Oi.sy.syncAll();
-  check(!r.errors.length && !has(Oi.S.side.local, 't-lights') && !has(sideOnGH(), 't-lights'), 'the old copy doesn’t bring the lights back, on its own phone or on GitHub');
-  check(has(Oi.S.side.local, 't-handoff') && has(sideOnGH(), 't-handoff'), '…and the handoff, kept by the other phone, stays');
-}
-
-console.log('\n30. The training packet in the Training repo');
+console.log('\n29. The training packet in the Training repo');
 {
   const pkOnGH = () => readJSON('team/training', 'packet.json');
   const blockOn = (doc, id) => { for (const c of (doc && doc.cards) || []) for (const sd of ['front', 'back']) { const b = ((c.sides || {})[sd] || []).find((x) => x.id === id); if (b) return b; } return null; };
@@ -908,7 +853,7 @@ console.log('\n30. The training packet in the Training repo');
   check(puts() === putsP && pkOnGH().cards.length === 2, 'a change on a view-only phone isn’t sent');
 }
 
-console.log('\n31. The allergen card’s diet boxes across two phones (schema 2)');
+console.log('\n30. The allergen card’s diet boxes across two phones (schema 2)');
 {
   const C0 = JSON.parse(fixtureText('card3.json'));
   const rowOn = (doc, id) => doc.rows.find((x) => x.id === id);
@@ -951,14 +896,14 @@ console.log('\n31. The allergen card’s diet boxes across two phones (schema 2)
   check(puts() === putsD && st(cardOnGH(), 'm-burger', 'gf') === 'opt:GF roll, no bread', '…and a box changed on it isn’t sent');
 }
 
-console.log('\n32. The floor pack: a staff phone never reaches GitHub, and full phones sync as before');
+console.log('\n31. The floor pack: a staff phone never reaches GitHub, and full phones sync as before');
 {
   addRepo('lead/book');
   for (const f of ['book.json', 'state.json']) putRaw('lead/book', f, fixtureText(f));
   GH.tokens['tok-lp-book'] = ['lead/book']; GH.tokens['tok-lp-train'] = ['team/training'];
   const Lp = await boot('Lp', { settings: { owner: 'lead', repo: 'book', token: 'tok-lp-book', branch: 'main', trainOwner: 'team', trainRepo: 'training', trainToken: 'tok-lp-train', trainBranch: 'main', initials: 'LP', setupDone: true } });
   r = await Lp.sy.syncAll();
-  check(!r.errors.length && Lp.sy.appMode() === 'full' && !!Lp.S.book.local && !!Lp.S.side.local, '(a lead’s phone, with the book and the Training repo, synced)');
+  check(!r.errors.length && Lp.sy.appMode() === 'full' && !!Lp.S.book.local && !!Lp.S.plans.local, '(a lead’s phone, with the book and the Training repo, synced)');
   let lfp = null;
   try { lfp = await import(path.join(Lp.dir, 'js/floorpack.js')); } catch (e) { check(false, 'js/floorpack.js loads: ' + e.message); }
   if (lfp) {

@@ -1,5 +1,5 @@
 // The Book: the day (its blocks, the assignment sheet's jobs and the checklists), How-to cards, floor plans and the
-// packet. Editable in place in setup mode (mode.js), which also shows Sidework: the parked plan (side.js).
+// packet. Editable in place in setup mode (mode.js).
 
 import { app } from '../app.js';
 import { S, B, save, tasksOf, blocks, isTicked, card, allCards, catName, roleName, hasBook, revOf } from '../state.js';
@@ -8,7 +8,6 @@ import { ICON, chip, seg, empty, openSheet, closeSheet, toast, armed } from '../
 import { taskRow, stdRow, countText, howBtn } from './now.js';
 import * as maps from './maps.js';
 import * as c3 from './card.js';
-import * as side from './side.js';
 import * as pack from './pack.js';
 import { cards as packetCards } from '../packet.js';
 import { setupOn } from '../mode.js';
@@ -19,14 +18,12 @@ const staff = () => appMode() === 'staff';
 
 let q = '', cat = 'all', sheetShift = 'am';
 
-// Four sections on one row, and a fifth in setup mode: Sidework, the parked plan, which no daily screen shows.
-// Checklists are Day → Checklists, the old Cards are How-to, and the old Sheet is Day → Jobs. Old links land there
-// (MOVED in main.js).
-const SUBS = [['day', 'Day'], ['sidework', 'Sidework'], ['howto', 'How-to'], ['maps', 'Maps'], ['packet', 'Packet']];
-const subs = () => SUBS.filter(([k]) => k !== 'sidework' || setupOn());
+// Four sections on one row. Checklists are Day → Checklists, the old Cards are How-to, and the old Sheet is Day →
+// Assignment sheet (its address is still book/day/jobs). Old links land there (MOVED in main.js).
+const SUBS = [['day', 'Day'], ['howto', 'How-to'], ['maps', 'Maps'], ['packet', 'Packet']];
 
 function topBar(sub) {
-  return '<div class="view-top book-top">' + seg('go-sub', subs(), sub === 'allergens' ? 'packet' : sub) +
+  return '<div class="view-top book-top">' + seg('go-sub', SUBS, sub === 'allergens' ? 'packet' : sub) +
     (staff() ? '' : '<div class="view-acts"><button class="pill-b" data-act="print-menu">' + ICON.print + ' Print</button></div>') + '</div>';
 }
 export function whenText(l) {
@@ -113,7 +110,7 @@ function cardRows() {
   return cs.map((c) => '<li><button class="card-row" data-act="open-card" data-id="' + esc(c.id) + '"><span class="cat">' + esc(catName(c.cat)) + (c.draft ? ' · Draft' : '') + (c.private ? ' · Phone only' : '') + ([c.why].concat(c.steps || []).some(hasBlank) ? ' · Has blanks' : '') + '</span><span class="c-title">' + esc(c.title) + '</span>' + (c.why ? '<span class="c-why">' + esc(c.why) + '</span>' : '') + '</button></li>').join('');
 }
 
-/* ---------- assignment sheet (Day → Jobs) ---------- */
+/* ---------- assignment sheet (Day → Assignment sheet) ---------- */
 function jobsView() {
   const items = B().assignments.filter((a) => a.shift === sheetShift), ed = setupOn();
   let h = '<p class="muted">The jobs on the daily assignment sheet.' + (staff() ? '' : ' Print a blank one for the lead to fill in.') + '</p>';
@@ -127,7 +124,7 @@ function jobsView() {
 const DAY = { blocks: blocksView, jobs: jobsView, checklists: listsView };
 function dayView(id) {
   const cur = id === 'jobs' || id === 'checklists' ? id : 'blocks';
-  return seg('go-dsub', [['blocks', 'Blocks'], ['jobs', 'Jobs'], ['checklists', 'Checklists']], cur) + DAY[cur]();
+  return seg('go-dsub', [['blocks', 'Blocks'], ['jobs', 'Assignment sheet'], ['checklists', 'Checklists']], cur) + DAY[cur]();
 }
 function blocksView() {
   const bl = blocks();
@@ -145,7 +142,6 @@ export function render(route) {
   if (sub === 'map') return maps.roomView(route.id);
   let h = topBar(sub);
   if (sub === 'maps') return h + maps.mapsView();
-  if (sub === 'sidework' && setupOn()) return h + side.bookView(route.id); // in daily mode main.js lands on Day → Jobs
   if (sub === 'packet') return pack.render(route, h);
   // The allergen card is Card 3 of the packet: its own screens stay where they were, with Packet lit above them.
   if (sub === 'allergens' && staff()) return c3.staffView(); // the pages as the kitchen checked them, read only
@@ -166,7 +162,6 @@ function printMenu() {
       '<li><button class="tmpl" data-act="print" data-kind="sheet"><span class="tmpl-t">Blank assignment sheet</span><span class="tmpl-b">AM, PM and all-day jobs with a line for a name.</span></button></li>' +
       '<li><button class="tmpl" data-act="print" data-kind="count"><span class="tmpl-t">Blank count sheet</span><span class="tmpl-b">Every line on the order sheet, with a column for each room and one for what to order.</span></button></li>' +
       (maps.findV(maps.liveId()) ? '<li><button class="tmpl" data-act="print" data-kind="maps" data-id="' + esc(maps.liveId()) + '"><span class="tmpl-t">Floor plans</span><span class="tmpl-b">Every room in the layout in use, one per page, with the date it went into use.</span></button></li>' : '') +
-      (setupOn() && side.cardProcs(true).length ? '<li><button class="tmpl" data-act="print" data-kind="swcards"><span class="tmpl-t">Sidework cards</span><span class="tmpl-b">One Letter page per procedure, to post where the work happens. Drafts stay out unless you include them.</span></button></li>' : '') +
       (packetCards().length ? '<li><button class="tmpl" data-act="print" data-kind="packet"><span class="tmpl-t">Training packet</span><span class="tmpl-b">Every card, front and back, paired for a two-sided printer. Cards that aren’t approved print with a Draft tag.</span></button></li>' : '') +
       (c3.hasCard() ? '<li><button class="tmpl" data-act="print" data-kind="card3"><span class="tmpl-t">Allergen card</span><span class="tmpl-b">Five Letter pages: the guide, what can’t be left out, and a menu page each for breakfast, lunch and dinner, for expo.</span></button></li>' : '') +
       '</ul><h3 class="sub-h">One checklist</h3><div class="chips">' + lists.map((l) => '<button class="chip" data-act="print" data-kind="list" data-id="' + esc(l.id) + '">' + esc(l.short || l.name) + '</button>').join('') + '</div>'

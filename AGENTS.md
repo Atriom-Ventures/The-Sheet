@@ -31,7 +31,7 @@ It's plain HTML, CSS and ES modules, with no build step and no dependencies. Thi
 
 1. **Data and logic.** Leave these alone:
    - `js/sync.js`, `merge.js`, `state.js` and `db.js`
-   - `stock.js`, `orderlog.js`, `sidework.js`, `packet.js`, `card3.js` and `floorpack.js`
+   - `stock.js`, `orderlog.js`, `packet.js`, `card3.js` and `floorpack.js`
    - `today.js`, `mode.js`, `print.js`, `util.js` and `app.js`
    - in `js/main.js`, the routes, the small-screen rule and the action wiring
    - in `js/ui.js`, the sheet functions (`openSheet`, `closeSheet`, `keepSheet`, `dismissSheet`, `setSheetBody`, `sheetTop`)
@@ -73,7 +73,7 @@ It's plain HTML, CSS and ES modules, with no build step and no dependencies. Thi
   - Daily screens get no boxes, dropdowns or toggles to fiddle with. The Crew board (1.25) is the one Mitch asked for: it's typed like his whiteboard, so its boxes are few, read short times, and stay put.
 - **No warnings about unassigned work.** No Late, Soon, Needs someone or similar labels. Now has no tags at all. An overdue break on the Crew board is the one red, and Now's Crew button only says whose break is next.
 - **Now shows one time block.** Note and Order on top, Crew under them, then the block that's on with the lead's own checks, then one line for whatever is left from earlier. No later blocks, and no jobs.
-- **The assignment sheet decides sidework.** Its typed copy is Book → Day → Jobs. The sidework plan is parked in setup mode, whole: don't bring any of it back to a daily screen, and don't delete it.
+- **The assignment sheet decides sidework.** Its typed copy is Book → Day → Assignment sheet. The old sidework plan left the app in 1.26: don't bring any of it back, and leave its file in the Training repo alone.
 - **The look's identity is "the pass":**
   - a dark heat-lamp panel for what's happening now
   - quiet ticket-rail lists below
@@ -85,7 +85,7 @@ It's plain HTML, CSS and ES modules, with no build step and no dependencies. Thi
 - **House terms, exactly:**
   - Crew, never Floor or board
   - How-to, never Cards
-  - Day → Jobs, never Sheet
+  - Day → Assignment sheet, never Jobs or Sheet
   - Sign-offs, Follow-ups and Wins
   - Setup mode and daily mode
   - Floor pack and See it as staff

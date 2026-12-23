@@ -96,7 +96,7 @@ const stateHTML = (c) => {
 };
 const swatch = (c) => '<span class="pk-sw" style="background:' + (c.accent ? esc(c.accent) : 'var(--line-strong)') + '" aria-hidden="true"></span>';
 const viewOnlyNote = () => '<p class="note pk-ro"><b>View only.</b> Your access to the training repo can’t change the packet. You can still look at the cards and print them.</p>';
-const undoBar = () => (undo && ed() ? '<div class="sw-undo" role="status"><span>' + esc(undo.text) + '</span><button class="btn small" data-act="pk-undo">Undo</button></div>' : '');
+const undoBar = () => (undo && ed() ? '<div class="undo-bar" role="status"><span>' + esc(undo.text) + '</span><button class="btn small" data-act="pk-undo">Undo</button></div>' : '');
 const noCard = () => empty('That card isn’t in the packet anymore. <button class="link inline" data-act="go" data-id="#book/packet">Packet</button>');
 
 /* ---------- Book → Packet ---------- */

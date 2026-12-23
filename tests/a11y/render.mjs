@@ -140,19 +140,6 @@ save('sheet-notes-sent', act('notes', {}));
 location.hash = '#count/order'; S.msgs['order-sent'] = { __daily: true, __day: 'x', lines: { 'ln-tea': [1, 'box', 'Tea, assorted'], 'ln-soap': [1, 'each', 'Dish soap'] } }; app.renderView(); save('count-order-changed', mk('view').innerHTML); delete S.msgs['order-sent'];
 // The Order tab with nothing on it (the sample has one line flagged; Remove takes it off).
 location.hash = '#count/order'; app.acts['ord-remove']({ dataset: { line: 'ln-tea' } }); app.renderView(); save('count-order-empty', mk('view').innerHTML);
-// Sidework: Book → Sidework while editing (and reordering), Plan a day, its editors and sheets.
-setSetup(true);
-for (const id of ['', '/setup', '/plan']) { location.hash = '#book/sidework' + id; save('sidework' + id.replace('/', '-') + '-edit', mk('view').innerHTML); }
-location.hash = '#book/sidework'; app.acts['sw-reorder']({ dataset: { id: 'pr-open' } }); app.renderView(); save('sidework-reorder', mk('view').innerHTML); app.acts['sw-reorder']({ dataset: { id: 'pr-open' } });
-save('sheet-sw-task', act('sw-task', { id: 't-brew' }));
-save('sheet-sw-task-weekly', act('sw-task', { id: 't-chairs' }));
-save('sheet-sw-task-new', act('sw-task', { proc: 'pr-open' }));
-save('sheet-sw-proc', act('sw-proc', { id: 'pr-open' }));
-save('sheet-sw-pos', act('sw-pos-edit', { id: 'p-open-a' }));
-save('sheet-sw-lineup', act('sw-lu', { id: 'l-usual' }));
-save('sheet-sw-how', act('sw-how', { id: 't-brew' }));
-save('sheet-sw-print', act('print', { kind: 'swcards' }));
-setSetup(false);
 // Now, at 8:30 at night: the lead's checks, another role's with what's left from earlier folded and open, an any-time
 // check, an earlier shift's notes, and a book with no list for Now.
 {

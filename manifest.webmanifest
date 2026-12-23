@@ -16,7 +16,7 @@
   ],
   "shortcuts": [
     { "name": "Shift note", "short_name": "Note", "url": "./#now/note", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Count", "short_name": "Count", "url": "./#count", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Order", "short_name": "Order", "url": "./#count", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Crew", "short_name": "Crew", "url": "./#lead/crew", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

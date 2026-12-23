@@ -8,7 +8,6 @@ import { syncAll, testConnection, configured, isSyncing, FILES, conn, bookConfig
 import { persist, persisted } from '../db.js';
 import { isCard, readCard } from '../card3.js';
 import { isStale, replacedBy } from '../print.js';
-import { readPlan, replacePlan, KINDS as SIDE_KINDS } from '../sidework.js';
 import { readPacket, replacePacket, isPacket, cards as packetCards } from '../packet.js';
 import { setupOn, canSetup } from '../mode.js';
 import { nowRoles, nowRole } from '../today.js';
@@ -16,7 +15,7 @@ import { isPackFile, readPack, loadPack, packRefusal, packAge, packOnPhone } fro
 import { staffMoreHTML, floorPackCard, lookCard, makeButton } from './staff.js';
 
 let lastResult = null, persistState = null, showConn = null, setupKind = null;
-const NAMES = { book: 'Book', state: 'Follow-ups and logs', inv: 'Inventory items', counts: 'Saved counts and orders', plans: 'Floor plans', menu: 'Allergen card', side: 'Sidework', packet: 'Training packet' };
+const NAMES = { book: 'Book', state: 'Follow-ups and logs', inv: 'Inventory items', counts: 'Saved counts and orders', plans: 'Floor plans', menu: 'Allergen card', packet: 'Training packet' };
 /* A floor pack phone (staff mode, floorpack.js) holds the pack and today's ticks: no connections, no backups, no
    other files. See it as staff (also staff mode) refuses them too, and saves nothing. */
 const staffMode = () => appMode() === 'staff';
@@ -25,7 +24,7 @@ const NO_CONNECT = 'A floor pack phone doesn’t connect to GitHub. To set this 
 const NO_BACKUP = 'A floor pack phone has no backup to save: the pack is all it holds. If it’s lost, open the pack from team chat again.';
 // The three connections, by the names the team uses, each with a line on what it holds.
 const CONN_LABEL = { book: 'Floor', inv: 'Inventory', train: 'Training' };
-const CONN_HOLDS = { book: 'Checklists, cards, the day', inv: 'Items, counts, orders', train: 'Floor plans, sidework, the packet, the allergen card' };
+const CONN_HOLDS = { book: 'Checklists, cards, the day', inv: 'Items, counts, orders', train: 'Floor plans, the packet, the allergen card' };
 
 /* Setup mode's switch (mode.js). Off whenever the app opens; the bar's Done or this panel turns it off. */
 function modeCard() {
@@ -33,7 +32,7 @@ function modeCard() {
   if (m === 'none' || !canSetup()) return '';
   let h = '<section class="panel"><div class="row-h"><h2 class="sec-h">Setup mode</h2></div>';
   if (setupOn()) h += '<p><b>Setup mode is on.</b> Changes save as you go. It turns off when you tap Done or close the app.</p><div class="row-actions"><button class="btn" data-act="setup-done">Turn off setup mode</button></div>';
-  else h += '<p class="hint">' + (m === 'inv' ? 'For changing inventory items, sections and how they’re counted. Counting and ordering don’t need it.' : 'For changing checklists, cards, the day, sidework, floor plans, the packet and inventory items. Daily use doesn’t need it.') + '</p><div class="row-actions"><button class="btn" data-act="setup-on">Turn on setup mode</button></div>';
+  else h += '<p class="hint">' + (m === 'inv' ? 'For changing inventory items, sections and how they’re counted. Counting and ordering don’t need it.' : 'For changing checklists, cards, the day, floor plans, the packet and inventory items. Daily use doesn’t need it.') + '</p><div class="row-actions"><button class="btn" data-act="setup-on">Turn on setup mode</button></div>';
   return h + '</section>';
 }
 function iosWarning() {
@@ -51,7 +50,7 @@ function connRow(which) {
   if (on) v = '<span class="mono">' + esc(repoLabel(c)) + '</span>' + access;
   else if (keyless) v = '<span class="mono">' + esc(repoLabel(c)) + '</span> · <b class="warn-t">needs its key</b>';
   else if (which === 'inv' && bookConfigured() && !S.settings.invShared) v = 'Using the Floor repo. Connect a shared repo so others can count and order with you.';
-  else if (which === 'train') v = 'Not connected. Floor plans, the allergen card, sidework and the training packet stay on this phone until it is.';
+  else if (which === 'train') v = 'Not connected. Floor plans, the allergen card and the training packet stay on this phone until it is.';
   else v = 'Not connected';
   const btnLabel = on ? 'Change' : keyless ? 'Add key' : (which === 'book' ? 'Connect' : which === 'inv' ? 'Connect shared repo' : 'Connect team repo');
   return '<div class="conn-row"><div><b>' + label + '</b><div class="hint">' + CONN_HOLDS[which] + '</div><div class="hint">' + v + '</div></div><button class="btn small ghost" data-act="conn-toggle" data-which="' + which + '">' + ICON.key + ' ' + btnLabel + '</button></div>';
@@ -107,7 +106,7 @@ function syncCard() {
 function connForm(which, first) {
   const c = conn(which), inv = which === 'inv';
   const repoVal = c.owner && c.repo ? c.owner + '/' + c.repo : '';
-  const REPO = { book: ['Floor repo', 'Your username or organization, a slash, and the repo name. Must be private.'], inv: ['Inventory repo', 'Like team-name/inventory. A github.com link works too.'], train: ['Training repo', 'Like team-name/training. Holds the floor plans, the allergen card, sidework and the training packet. Must be private.'] }[which];
+  const REPO = { book: ['Floor repo', 'Your username or organization, a slash, and the repo name. Must be private.'], inv: ['Inventory repo', 'Like team-name/inventory. A github.com link works too.'], train: ['Training repo', 'Like team-name/training. Holds the floor plans, the allergen card and the training packet. Must be private.'] }[which];
   let h = '<div class="form conn" data-which="' + which + '">';
   h += field('cf-repo-' + which, REPO[0], input('cf-repo-' + which, repoVal, 'autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="owner/repo-name"'), REPO[1]);
   h += field('cf-token-' + which, 'Key (fine-grained token)', '<input id="cf-token-' + which + '" type="password" autocomplete="off" spellcheck="false" placeholder="' + (c.token ? 'Saved. Paste a new one to replace it.' : 'github_pat_…') + '">', 'Stays on this phone. It’s left out of backups.');
@@ -121,7 +120,7 @@ function keyHelpTeam() {
   return '<details class="todo-list"><summary>Which key to use</summary><ol class="help-steps">' +
     '<li><b>If you set up the organization:</b> on github.com, open your picture → <b>Settings → Developer settings → Personal access tokens → Fine-grained tokens</b>, open the key you use for inventory, and add the training repo under <b>Only select repositories</b>. Save, then paste that same key above.</li>' +
     '<li><b>Everyone else:</b> your organization key (the one with <b>All repositories</b>) already covers it once you’ve been given access. Paste that key above.</li>' +
-    '<li>The key needs <b>Contents: Read and write</b> to edit floor plans, the allergen card, sidework and the training packet. With view-only access, they still load and print.</li></ol>' +
+    '<li>The key needs <b>Contents: Read and write</b> to edit floor plans, the allergen card and the training packet. With view-only access, they still load and print.</li></ol>' +
     '<p class="hint">The key stays on this phone and is left out of backups.</p></details>';
 }
 function keyHelp(which) {
@@ -162,7 +161,7 @@ function backupCard() {
       : '<p>A backup file holds the book, inventory, saved counts and settings. It never holds the GitHub keys, shift notes, the Crew board, message drafts, clash notes or the staffing plan: those are daily, can name people, or have their own file.</p><p class="hint">It does hold trainees as plain text. Keep backup files somewhere private, and delete old ones. On a new phone, import the staffing plan file separately.</p>') +
     '<p class="hint">Last backup file: ' + esc(S.settings.lastExport ? ago(S.settings.lastExport) : 'never') + '.</p>' +
     '<div class="row-actions"><button class="btn" data-act="backup-share">' + ICON.share + ' Save backup</button><button class="btn ghost" data-act="import">' + ICON.upload + ' Import a file</button></div>' +
-    (inv ? '' : '<p class="hint">Import takes a backup file, the phone-only staffing plan file, a book or inventory file, a sidework plan (the sidework planner’s backup, or sidework.json), or a training packet (packet.json).</p>') + '</section>';
+    (inv ? '' : '<p class="hint">Import takes a backup file, the phone-only staffing plan file, a book or inventory file, or a training packet (packet.json).</p>') + '</section>';
 }
 /* The phone's role: Now shows that role's checks, block by block. The lead's until another is picked here. Nothing to
    pick from until the book has a list Now can show. */
@@ -196,7 +195,7 @@ function aboutCard() {
   const full = appMode() !== 'inv';
   return '<section class="panel"><div class="row-h"><h2 class="sec-h">About</h2></div>' +
     '<p>The Sheet ' + esc(app.version) + '. The app itself holds no work content. ' + (full ? 'The book comes from your private repo, and inventory from the shared inventory repo (or the Floor repo if there isn’t one); everything else stays on this phone.' : 'The inventory comes from the shared inventory repo; everything else stays on this phone.') + '</p>' +
-    (full ? '<ul class="plain-list"><li><b>Synced to the Floor repo:</b> book, follow-ups, wins, printed log.</li><li><b>Synced to the Inventory repo:</b> inventory items, saved counts, order status.</li><li><b>Synced to the Training repo:</b> floor plans, the allergen card, sidework, the training packet.</li><li><b>Phone only:</b> today’s ticks, shift notes, the Crew board, trainees, message drafts, staffing plan, the count in progress, the keys.</li></ul>'
+    (full ? '<ul class="plain-list"><li><b>Synced to the Floor repo:</b> book, follow-ups, wins, printed log.</li><li><b>Synced to the Inventory repo:</b> inventory items, saved counts, order status.</li><li><b>Synced to the Training repo:</b> floor plans, the allergen card, the training packet.</li><li><b>Phone only:</b> today’s ticks, shift notes, the Crew board, trainees, message drafts, staffing plan, the count in progress, the keys.</li></ul>'
       : '<ul class="plain-list"><li><b>Shared:</b> inventory items, saved counts, order status, with your initials.</li><li><b>Phone only:</b> the count in progress and the key.</li></ul>') +
     '<div class="row-actions"><button class="btn small ghost" data-act="check-update">Check for an app update</button><button class="btn small danger" data-act="erase">' + ICON.trash + ' Erase this phone’s data</button></div></section>';
 }
@@ -214,7 +213,7 @@ export function render() {
    by room or table), the Crew board and break times, remembered staff names, message drafts
    (incident notes included) and clash notes (copies of both sides' values). They're daily, and they
    can name people; a backup file goes to Downloads or wherever it's shared. Keys never go in. */
-const BACKUP_KEYS = ['book', 'inv', 'state', 'counts', 'plans', 'menu', 'side', 'packet', 'count', 'day', 'trainees', 'settings'];
+const BACKUP_KEYS = ['book', 'inv', 'state', 'counts', 'plans', 'menu', 'packet', 'count', 'day', 'trainees', 'settings'];
 // Older backups may still have these. The staffing plan (priv) comes only from its own phone-only file. A floor pack
 // (pack) only ever comes in as a pack file, checked in full: never from a backup, which would make this a staff phone.
 const NEVER_RESTORE = ['shift', 'floor', 'msgs', 'conflicts', 'priv', 'pack'];
@@ -243,8 +242,6 @@ async function importFile() {
   const f = await pickFile();
   if (f) await importText(f.text);
 }
-/* A sidework plan: the sidework planner's backup, or a sidework.json. */
-const isPlan = (j) => !!j && typeof j === 'object' && (j.app === 'sidework-planner' || SIDE_KINDS.every((k) => Array.isArray(j[k])));
 /* Everything Import a file takes, worked out from what's in the file. */
 export async function importText(text) {
   let j; try { j = JSON.parse(text); } catch (e) { toast('That file isn’t JSON.'); return; }
@@ -262,17 +259,6 @@ export async function importText(text) {
     if (!confirm('Replace everything on this phone with the backup from ' + (j.exported || 'that file').slice(0, 10) + '?')) return;
     restoreBackupData(j.data);
     await flush(); toast('Backup restored.'); app.go(appMode() === 'inv' ? '#count' : '#now'); return;
-  }
-  if (isPlan(j)) {
-    // Checked in full first: a file that doesn't add up changes nothing.
-    const r = readPlan(j, { who: whoAmI() });
-    if (!r.ok) { toast('Not loaded. ' + r.error, 7000); return; }
-    if (!canWrite('side')) { toast('This phone’s key can only view the training repo, so its sidework can’t be replaced here.', 7000); return; }
-    const c = r.counts, had = S.side.local && SIDE_KINDS.some((k) => (S.side.local[k] || []).length);
-    if (!confirm('Load this sidework plan? ' + c.positions + ' positions, ' + c.procedures + ' procedures, ' + c.tasks + ' tasks and ' + c.lineups + ' lineups.' + (had ? ' It replaces the sidework on this phone.' : '') + (j.app === 'sidework-planner' ? ' Its procedures come in as drafts: they stay off staff printouts until they’re approved.' : ''))) return;
-    replacePlan(r.doc);
-    await flush(); // a whole plan at once: on to storage now, not after the usual short wait
-    toast('Sidework plan loaded: ' + c.tasks + ' tasks. It’s in Book → Sidework while setup mode is on.', 5000); app.render(); return;
   }
   if (isPacket(j)) {
     // The training packet: checked in full first, so a file that doesn't add up changes nothing. Nothing
@@ -324,7 +310,7 @@ async function importPack(j) {
   const age = packAge(r.pack), was = packOnPhone();
   const made = (iso) => { const d = new Date(iso); return isNaN(d.getTime()) ? 'an unknown day' : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }); };
   if (age === 'older' && !confirm('This floor pack is older than the one on this phone: it’s from ' + made(r.pack.made) + ', and this phone has one from ' + made(was.made) + '. Open it anyway? Today’s ticks stay.')) return;
-  const replaces = age === 'first' ? ['plans', 'menu', 'side', 'packet'].filter((k) => S[k] && S[k].local).map((k) => NAMES[k].toLowerCase()) : [];
+  const replaces = age === 'first' ? ['plans', 'menu', 'packet'].filter((k) => S[k] && S[k].local).map((k) => NAMES[k].toLowerCase()) : [];
   if (replaces.length && !confirm('Open this floor pack? It replaces the ' + replaces.join(', ') + ' on this phone.')) return;
   const done = loadPack(r.pack);
   if (!done.ok) { toast(done.error, 7000); return; }
@@ -338,7 +324,7 @@ async function doSync() {
   lastResult = null; app.renderView();
   try {
     const r = await syncAll();
-    const parts = [], F = { book: 'the book', state: 'follow-ups and logs', inv: 'inventory items', counts: 'saved counts', plans: 'floor plans', menu: 'the allergen card', side: 'sidework', packet: 'the training packet' };
+    const parts = [], F = { book: 'the book', state: 'follow-ups and logs', inv: 'inventory items', counts: 'saved counts', plans: 'floor plans', menu: 'the allergen card', packet: 'the training packet' };
     const nice = (a) => a.map((f) => F[f] || f).join(', ');
     if (r.pulled.length) parts.push('got updates to ' + nice(r.pulled));
     if (r.pushed.length) parts.push('saved ' + nice(r.pushed) + ' to GitHub');

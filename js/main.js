@@ -19,25 +19,24 @@ import * as msgs from './msgs.js';
 import * as print from './print.js';
 import * as maps from './views/maps.js';
 import * as card from './views/card.js';
-import * as side from './views/side.js';
 import * as pack from './views/pack.js';
 import * as staff from './views/staff.js';
 import * as mode from './mode.js';
 
-app.version = '1.25.0';
+app.version = '1.26.0';
 const VIEWS = { now, book, count, lead, more, quick };
 const TABS = [['now', 'Now', ICON.now], ['book', 'Book', ICON.book], ['count', 'Order', ICON.count], ['lead', 'Lead', ICON.lead], ['more', 'More', ICON.more]];
 const INV_TABS = ['count', 'more'];
 // A floor pack phone (staff mode, floorpack.js) has Now, Book and More: Count, Lead and the quick view land on Now.
 const STAFF_TABS = ['now', 'book', 'more'];
 const tabsNow = () => (appMode() === 'inv' ? TABS.filter((t) => INV_TABS.includes(t[0])) : appMode() === 'staff' ? TABS.filter((t) => STAFF_TABS.includes(t[0])) : TABS);
-[now, book, count, order, lead, crew, more, quick, cards, shift, msgs, print, maps, card, side, pack, staff, mode].forEach((m) => app.register(m));
+[now, book, count, order, lead, crew, more, quick, cards, shift, msgs, print, maps, card, pack, staff, mode].forEach((m) => app.register(m));
 
 let booted = false;
 /* ---------- routing ---------- */
 /* Old links, and where they land now. The address is rewritten to the new place, so a bookmark or a link in a
    note keeps working. The allergen card stays where it was: it's Card 3 of the Packet. */
-const MOVED = { 'book/lists': 'book/day/checklists', 'book/sidework/checklists': 'book/day/checklists', 'book/sheet': 'book/day/jobs', 'book/cards': 'book/howto', 'lead/floor': 'lead/crew', 'lead/train': 'lead/signoffs', 'lead/printed': 'more/printed', 'count/count': 'count/stock' };
+const MOVED = { 'book/lists': 'book/day/checklists', 'book/sidework/checklists': 'book/day/checklists', 'book/sidework/setup': 'book/day/jobs', 'book/sidework/plan': 'book/day/jobs', 'book/sidework': 'book/day/jobs', 'book/sheet': 'book/day/jobs', 'book/cards': 'book/howto', 'lead/floor': 'lead/crew', 'lead/train': 'lead/signoffs', 'lead/printed': 'more/printed', 'count/count': 'count/stock' };
 /* Where a link scrolls to once its screen is drawn. */
 const LANDS = { 'more/printed': 'printed-copies' };
 function parseHash() {
@@ -54,8 +53,6 @@ function parseHash() {
   const phone = appMode();
   if (phone === 'inv' && !INV_TABS.includes(tab)) return { tab: 'count', sub: tab === 'count' ? sub || '' : '', id: '' };
   if (phone === 'staff' && !STAFF_TABS.includes(tab)) return { tab: 'now', sub: '', id: '' };
-  // The sidework plan is setup mode's. In daily mode its address shows the day's sidework: the assignment sheet's jobs.
-  if (tab === 'book' && sub === 'sidework' && !mode.setupOn()) return { tab, sub: 'day', id: 'jobs' };
   return { tab: Object.keys(VIEWS).includes(tab) ? tab : 'now', sub: sub || '', id: rest.join('/') };
 }
 const smallScreen = () => window.matchMedia('(max-width: 520px) and (max-height: 560px)').matches;
@@ -93,7 +90,7 @@ function renderNav() {
   n.innerHTML = tabsNow().map(([id, label, icon]) => '<button class="nav-b' + (cur === id ? ' on' : '') + '" data-act="tab" data-id="' + id + '" aria-current="' + (cur === id ? 'page' : 'false') + '">' + icon + '<span>' + label + '</span>' + (id === 'lead' && leadDot() ? '<i class="nav-dot"></i>' : '') + '</button>').join('');
 }
 /* Each screen gets a heading for screen readers and its own page title (WCAG 2.4.2, 1.3.1). */
-const SUB_NAMES = { count: { totals: 'Totals', order: 'Review', history: 'History', stock: 'Stock', items: 'Items' }, book: { howto: 'How-to', day: 'The day', list: 'Checklist', sidework: 'Sidework', maps: 'Floor plans', map: 'Floor plan', allergens: 'Allergen card', packet: 'Packet' }, lead: { asks: 'Follow-ups', crew: 'Crew', msgs: 'Messages', signoffs: 'Sign-offs', wins: 'Wins' }, more: { printed: 'Printed copies' } };
+const SUB_NAMES = { count: { totals: 'Totals', order: 'Review', history: 'History', stock: 'Stock', items: 'Items' }, book: { howto: 'How-to', day: 'The day', list: 'Checklist', maps: 'Floor plans', map: 'Floor plan', allergens: 'Allergen card', packet: 'Packet' }, lead: { asks: 'Follow-ups', crew: 'Crew', msgs: 'Messages', signoffs: 'Sign-offs', wins: 'Wins' }, more: { printed: 'Printed copies' } };
 function screenName() {
   const r = app.route, tab = (TABS.find((t) => t[0] === r.tab) || [])[1] || (r.tab === 'quick' ? 'Quick view' : 'The Sheet');
   const sub = SUB_NAMES[r.tab] && SUB_NAMES[r.tab][r.sub];
@@ -111,7 +108,6 @@ app.renderView = () => {
   document.body.classList.toggle('quick', app.route.tab === 'quick');
 };
 app.render = () => {
-  if (app.route.tab === 'book' && app.route.sub === 'sidework' && !mode.setupOn()) app.route = parseHash(); // setup mode was just turned off there
   renderHeader(); renderBar(); renderNav(); app.renderView();
 };
 app.applyTheme = () => {
@@ -127,7 +123,6 @@ function route() {
     setTimeout(() => { if (hasBook() && appMode() !== 'staff') shift.openNotes('notes'); }, 60);
   }
   if (app.route.tab === 'now' && !app.route.sub && S.settings.quick !== false && smallScreen() && !app.ui.leftQuick && appMode() === 'full') app.route = { tab: 'quick', sub: '', id: '' };
-  if (prev.tab !== app.route.tab || prev.sub !== app.route.sub) side.leave();
   if (prev.tab === 'lead' && prev.sub === 'crew' && (app.route.tab !== 'lead' || app.route.sub !== 'crew')) crew.leave();
   if (prev.tab !== app.route.tab || prev.sub !== app.route.sub || prev.id !== app.route.id) pack.leave();
   if (prev.tab !== app.route.tab && app.route.tab === 'now') now.resetNow();

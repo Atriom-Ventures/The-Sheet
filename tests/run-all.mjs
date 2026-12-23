@@ -22,14 +22,12 @@ function step(label, cmd, args, opts = {}) {
 }
 
 const node = process.execPath;
-// Sync, the order log, sidework, Book, Lead and More, Now, Crew, the training packet and its screens, and the floor pack run in three time zones, including the two furthest from UTC, to catch date bugs.
+// Sync, the order log, Book, Lead and More, Now, Crew, the training packet and its screens, and the floor pack run in three time zones, including the two furthest from UTC, to catch date bugs.
 const ZONES = ['UTC', 'Pacific/Kiritimati', 'Pacific/Pago_Pago'];
 for (const tz of ZONES) step('Sync, ' + tz, node, [path.join(HERE, 'sync.test.mjs')], { env: { TZ: tz } });
 step('Count: order amounts, units, A to Z', node, [path.join(HERE, 'count.test.mjs')]);
 step('The Order home: the pad, search and Ordered', node, [path.join(HERE, 'order.test.mjs')]);
 for (const tz of ZONES) step('Order log, ' + tz, node, [path.join(HERE, 'orderlog.test.mjs')], { env: { TZ: tz } });
-for (const tz of ZONES) step('Sidework, ' + tz, node, [path.join(HERE, 'sidework.test.mjs')], { env: { TZ: tz } });
-for (const tz of ZONES) step('Sidework screens, ' + tz, node, [path.join(HERE, 'sidework-screens.test.mjs')], { env: { TZ: tz } });
 for (const tz of ZONES) step('Book, Lead and More, ' + tz, node, [path.join(HERE, 'book-lead-more.test.mjs')], { env: { TZ: tz } });
 for (const tz of ZONES) step('Now: the block that’s on, ' + tz, node, [path.join(HERE, 'today.test.mjs')], { env: { TZ: tz } });
 for (const tz of ZONES) step('Crew: who’s on and their breaks, ' + tz, node, [path.join(HERE, 'crew.test.mjs')], { env: { TZ: tz } });

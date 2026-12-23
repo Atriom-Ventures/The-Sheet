@@ -3,7 +3,7 @@
 // however it arrives), reading a packet from a file, loading one (what it leaves out gets a deletion
 // marker), deleting a block and putting it back, the helpers screens write through, blanks for
 // Follow-ups, the huddle list, floor-plan rooms, and Import a file. All made up: the sample packet in
-// tests/fixtures/packet.json. run-all runs this in three time zones, like sidework.
+// tests/fixtures/packet.json. run-all runs this in three time zones.
 import path from 'node:path';
 import { makePhone, checker } from './lib/phone.mjs';
 import { fullPhone, fixture } from './lib/fixtures.mjs';

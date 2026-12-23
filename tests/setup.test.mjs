@@ -202,7 +202,7 @@ function actsIn(html) {
   for (const m of String(html).matchAll(/<(\w+)\b([^>]*\bdata-act="[^"]*"[^>]*)>/g)) { const a = attrsOf(m[2]); out2.push({ act: a['data-act'], data: dataOf(a) }); }
   return out2;
 }
-const books = () => S.book.local, W = () => S.side.local, P = () => S.plans.local, Mn = () => S.menu.local, K = () => S.packet.local;
+const books = () => S.book.local, P = () => S.plans.local, Mn = () => S.menu.local, K = () => S.packet.local;
 function routesOf() {
   const r = ['#now', '#book', '#book/lists', '#book/cards', '#book/sheet', '#book/day', '#count', '#count/stock', '#count/totals', '#count/order', '#count/history', '#count/items', '#lead', '#lead/floor', '#lead/msgs', '#lead/train', '#lead/wins', '#lead/printed', '#lead/asks', '#lead/crew', '#lead/signoffs', '#book/howto', '#book/day/jobs', '#book/sidework/checklists', '#book/day/checklists', '#more/printed', '#more', '#quick', '#book/maps', '#book/allergens', '#book/allergens/preview', '#book/sidework', '#book/sidework/setup', '#book/sidework/plan', '#book/packet'];
   if (S.book.local) (books().lists || []).forEach((l) => r.push('#book/list/' + l.id));
@@ -212,7 +212,7 @@ function routesOf() {
 }
 /* Taps every kind of button on every screen reached, and every kind in the sheets they open. `see(where, html)`
    is told about each screen and sheet; buttons that leave the app or start setup mode aren't tapped. */
-const NO_TAP = new Set(['setup-on', 'setup-done', 'book-blank', 'sw-blank', 'pk-blank', 'erase', 'import', 'backup-share', 'sync-now', 'conn-save', 'conn-forget', 'check-update', 'sheet-close', 'update-reload', 'quick-note', 'pack-make', 'pack-open', 'pack-preview', 'preview-done']);
+const NO_TAP = new Set(['setup-on', 'setup-done', 'book-blank', 'pk-blank', 'erase', 'import', 'backup-share', 'sync-now', 'conn-save', 'conn-forget', 'check-update', 'sheet-close', 'update-reload', 'quick-note', 'pack-make', 'pack-open', 'pack-preview', 'preview-done']);
 async function crawl(start, see, keepOn, stay = () => true) {
   const queue = start.slice(), seen = new Set(), tried = new Set();
   let n = 0;
@@ -285,7 +285,7 @@ if (MODE === 'sweep' || MODE === 'inv') {
   check(M.setupOn() && mk('body').classList.contains('setup'), 'Turn on setup mode turns it on');
   check(hasAct(bar(), 'setup-done') && /Setup mode/.test(bar()) && /Changes save as you go/.test(bar()), 'the bar is under the header: Setup mode · Changes save as you go · Done');
   check(/Setup mode is on/.test(view()) && hasAct(view(), 'setup-done') && !hasAct(view(), 'setup-on'), 'the panel says it’s on, with a way to turn it off');
-  const tabs = full ? ['#now', '#book', '#count', '#count/stock', '#lead', '#more', '#book/sidework', '#lead/train', '#quick'] : ['#count', '#count/stock', '#count/items', '#more'];
+  const tabs = full ? ['#now', '#book', '#count', '#count/stock', '#lead', '#more', '#book/howto', '#lead/train', '#quick'] : ['#count', '#count/stock', '#count/items', '#more'];
   const noBar = [];
   for (const h of tabs) { await go(h); if (!M.setupOn() || !hasAct(bar(), 'setup-done')) noBar.push(h); }
   check(noBar.length === 0, 'it stays on from tab to tab, with the bar on every screen' + (noBar.length ? ': not on ' + noBar.join(', ') : ''));
@@ -297,10 +297,6 @@ if (MODE === 'sweep' || MODE === 'inv') {
   // States a tap or two deeper than the sweep goes, drawn on purpose.
   const look = async (h, fn) => { await go(h); if (fn) { await fn(); await wait(); } see(h + ' (by hand)', page()); };
   if (full) {
-    const W0 = W(), wk = (W0.tasks || []).find((t) => t.freq === 'weekly' || t.freq === 'days'), bk = (W0.tasks || []).find((t) => Array.isArray(t.backups) && t.backups.length);
-    if (wk) await look('#book/sidework', () => act('sw-task', { id: wk.id }));
-    if (bk) await look('#book/sidework', () => act('sw-task', { id: bk.id }));
-    await look('#book/sidework', () => { act('sw-task', { id: W0.tasks[0].id }); act('sw-del', { armed: '1' }); });
     const v0 = P().versions.find((v) => v.id === P().live) || P().versions[0], other = P().versions.find((v) => v.id !== v0.id);
     await look('#book/map/' + v0.id + '/' + v0.rooms[0].id, () => { act('map-walls'); act('map-corner', { id: '1' }); });
     if (other) await look('#book/maps', () => act('map-ver', { id: other.id }));
@@ -356,11 +352,6 @@ if (MODE === 'sweep' || MODE === 'inv') {
     const u1 = hasAct(view(), 'pk-undo');
     act('setup-done'); await wait();
     check(u1 && !hasAct(page(), 'pk-undo') && setupIn(page()).length === 0, 'a packet block deleted in setup mode shows Undo; Done on that screen takes it away');
-    M.setSetup(true); await go('#book/sidework');
-    act('sw-task', { id: W().tasks[0].id }); act('sw-del', { armed: '1' }); await wait();
-    const u2 = hasAct(view(), 'sw-undo');
-    act('setup-done'); await wait();
-    check(u2 && !hasAct(page(), 'sw-undo') && setupIn(page()).length === 0, '…and so does a sidework task’s');
   }
 }
 
@@ -377,15 +368,6 @@ if (MODE === 'done') {
   check(c1.title === 'Retitled in setup' && c1.steps.join('|') === 'First step|A step typed just now', 'what was typed is saved: ' + c1.title + ' / ' + c1.steps.join(', '));
   check(!ui.isSheetOpen() && !M.setupOn() && bar() === '', 'the sheet is closed and setup mode is off');
   check(/Saved/.test(toast()), 'and it says so (' + toast() + ')');
-
-  console.log('\n2. A sheet that writes field by field (a sidework task)');
-  M.setSetup(true);
-  const t0 = W().tasks[0];
-  await go('#book/sidework'); act('sw-task', { id: t0.id }); await wait();
-  type('sw-t-name', 'Renamed in setup'); type('sw-t-note', 'Typed, not saved yet');
-  act('setup-done'); await wait();
-  const t1 = W().tasks.find((t) => t.id === t0.id);
-  check(t1.name === 'Renamed in setup' && t1.note === 'Typed, not saved yet' && !ui.isSheetOpen() && !M.setupOn(), 'the task keeps what was typed: ' + t1.name + ' / ' + t1.note);
 
   console.log('\n3. The allergen card: a row typed into, then Done');
   M.setSetup(true);
@@ -475,21 +457,6 @@ if (MODE === 'done') {
 
   console.log('\n9. A change made with the sheet’s own buttons, and nothing typed, is kept too');
   // These sheets show the change as a list of names with buttons beside them: no field holds it.
-  const posIds = W().positions.map((p) => p.id);
-  const tb = W().tasks.find((t) => Array.isArray(t.backups) && t.backups.length && posIds.some((p) => p !== t.pos && !t.backups.includes(p)));
-  const addBk = posIds.find((p) => p !== tb.pos && !tb.backups.includes(p)), bk0 = tb.backups.slice();
-  M.setSetup(true);
-  await go('#book/sidework'); act('sw-task', { id: tb.id }); await wait();
-  type('sw-t-bk', addBk); await wait();
-  act('setup-done'); await wait();
-  const tb1 = W().tasks.find((t) => t.id === tb.id);
-  check(JSON.stringify(tb1.backups) === JSON.stringify(bk0.concat([addBk])) && !ui.isSheetOpen() && !M.setupOn(), 'a sidework task: a backup added, then Done, keeps it (' + tb1.backups.join(', ') + ')');
-  M.setSetup(true);
-  await go('#book/sidework'); act('sw-task', { id: tb.id }); await wait();
-  act('sw-bk', { i: '0', d: '0' }); await wait();
-  act('setup-done'); await wait();
-  const tb2 = W().tasks.find((t) => t.id === tb.id);
-  check(JSON.stringify(tb2.backups) === JSON.stringify(bk0.slice(1).concat([addBk])) && !ui.isSheetOpen(), '…and a backup taken off, then Done, stays off (' + tb2.backups.join(', ') + ')');
   const rowsNow = () => Mn().rows;
   const plainRow = rowsNow().find((r) => r.kind !== 'extra' && !(Array.isArray(r.with) && r.with.length));
   const extra = rowsNow().find((r) => r.kind === 'extra' && r.id !== plainRow.id);
@@ -664,9 +631,9 @@ if (MODE === 'close') {
 if (MODE === 'blanks') {
   console.log('\n1. Lead → Follow-ups lists the blanks, in daily mode');
   await go('#lead');
-  const h = view(), rows = actsIn(h).filter((a) => ['book-blank', 'sw-blank', 'pk-blank'].includes(a.act));
+  const h = view(), rows = actsIn(h).filter((a) => ['book-blank', 'pk-blank'].includes(a.act));
   const kinds = new Set(rows.map((a) => a.act === 'book-blank' ? a.data.kind : a.act));
-  check(['card', 'task', 'asg', 'pk-blank'].every((k) => kinds.has(k)) && !kinds.has('sw-blank'), 'blanks from cards, checklists, the assignment sheet and the packet, and none from the parked sidework plan (' + [...kinds].join(', ') + ')');
+  check(['card', 'task', 'asg', 'pk-blank'].every((k) => kinds.has(k)), 'blanks from cards, checklists, the assignment sheet and the packet (' + [...kinds].join(', ') + ')');
   check(setupIn(h).length === 0, 'and none of their rows is a setup-only action');
   console.log('\n2. Tapping one turns setup mode on and opens its editor, with the bar');
   const EDITOR = { card: 'card-save', task: 'task-save', asg: 'asg-save', 'pk-blank': 'pk-save' };
@@ -678,22 +645,12 @@ if (MODE === 'blanks') {
     act('setup-done'); await wait();
     check(!M.setupOn() && !ui.isSheetOpen(), '   Done closes it and turns setup mode off');
   }
-  console.log('\n3. In setup mode, the sidework plan’s blanks are there too');
-  M.setSetup(true); await go('#lead');
-  const sb = actsIn(view()).find((x) => x.act === 'sw-blank');
-  check(!!sb, 'Follow-ups lists them');
-  act(sb.act, sb.data); await wait();
-  check(ui.isSheetOpen() && hasAct(sheet(), 'sw-save'), '…and a tap opens the task’s editor');
-  act('setup-done'); await wait(); check(!M.setupOn() && !ui.isSheetOpen() && !hasAct(view(), 'sw-blank'), 'Done: the editor closes, and they’re off the list again');
   console.log('\n4. With a view-only key for the training repo, its blanks don’t open an editor');
   S.settings.perm.train = { push: false };
   const pb = rows.find((x) => x.act === 'pk-blank');
   await go('#lead'); act(pb.act, pb.data); await wait();
   check(!M.setupOn() && !hasAct(sheet(), 'pk-save'), 'the packet’s: setup mode stays off and no editor opens' + (ui.isSheetOpen() ? ' (it shows how it’s done instead)' : ''));
   await shut();
-  M.setSetup(true); await go('#lead'); act(sb.act, sb.data); await wait();
-  check(ui.isSheetOpen() && !hasAct(sheet(), 'sw-save') && !hasAct(sheet(), 'sw-task'), 'the plan’s, in setup mode: the task’s How sheet, with no Edit');
-  await shut(); M.setSetup(false);
 }
 
 /* ======================================================================== */
@@ -702,15 +659,12 @@ if (MODE === 'viewonly') {
   M.setSetup(true);
   check(M.setupOn() && hasAct(bar(), 'setup-done'), 'setup mode is on, with its bar');
   // The book's own screens (checklists, cards, jobs, the day) are left out: its key can edit. That includes the old
-  // address for Checklists, which was under Sidework. The parked plan's tabs and How sheets are setup mode's, and only look.
-  const LOOKS = new Set(['sw-sub', 'sw-how', 'sw-blank']);
-  const training = (h) => /^#(book\/(maps|map\/|allergens|sidework(?!\/checklists)|packet)|count)/.test(h);
+  // addresses under Sidework, which land on them.
+  const training = (h) => /^#(book\/(maps|map\/|allergens|packet)|count)/.test(h);
   const leaks = [];
-  const r = await crawl(routesOf().filter(training), (where, html) => { const s = setupIn(html).filter((x) => !LOOKS.has(x)); if (s.length) leaks.push(where + ': ' + s.join(', ')); }, true, training);
-  check(r.routes >= 12, 'swept ' + r.routes + ' floor plan, allergen card, sidework, packet and Count screens, and their sheets');
+  const r = await crawl(routesOf().filter(training), (where, html) => { const s = setupIn(html); if (s.length) leaks.push(where + ': ' + s.join(', ')); }, true, training);
+  check(r.routes >= 12, 'swept ' + r.routes + ' floor plan, allergen card, packet and Count screens, and their sheets');
   check(leaks.length === 0, 'none shows an editor, an action or a field that changes anything' + (leaks.length ? ': ' + leaks.slice(0, 5).join(' | ') : ''));
-  await go('#book/sidework'); act('sw-how', { id: W().tasks[0].id }); await wait();
-  check(ui.isSheetOpen() && !hasAct(sheet(), 'sw-task'), 'a sidework task’s How sheet has no Edit');
   await go('#book/allergens'); act('c3-row', { id: Mn().rows[0].id }); await wait();
   check(ui.isSheetOpen() && !hasAct(sheet(), 'c3-row-save') && !/turn on setup mode/i.test(sheet()), 'an allergen row opens to read, without pointing to setup mode');
   await shut();
@@ -761,11 +715,11 @@ if (MODE === 'staff') {
   check(broke.length === 0, 'no screen fell over' + (broke.length ? ': ' + broke.slice(0, 4).join(', ') : ''));
   console.log('\n3. Lead lands on Now, so no blank in Follow-ups to tap; the actions behind them, called directly');
   await go('#lead');
-  check(location.hash === '#lead' && /class="nav-b on"[^>]*data-id="now"/.test(mk('nav-in').innerHTML) && actsIn(view()).every((a) => !['book-blank', 'sw-blank', 'pk-blank'].includes(a.act)), 'a staff phone sent to #lead gets Now, with no [bracket] blank to tap');
-  for (const a of ['book-blank', 'sw-blank', 'pk-blank']) { act(a, { id: 'x', what: 'task', card: 'x' }); await wait(); }
+  check(location.hash === '#lead' && /class="nav-b on"[^>]*data-id="now"/.test(mk('nav-in').innerHTML) && actsIn(view()).every((a) => !['book-blank', 'pk-blank'].includes(a.act)), 'a staff phone sent to #lead gets Now, with no [bracket] blank to tap');
+  for (const a of ['book-blank', 'pk-blank']) { act(a, { id: 'x', what: 'task', card: 'x' }); await wait(); }
   check(!M.setupOn() && setupIn(sheet()).length === 0 && !ui.isSheetOpen(), 'the blank actions, called directly, don’t start setup mode or open an editor');
   await shut();
-  for (const a of ['card-new', 'sw-task', 'pk-card', 'map-start', 'c3-row-new', 'blocks-edit']) act(a, { id: 'x' });
+  for (const a of ['card-new', 'task-edit', 'pk-card', 'map-start', 'c3-row-new', 'blocks-edit']) act(a, { id: 'x' });
   await wait();
   check(!ui.isSheetOpen() && !M.setupOn(), 'setup-only actions do nothing, however they’re called');
   check(ghCalls.length === 0, 'and nothing reached GitHub');
@@ -775,7 +729,7 @@ if (MODE === 'staff') {
 if (MODE === 'preview') {
   const fp = await import(path.join(dir, 'js/floorpack.js')), sy = await import(path.join(dir, 'js/sync.js')), more = await import(path.join(dir, 'js/views/more.js'));
   await st.flush(); await wait(300);
-  const KEYS = ['book', 'inv', 'state', 'counts', 'plans', 'menu', 'side', 'packet', 'count', 'day', 'shift', 'floor', 'trainees', 'priv', 'msgs', 'settings', 'conflicts', 'pack'];
+  const KEYS = ['book', 'inv', 'state', 'counts', 'plans', 'menu', 'packet', 'count', 'day', 'shift', 'floor', 'trainees', 'priv', 'msgs', 'settings', 'conflicts', 'pack'];
   const canon = (v) => (Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v === undefined ? null : v));
   const memNow = () => canon(globalThis['__mem_' + name]), sNow = () => canon(Object.fromEntries(KEYS.map((k) => [k, S[k]])));
   const writes = () => (globalThis['__writes_' + name] || []).length;

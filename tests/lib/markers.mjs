@@ -1,7 +1,7 @@
 // A lead's phone with a marker in every place a name can live, for tests that follow a name to the screens. Every
 // marker is ZQ<n>QZ. Condensed from the floor pack's privacy test (floorpack.test.mjs): the people list, Crew, every
 // `by`, approvers, the kitchen's checker, settings, the print log's `where`, follow-ups, trainees, notes, counts, keys,
-// lists and cards a pack leaves out, floor plan versions not in use, the whole sidework plan, and a field the app
+// lists and cards a pack leaves out, floor plan versions not in use, and a field the app
 // doesn't know yet on every object. All made up. markerPhone() gives the phone's storage; sign(P) puts the names on the approvals and the check
 // once its modules are loaded.
 import { fullPhone } from './fixtures.mjs';
@@ -29,8 +29,6 @@ export function markerPhone() {
   const dc = b.cards.find((c) => c.draft); dc.title += ' ' + mark('a draft card');
   const dl = b.lists.find((l) => l.draft); dl.name += ' ' + mark('a draft list');
   s.priv = { staffPlan: { note: mark('the staffing plan'), days: [{ who: mark('a name on the staffing plan') }] }, cards: [{ id: 'pc-1', title: mark('a private card'), why: mark('a private card’s words'), steps: [], updated: '2026-01-15' }] };
-  // No pack holds the sidework plan (since 1.23), so every word of it is marked too.
-  ['positions', 'procedures', 'tasks', 'lineups'].forEach((k) => s.side.local[k].forEach((x) => { x.name += ' ' + mark('the sidework plan’s ' + k); }));
   const pl = s.plans.local;
   pl.versions.filter((v) => v.id !== pl.live).forEach((v) => { v.name += ' ' + mark('a floor plan version not in use'); (v.rooms || []).forEach((r) => { r.name += ' ' + mark('a room in a version not in use'); }); });
   s.floor.people.forEach((p) => { p.name = mark('a name on the Crew board'); p.station += ' ' + mark('a Crew station'); p.brk = '12:00'; });
@@ -46,7 +44,7 @@ export function markerPhone() {
   s.inv.local.lines.forEach((l) => { l.by = mark('who changed an inventory line'); });
   s.count.by = mark('who is counting');
   Object.assign(s.settings, { name: mark('the name this phone signs with'), initials: 'QQ', floorNames: [mark('a remembered staff name')] });
-  for (const [k, label] of [['book', 'the book'], ['side', 'sidework'], ['plans', 'the floor plans'], ['packet', 'the packet'], ['menu', 'the allergen card']]) {
+  for (const [k, label] of [['book', 'the book'], ['plans', 'the floor plans'], ['packet', 'the packet'], ['menu', 'the allergen card']]) {
     const u = mark('a field the app doesn’t know yet, in ' + label), by = mark('a by, in ' + label);
     deep(s[k].local, (o) => { o.extra = u; o.by = by; });
     s[k].base = JSON.parse(JSON.stringify(s[k].local));

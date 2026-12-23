@@ -8,7 +8,6 @@ import { esc, todayKey, fmtShort, fmtRev, daysSince, uid, blanksIn, withBlanks, 
 import { ICON, seg, empty, openSheet, closeSheet, toast, armed, field, input, textarea } from '../ui.js';
 import { tmplList } from '../msgs.js';
 import { isStale, staleCopies } from '../print.js';
-import { blanks as sideBlanks } from '../sidework.js';
 import { blanks as packetBlanks } from '../packet.js';
 import { setupOn, setSetup } from '../mode.js';
 import { makeButton } from './staff.js';
@@ -27,9 +26,8 @@ export function bookBlanks() {
   });
   B().tasks.forEach((t) => { const bs = blanksIn(t.text); if (bs.length) { const l = B().lists.find((x) => x.id === t.list); out.push({ kind: 'task', id: t.id, list: t.list, title: (l ? l.short || l.name : 'Checklist') + ': ' + t.text.replace(/\[[^\]]*\]/g, '___'), blanks: bs }); } });
   B().assignments.forEach((a) => { const bs = blanksIn(a.text); if (bs.length) out.push({ kind: 'asg', id: a.id, title: 'Sheet: ' + a.text, blanks: bs }); });
-  // The training packet's words (packet.json), and in setup mode the sidework plan's (sidework.json): each row opens
-  // the editor for what the blank is in. The plan isn't on any daily screen, so neither are its questions.
-  return out.concat(setupOn() ? sideBlanks() : [], packetBlanks());
+  // The training packet's words (packet.json) too: each row opens the editor for what the blank is in.
+  return out.concat(packetBlanks());
 }
 const openAsks = () => (L().follow || []).filter((f) => f.status !== 'done');
 function askRow(f) {
@@ -60,11 +58,10 @@ function asksView() {
   const blanks = bookBlanks();
   if (blanks.length) {
     h += '<div class="row-h"><h2 class="sec-h">Blanks in the book <span class="mono small">' + blanks.reduce((n, b) => n + b.blanks.length, 0) + '</span></h2><div class="row-acts"><button class="btn small ghost" data-act="blanks-copy" aria-label="Copy the list of blanks">' + ICON.copy + '</button></div></div>' +
-      '<p class="hint">Anything in [brackets] in a card, a checklist, a job or the packet' + (setupOn() ? ', or in the sidework plan' : '') + '. Tap one to fill it in: setup mode turns on.</p><ul class="card-list">' +
+      '<p class="hint">Anything in [brackets] in a card, a checklist, a job or the packet. Tap one to fill it in: setup mode turns on.</p><ul class="card-list">' +
       blanks.map((b) => {
-        const inner = '<span class="cat">' + (b.kind === 'card' ? 'Card' : b.kind === 'task' ? 'Checklist' : b.kind === 'side' ? 'Sidework' : b.kind === 'packet' ? 'Packet' : 'Assignment sheet') + (b.draft ? ' · Draft' : '') + '</span><span class="c-title">' + esc(b.title) + '</span><span class="c-why">' + b.blanks.map((x) => '<mark class="blank">' + esc(x) + '</mark>').join(' ') + '</span>';
+        const inner = '<span class="cat">' + (b.kind === 'card' ? 'Card' : b.kind === 'task' ? 'Checklist' : b.kind === 'packet' ? 'Packet' : 'Assignment sheet') + (b.draft ? ' · Draft' : '') + '</span><span class="c-title">' + esc(b.title) + '</span><span class="c-why">' + b.blanks.map((x) => '<mark class="blank">' + esc(x) + '</mark>').join(' ') + '</span>';
         if (b.kind === 'packet') return '<li><button class="card-row" data-act="pk-blank" data-card="' + esc(b.card) + '" data-id="' + esc(b.id) + '">' + inner + '</button></li>';
-        if (b.kind === 'side') return '<li><button class="card-row" data-act="sw-blank" data-what="' + esc(b.what) + '" data-id="' + esc(b.id) + '">' + inner + '</button></li>';
         return '<li><button class="card-row" data-act="book-blank" data-kind="' + (b.kind === 'card' ? 'card' : b.kind === 'task' ? 'task' : 'asg') + '" data-id="' + esc(b.id) + '">' + inner + '</button></li>';
       }).join('') + '</ul>';
   }
@@ -175,8 +172,8 @@ export const acts = {
   'ask-del': (el) => { if (!armed(el, 'Delete?')) return; edit('state', (s) => { s.follow = s.follow.filter((f) => f.id !== el.dataset.id); }); closeSheet(); app.renderView(); toast('Deleted.'); },
   'ask-copy': async (el) => { const r = await shareText(askMessage(el.dataset.to), 'Follow-ups'); if (r === 'copied') toast('Copied.'); },
   'blanks-copy': async () => { if (await copyText(blanksMessage())) toast('Questions copied.'); },
-  // A blank in a card, a checklist item or a job: setup mode turns on, and its editor opens (the sidework's and
-  // the packet's blanks do the same in side.js and pack.js).
+  // A blank in a card, a checklist item or a job: setup mode turns on, and its editor opens (the packet's
+  // blanks do the same in pack.js).
   'book-blank': (el) => {
     const act = { card: 'card-edit', task: 'task-edit', asg: 'asg-edit' }[el.dataset.kind];
     if (!act || !setSetup(true)) return;

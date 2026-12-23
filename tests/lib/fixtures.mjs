@@ -55,7 +55,6 @@ export function fullPhone({ clash = true } = {}) {
     counts: slot(history(), 'team/inventory'),
     plans: slot(fixture('floorplans.json'), 'team/training'),
     menu: slot(fixture('card3.json'), 'team/training'),
-    side: slot(fixture('sidework.json'), 'team/training'),
     packet: slot(fixture('packet.json'), 'team/training'),
     count: { id: 'c1', started: iso(0, 9), counts: { 'p-cups': 2, 'p-lids': 0, 'p-napkins': 0.5 }, orders: {} },
     conflicts: clash ? [{ id: 'cf1', key: 'inv', file: 'inventory.json', at: iso(0, 10), review: true, who: 'BB', path: '.lines[ln-lids].par', kept: 'phone', ours: 3, theirs: 5 }] : [],

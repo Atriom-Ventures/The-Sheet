@@ -275,7 +275,7 @@ check(!!raw('a-order'), 'one tap only asks');
 twice('pk-del', {});
 check(!raw('a-order') && sheetHTML() === '', 'the second tap deletes, and closes the sheet');
 v = view();
-check(/class="sw-undo"/.test(v) && /data-act="pk-undo"/.test(v) && /Right of way/.test(v), 'an undo bar names what went');
+check(/class="undo-bar"/.test(v) && /data-act="pk-undo"/.test(v) && /Right of way/.test(v), 'an undo bar names what went');
 act('pk-undo');
 check(JSON.stringify(rawCard('k-start').sides.front.find((b) => b.id === 'a-order')) === had && !/pk-undo/.test(view()), 'Undo puts it back as it was');
 clear(); act('pk-block', { id: 'a-stuck' }); twice('pk-del', {});
